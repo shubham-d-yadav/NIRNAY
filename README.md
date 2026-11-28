@@ -3,7 +3,7 @@
 > *Scaler × Wispr Flow Hackathon — Round 2*  
 > **Team: NIRNAY Labs**
 
-[![CI/CD Pipeline](https://github.com/shubham-d-yadav/NIRNAY-Labs/actions/workflows/ci.yml/badge.svg)](https://github.com/shubham-d-yadav)
+[![CI/CD Pipeline](https://github.com/shubham-d-yadav/NIRNAY/actions/workflows/ci.yml/badge.svg)](https://github.com/shubham-d-yadav/NIRNAY)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Zero-Key Ready](https://img.shields.io/badge/API_Keys-Not_Required_for_Startup-success)](file:///.env.example)
 
