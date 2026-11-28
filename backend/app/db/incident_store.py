@@ -1,0 +1,160 @@
+import json
+from typing import Dict, List, Optional
+from datetime import datetime, timezone
+from sqlalchemy import Column, String, Integer, Text, DateTime
+from sqlalchemy.future import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.database import Base, AsyncSessionLocal
+from app.schemas.incident import IncidentState, IncidentType, UrgencyLevel, SourceReference
+
+
+class IncidentRecord(Base):
+    __tablename__ = "incidents"
+
+    incident_id = Column(String(64), primary_key=True, index=True)
+    incident_type = Column(String(32), nullable=False)
+    urgency = Column(String(32), nullable=False)
+    preferred_language = Column(String(16), default="hi-IN")
+    original_transcript = Column(Text, nullable=False)
+    confirmed_facts_json = Column(Text, default="{}")
+    uncertain_facts_json = Column(Text, default="{}")
+    missing_details_json = Column(Text, default="[]")
+    current_step = Column(Integer, default=0)
+    completed_steps_json = Column(Text, default="[]")
+    next_action = Column(Text, nullable=True)
+    sources_json = Column(Text, default="[]")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class IncidentStore:
+    """Async repository for NIRNAY incident records and history."""
+
+    @staticmethod
+    async def save_incident(state: IncidentState) -> IncidentRecord:
+        async with AsyncSessionLocal() as session:
+            stmt = select(IncidentRecord).where(IncidentRecord.incident_id == state.incident_id)
+            res = await session.execute(stmt)
+            existing = res.scalars().first()
+
+            if existing:
+                existing.incident_type = state.incident_type.value
+                existing.urgency = state.urgency.value
+                existing.preferred_language = state.preferred_language
+                existing.original_transcript = state.original_transcript
+                existing.confirmed_facts_json = json.dumps(state.confirmed_facts)
+                existing.uncertain_facts_json = json.dumps(state.uncertain_facts)
+                existing.missing_details_json = json.dumps(state.missing_details)
+                existing.current_step = state.current_step
+                existing.completed_steps_json = json.dumps(state.completed_steps)
+                existing.next_action = state.next_action or ""
+                existing.sources_json = json.dumps([s.model_dump() for s in state.source_references])
+                existing.updated_at = datetime.now(timezone.utc)
+                session.add(existing)
+                await session.commit()
+                return existing
+            else:
+                record = IncidentRecord(
+                    incident_id=state.incident_id,
+                    incident_type=state.incident_type.value,
+                    urgency=state.urgency.value,
+                    preferred_language=state.preferred_language,
+                    original_transcript=state.original_transcript,
+                    confirmed_facts_json=json.dumps(state.confirmed_facts),
+                    uncertain_facts_json=json.dumps(state.uncertain_facts),
+                    missing_details_json=json.dumps(state.missing_details),
+                    current_step=state.current_step,
+                    completed_steps_json=json.dumps(state.completed_steps),
+                    next_action=state.next_action or "",
+                    sources_json=json.dumps([s.model_dump() for s in state.source_references]),
+                    created_at=datetime.now(timezone.utc),
+                    updated_at=datetime.now(timezone.utc)
+                )
+                session.add(record)
+                await session.commit()
+                return record
+
+    @staticmethod
+    async def get_incident(incident_id: str) -> Optional[IncidentState]:
+        async with AsyncSessionLocal() as session:
+            stmt = select(IncidentRecord).where(IncidentRecord.incident_id == incident_id)
+            res = await session.execute(stmt)
+            rec = res.scalars().first()
+            if not rec:
+                return None
+
+            sources_raw = json.loads(rec.sources_json or "[]")
+            sources = [SourceReference(**s) for s in sources_raw]
+
+            return IncidentState(
+                incident_id=rec.incident_id,
+                incident_type=IncidentType(rec.incident_type),
+                urgency=UrgencyLevel(rec.urgency),
+                preferred_language=rec.preferred_language,
+                original_transcript=rec.original_transcript,
+                confirmed_facts=json.loads(rec.confirmed_facts_json or "{}"),
+                uncertain_facts=json.loads(rec.uncertain_facts_json or "{}"),
+                missing_details=json.loads(rec.missing_details_json or "[]"),
+                current_step=rec.current_step,
+                completed_steps=json.loads(rec.completed_steps_json or "[]"),
+                next_action=rec.next_action,
+                source_references=sources,
+                created_at=rec.created_at.isoformat() if rec.created_at else "",
+                updated_at=rec.updated_at.isoformat() if rec.updated_at else ""
+            )
+
+    @staticmethod
+    async def list_all_incidents() -> List[Dict]:
+        async with AsyncSessionLocal() as session:
+            stmt = select(IncidentRecord).order_by(IncidentRecord.created_at.desc())
+            res = await session.execute(stmt)
+            records = res.scalars().all()
+            return [
+                {
+                    "incident_id": r.incident_id,
+                    "incident_type": r.incident_type,
+                    "urgency": r.urgency,
+                    "original_transcript": r.original_transcript,
+                    "current_step": r.current_step,
+                    "completed_steps": json.loads(r.completed_steps_json or "[]"),
+                    "created_at": r.created_at.isoformat() if r.created_at else "",
+                    "updated_at": r.updated_at.isoformat() if r.updated_at else ""
+                }
+                for r in records
+            ]
+
+    @staticmethod
+    async def delete_incident(incident_id: str) -> bool:
+        async with AsyncSessionLocal() as session:
+            stmt = select(IncidentRecord).where(IncidentRecord.incident_id == incident_id)
+            res = await session.execute(stmt)
+            rec = res.scalars().first()
+            if rec:
+                await session.delete(rec)
+                await session.commit()
+                return True
+            return False
+
+    @staticmethod
+    async def clear_all_incidents() -> int:
+        async with AsyncSessionLocal() as session:
+            stmt = select(IncidentRecord)
+            res = await session.execute(stmt)
+            records = res.scalars().all()
+            count = len(records)
+            for r in records:
+                await session.delete(r)
+            await session.commit()
+            return count
+
+    @staticmethod
+    async def toggle_step(incident_id: str, step_number: int) -> List[int]:
+        state = await IncidentStore.get_incident(incident_id)
+        if not state:
+            return []
+        if step_number in state.completed_steps:
+            state.completed_steps.remove(step_number)
+        else:
+            state.completed_steps.append(step_number)
+        await IncidentStore.save_incident(state)
+        return state.completed_steps

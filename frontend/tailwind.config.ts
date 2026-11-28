@@ -9,15 +9,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        nirnay: {
-          50: "#f0fdf4",
-          100: "#dcfce7",
-          500: "#22c55e",
-          600: "#16a34a",
-          900: "#14532d",
+        ivory: {
+          50: "#FAF9F6",
+          100: "#F5F4F0",
+          200: "#EBE9E1",
+          300: "#DDD9CE",
         },
+        charcoal: {
+          800: "#2B2D31",
+          900: "#1C1D21",
+          950: "#121316",
+        },
+        burnt: {
+          500: "#D9531E",
+          600: "#C34413",
+          700: "#A9380E",
+        },
+      },
+      fontFamily: {
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
       },
     },
   },
