@@ -679,6 +679,7 @@ export default function Home() {
   const [interfaceLang, setInterfaceLang] = useState<LangKey>("hinglish");
   const [speechLang, setSpeechLang] = useState<string>("hi-IN");
   const [responseLang, setResponseLang] = useState<LangKey>("hinglish");
+  const [voiceGender, setVoiceGender] = useState<"female" | "male">("female");
   const [enableTTS, setEnableTTS] = useState<boolean>(true);
 
   const [incident, setIncident] = useState<GuidanceResponse | null>(null);
@@ -695,7 +696,7 @@ export default function Home() {
   // Real Microphone Audio Analyser (Web Audio API)
   const { audioLevel, bandLevels } = useAudioAnalyser(isListening);
 
-  // Real TTS Speaking Playback State
+  // Real TTS Speaking Playback State (Backend Neural TTS + Web Audio Analyser + Fallback)
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [speakingLevel, setSpeakingLevel] = useState<number>(0);
   const [speakingBands, setSpeakingBands] =
@@ -705,6 +706,11 @@ export default function Home() {
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const decayRafRef = useRef<number | null>(null);
   const lastBoundaryRef = useRef<number>(0);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const neuralAudioRef = useRef<HTMLAudioElement | null>(null);
+  const neuralUrlRef = useRef<string | null>(null);
+  const ttsAudioCtxRef = useRef<AudioContext | null>(null);
+  const ttsAnalyserRef = useRef<AnalyserNode | null>(null);
 
   // Modals & History
   const [showSettings, setShowSettings] = useState<boolean>(false);
@@ -728,11 +734,14 @@ export default function Home() {
   const responseLangRef = useRef(responseLang);
   const enableTTSRef = useRef(enableTTS);
 
+  const voiceGenderRef = useRef<"female" | "male">(voiceGender);
+
   screenRef.current = screen;
   incidentRef.current = incident;
   isLoadingRef.current = isLoading;
   responseLangRef.current = responseLang;
   enableTTSRef.current = enableTTS;
+  voiceGenderRef.current = voiceGender;
 
   const t = TRANSLATIONS[interfaceLang] || TRANSLATIONS.hinglish;
 
@@ -742,6 +751,10 @@ export default function Home() {
     const savedUi = localStorage.getItem("nirnay_lang") as LangKey;
     const savedSpeech = localStorage.getItem("nirnay_speech_lang");
     const savedResp = localStorage.getItem("nirnay_resp_lang") as LangKey;
+    const savedGender = localStorage.getItem("nirnay_voice_gender");
+    if (savedGender === "male" || savedGender === "female") {
+      setVoiceGender(savedGender);
+    }
     if (savedUi && TRANSLATIONS[savedUi]) {
       setInterfaceLang(savedUi);
       setResponseLang(savedResp && TRANSLATIONS[savedResp] ? savedResp : savedUi);
@@ -791,10 +804,43 @@ export default function Home() {
     }
   };
 
+  const handleSelectVoiceGender = (gender: "female" | "male") => {
+    setVoiceGender(gender);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("nirnay_voice_gender", gender);
+    }
+  };
+
   const stopSpeaking = useCallback(() => {
     if (speakTimerRef.current) {
       clearTimeout(speakTimerRef.current);
       speakTimerRef.current = null;
+    }
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (neuralAudioRef.current) {
+      try {
+        neuralAudioRef.current.pause();
+        neuralAudioRef.current.currentTime = 0;
+        neuralAudioRef.current.onended = null;
+        neuralAudioRef.current.onerror = null;
+      } catch {}
+      neuralAudioRef.current = null;
+    }
+    if (neuralUrlRef.current) {
+      try {
+        URL.revokeObjectURL(neuralUrlRef.current);
+      } catch {}
+      neuralUrlRef.current = null;
+    }
+    if (ttsAudioCtxRef.current) {
+      try {
+        ttsAudioCtxRef.current.close();
+      } catch {}
+      ttsAudioCtxRef.current = null;
+      ttsAnalyserRef.current = null;
     }
     if (decayRafRef.current !== null) {
       cancelAnimationFrame(decayRafRef.current);
@@ -808,7 +854,7 @@ export default function Home() {
     setSpeakingBands(ZERO_BANDS);
   }, []);
 
-  // Playback-synchronized speaking waveform loop (strictly stops when playback ends)
+  // Playback-synchronized speaking waveform loop (live neural AnalyserNode or fallback envelope)
   useEffect(() => {
     if (!isSpeaking) {
       if (decayRafRef.current !== null) {
@@ -821,6 +867,33 @@ export default function Home() {
     }
 
     const tick = () => {
+      const analyser = ttsAnalyserRef.current;
+      const audioEl = neuralAudioRef.current;
+
+      if (analyser && audioEl && !audioEl.paused && !audioEl.ended) {
+        const freq = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(freq);
+        const avg = (s: number, e: number) => {
+          let sum = 0;
+          const end = Math.min(freq.length, e);
+          const count = Math.max(1, end - s);
+          for (let i = s; i < end; i++) sum += freq[i];
+          return Math.min(1, sum / count / 160);
+        };
+        const bands: [number, number, number, number, number] = [
+          avg(1, 4),
+          avg(4, 10),
+          avg(10, 20),
+          avg(20, 32),
+          avg(32, 48),
+        ];
+        const overall = Math.min(1, (bands[0] + bands[1] + bands[2] + bands[3] + bands[4]) / 4.2);
+        setSpeakingLevel(overall);
+        setSpeakingBands(bands);
+        decayRafRef.current = requestAnimationFrame(tick);
+        return;
+      }
+
       const now = performance.now();
       const sinceBoundary = now - lastBoundaryRef.current;
       const boundaryDecay = Math.max(0, 1 - sinceBoundary / 280);
@@ -838,7 +911,12 @@ export default function Home() {
         gentleEnvelope * 0.52,
       ]);
 
-      if (typeof window !== "undefined" && window.speechSynthesis?.speaking) {
+      const stillBrowserSpeaking =
+        typeof window !== "undefined" && Boolean(window.speechSynthesis?.speaking);
+      const stillNeuralPlaying =
+        Boolean(audioEl && !audioEl.paused && !audioEl.ended);
+
+      if (stillBrowserSpeaking || stillNeuralPlaying) {
         decayRafRef.current = requestAnimationFrame(tick);
       } else {
         setIsSpeaking(false);
@@ -854,125 +932,211 @@ export default function Home() {
     };
   }, [isSpeaking]);
 
-  const speak = useCallback(
+  const speakBrowserFallback = useCallback(
     (primaryText: string, alternatives?: { hi?: string; hinglish?: string; en?: string }) => {
-      if (
-        !enableTTSRef.current ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window) ||
-        !primaryText
-      ) {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        setIsSpeaking(false);
+        return;
+      }
+      const voices =
+        voicesRef.current.length > 0
+          ? voicesRef.current
+          : window.speechSynthesis.getVoices();
+      if (voices.length > 0) voicesRef.current = voices;
+
+      const pickNaturalVoice = (candidates: SpeechSynthesisVoice[]) => {
+        if (candidates.length === 0) return undefined;
+        return (
+          candidates.find((v) =>
+            /natural|google|swara|madhur|kalpana|lekha|rishi|neerja/i.test(v.name)
+          ) || candidates[0]
+        );
+      };
+
+      const byPrefix = (prefix: string) =>
+        voices.filter((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()));
+
+      const activeKey = responseLangRef.current;
+      let targetText = primaryText;
+      let chosenVoice: SpeechSynthesisVoice | undefined;
+      let chosenLang = TRANSLATIONS[activeKey].speechCode;
+      let fallback = false;
+
+      if (activeKey === "en") {
+        chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+        chosenLang = chosenVoice?.lang || "en-IN";
+      } else if (activeKey === "hinglish") {
+        const hiVoices = byPrefix("hi");
+        chosenVoice =
+          hiVoices.length > 0
+            ? pickNaturalVoice(hiVoices)
+            : pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+        chosenLang = chosenVoice?.lang || "hi-IN";
+      } else if (activeKey === "hi") {
+        const hiVoices = byPrefix("hi");
+        if (hiVoices.length > 0) {
+          chosenVoice = pickNaturalVoice(hiVoices);
+          chosenLang = chosenVoice?.lang || "hi-IN";
+        } else {
+          targetText = alternatives?.hinglish || alternatives?.en || primaryText;
+          chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+          chosenLang = chosenVoice?.lang || "en-IN";
+          fallback = Boolean(alternatives?.hinglish || alternatives?.en);
+        }
+      } else if (activeKey === "mr") {
+        const mrVoices = byPrefix("mr");
+        const hiVoices = byPrefix("hi");
+        if (mrVoices.length > 0) {
+          chosenVoice = pickNaturalVoice(mrVoices);
+          chosenLang = chosenVoice?.lang || "mr-IN";
+        } else if (hiVoices.length > 0) {
+          chosenVoice = pickNaturalVoice(hiVoices);
+          chosenLang = chosenVoice?.lang || "hi-IN";
+          fallback = true;
+        } else {
+          targetText = alternatives?.hinglish || alternatives?.en || primaryText;
+          chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+          chosenLang = chosenVoice?.lang || "en-IN";
+          fallback = true;
+        }
+      } else if (activeKey === "bn" || activeKey === "ta") {
+        const nativeVoices = byPrefix(activeKey);
+        if (nativeVoices.length > 0) {
+          chosenVoice = pickNaturalVoice(nativeVoices);
+          chosenLang = chosenVoice?.lang || `${activeKey}-IN`;
+        } else {
+          const hiVoices = byPrefix("hi");
+          if (hiVoices.length > 0 && alternatives?.hi) {
+            targetText = alternatives.hi;
+            chosenVoice = pickNaturalVoice(hiVoices);
+            chosenLang = chosenVoice?.lang || "hi-IN";
+          } else {
+            targetText = alternatives?.en || primaryText;
+            chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+            chosenLang = chosenVoice?.lang || "en-IN";
+          }
+          fallback = true;
+        }
+      }
+
+      setVoiceFallbackUsed(fallback);
+
+      const utterance = new SpeechSynthesisUtterance(targetText);
+      utterance.lang = chosenLang;
+      utterance.rate = 0.94;
+      utterance.pitch = 0.98;
+      if (chosenVoice) utterance.voice = chosenVoice;
+
+      utterance.onstart = () => {
+        lastBoundaryRef.current = performance.now();
+        setIsSpeaking(true);
+      };
+      utterance.onboundary = () => {
+        lastBoundaryRef.current = performance.now();
+      };
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+
+      window.speechSynthesis.speak(utterance);
+    },
+    []
+  );
+
+  const speak = useCallback(
+    (
+      primaryText: string,
+      alternatives?: { hi?: string; hinglish?: string; en?: string },
+      speechStyle: string = "calm"
+    ) => {
+      if (!enableTTSRef.current || typeof window === "undefined" || !primaryText) {
         return;
       }
 
       stopSpeaking();
 
-      const performSpeak = () => {
-        const voices =
-          voicesRef.current.length > 0
-            ? voicesRef.current
-            : window.speechSynthesis.getVoices();
-        if (voices.length > 0) voicesRef.current = voices;
-
-        const pickNaturalVoice = (candidates: SpeechSynthesisVoice[]) => {
-          if (candidates.length === 0) return undefined;
-          return (
-            candidates.find((v) =>
-              /natural|google|swara|madhur|kalpana|lekha|rishi/i.test(v.name)
-            ) || candidates[0]
-          );
-        };
-
-        const byPrefix = (prefix: string) =>
-          voices.filter((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()));
-
+      const performSpeak = async () => {
         const activeKey = responseLangRef.current;
-        let targetText = primaryText;
-        let chosenVoice: SpeechSynthesisVoice | undefined;
-        let chosenLang = TRANSLATIONS[activeKey].speechCode;
-        let fallback = false;
+        const gender = voiceGenderRef.current;
+        const voiceByLangGender: Record<string, { female: string; male: string }> = {
+          hinglish: { female: "hi-IN-SwaraNeural", male: "hi-IN-MadhurNeural" },
+          hi: { female: "hi-IN-SwaraNeural", male: "hi-IN-MadhurNeural" },
+          en: { female: "en-IN-NeerjaExpressiveNeural", male: "en-IN-PrabhatNeural" },
+          mr: { female: "mr-IN-AarohiNeural", male: "mr-IN-ManoharNeural" },
+          bn: { female: "bn-IN-TanishaaNeural", male: "bn-IN-BashkarNeural" },
+          ta: { female: "ta-IN-PallaviNeural", male: "ta-IN-ValluvarNeural" },
+        };
+        const selectedVoiceId =
+          voiceByLangGender[activeKey]?.[gender] || "hi-IN-SwaraNeural";
 
-        if (activeKey === "en") {
-          chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-          chosenLang = chosenVoice?.lang || "en-IN";
-        } else if (activeKey === "hinglish") {
-          const hiVoices = byPrefix("hi");
-          chosenVoice =
-            hiVoices.length > 0
-              ? pickNaturalVoice(hiVoices)
-              : pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-          chosenLang = chosenVoice?.lang || "hi-IN";
-        } else if (activeKey === "hi") {
-          const hiVoices = byPrefix("hi");
-          if (hiVoices.length > 0) {
-            chosenVoice = pickNaturalVoice(hiVoices);
-            chosenLang = chosenVoice?.lang || "hi-IN";
-          } else {
-            targetText = alternatives?.hinglish || alternatives?.en || primaryText;
-            chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-            chosenLang = chosenVoice?.lang || "en-IN";
-            fallback = Boolean(alternatives?.hinglish || alternatives?.en);
+        const controller = new AbortController();
+        ttsAbortRef.current = controller;
+
+        try {
+          const res = await fetch("/api/v1/voice/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              text: primaryText,
+              language: activeKey,
+              speech_style: speechStyle || "calm",
+              voice_id: selectedVoiceId,
+            }),
+          });
+
+          if (!res.ok) {
+            throw new Error(`Neural TTS unavailable (${res.status})`);
           }
-        } else if (activeKey === "mr") {
-          const mrVoices = byPrefix("mr");
-          const hiVoices = byPrefix("hi");
-          if (mrVoices.length > 0) {
-            chosenVoice = pickNaturalVoice(mrVoices);
-            chosenLang = chosenVoice?.lang || "mr-IN";
-          } else if (hiVoices.length > 0) {
-            chosenVoice = pickNaturalVoice(hiVoices);
-            chosenLang = chosenVoice?.lang || "hi-IN";
-            fallback = true;
-          } else {
-            targetText = alternatives?.hinglish || alternatives?.en || primaryText;
-            chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-            chosenLang = chosenVoice?.lang || "en-IN";
-            fallback = true;
-          }
-        } else if (activeKey === "bn" || activeKey === "ta") {
-          const nativeVoices = byPrefix(activeKey);
-          if (nativeVoices.length > 0) {
-            chosenVoice = pickNaturalVoice(nativeVoices);
-            chosenLang = chosenVoice?.lang || `${activeKey}-IN`;
-          } else {
-            const hiVoices = byPrefix("hi");
-            if (hiVoices.length > 0 && alternatives?.hi) {
-              targetText = alternatives.hi;
-              chosenVoice = pickNaturalVoice(hiVoices);
-              chosenLang = chosenVoice?.lang || "hi-IN";
-            } else {
-              targetText = alternatives?.en || primaryText;
-              chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-              chosenLang = chosenVoice?.lang || "en-IN";
+
+          const blob = await res.blob();
+          if (controller.signal.aborted || blob.size === 0) return;
+
+          const url = URL.createObjectURL(blob);
+          neuralUrlRef.current = url;
+          const audio = new Audio(url);
+          neuralAudioRef.current = audio;
+          setVoiceFallbackUsed(false);
+
+          try {
+            const AudioCtx =
+              window.AudioContext || (window as any).webkitAudioContext;
+            if (AudioCtx) {
+              const ctx = new AudioCtx();
+              const src = ctx.createMediaElementSource(audio);
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 128;
+              src.connect(analyser);
+              analyser.connect(ctx.destination);
+              ttsAudioCtxRef.current = ctx;
+              ttsAnalyserRef.current = analyser;
             }
-            fallback = true;
-          }
+          } catch {}
+
+          audio.onplay = () => {
+            lastBoundaryRef.current = performance.now();
+            setIsSpeaking(true);
+          };
+          audio.onended = () => {
+            stopSpeaking();
+          };
+          audio.onerror = () => {
+            stopSpeaking();
+            speakBrowserFallback(primaryText, alternatives);
+          };
+
+          await audio.play();
+        } catch (err: any) {
+          if (err?.name === "AbortError") return;
+          // Cleanly fall back to browser Web Speech when offline
+          speakBrowserFallback(primaryText, alternatives);
         }
-
-        setVoiceFallbackUsed(fallback);
-
-        const utterance = new SpeechSynthesisUtterance(targetText);
-        utterance.lang = chosenLang;
-        utterance.rate = 0.92;
-        utterance.pitch = 0.98;
-        if (chosenVoice) utterance.voice = chosenVoice;
-
-        utterance.onstart = () => {
-          lastBoundaryRef.current = performance.now();
-          setIsSpeaking(true);
-        };
-        utterance.onboundary = () => {
-          lastBoundaryRef.current = performance.now();
-        };
-        utterance.onend = () => setIsSpeaking(false);
-        utterance.onerror = () => setIsSpeaking(false);
-
-        window.speechSynthesis.speak(utterance);
       };
 
-      speakTimerRef.current = setTimeout(performSpeak, 70);
+      speakTimerRef.current = setTimeout(() => {
+        void performSpeak();
+      }, 50);
     },
-    [stopSpeaking]
+    [stopSpeaking, speakBrowserFallback]
   );
 
   // Field extractors using Response Language
@@ -1105,15 +1269,23 @@ export default function Home() {
               : responseLangRef.current === "ta"
               ? data.question_ta || data.question || ""
               : data.question || "";
-          speak(qText, {
-            hi: data.question_hi,
-            hinglish: data.question_hinglish,
-            en: data.question,
-          });
+          speak(
+            qText,
+            {
+              hi: data.question_hi,
+              hinglish: data.question_hinglish,
+              en: data.question,
+            },
+            data.speech_style || "calm"
+          );
         } else {
           setScreen("guidance");
-          const textToRead = getStepText(data.current_step_data, data);
-          speak(textToRead, getStepSpeechAlternatives(data.current_step_data, data));
+          const textToRead = data.spoken_message || getStepText(data.current_step_data, data);
+          speak(
+            textToRead,
+            getStepSpeechAlternatives(data.current_step_data, data),
+            data.speech_style || "calm"
+          );
         }
       } catch {
         setVoiceError("Network error while connecting to NIRNAY backend.");
@@ -1153,8 +1325,12 @@ export default function Home() {
         setIncident(data);
         setScreen("guidance");
 
-        const textToRead = getStepText(data.current_step_data, data);
-        speak(textToRead, getStepSpeechAlternatives(data.current_step_data, data));
+        const textToRead = data.spoken_message || getStepText(data.current_step_data, data);
+        speak(
+          textToRead,
+          getStepSpeechAlternatives(data.current_step_data, data),
+          data.speech_style || "calm"
+        );
       } catch {
         setVoiceError("Connection error while confirming detail.");
       } finally {
@@ -1177,6 +1353,13 @@ export default function Home() {
       if (res.ok) {
         const data: GuidanceResponse = await res.json();
         setIncident(data);
+        if (data.spoken_message) {
+          speak(
+            data.spoken_message,
+            getStepSpeechAlternatives(data.current_step_data, data),
+            data.speech_style || "calm"
+          );
+        }
       }
     } catch (err) {
       console.error(err);
@@ -1342,8 +1525,12 @@ export default function Home() {
       if (data.current_step > data.total_steps) {
         setScreen("record");
       } else {
-        const nextText = getStepText(data.current_step_data, data);
-        speak(nextText, getStepSpeechAlternatives(data.current_step_data, data));
+        const nextText = data.spoken_message || getStepText(data.current_step_data, data);
+        speak(
+          nextText,
+          getStepSpeechAlternatives(data.current_step_data, data),
+          data.speech_style || "calm"
+        );
       }
     } catch (err) {
       console.error(err);
@@ -1746,11 +1933,15 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() =>
-                      speak(getClarifyQuestion(incident), {
-                        hi: incident.question_hi,
-                        hinglish: incident.question_hinglish,
-                        en: incident.question,
-                      })
+                      speak(
+                        incident.spoken_message || getClarifyQuestion(incident),
+                        {
+                          hi: incident.question_hi,
+                          hinglish: incident.question_hinglish,
+                          en: incident.question,
+                        },
+                        incident.speech_style || "calm"
+                      )
                     }
                     className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors inline-flex items-center justify-center"
                     aria-label={t.repeat}
@@ -1961,8 +2152,9 @@ export default function Home() {
             onOrbClick={toggleListening}
             onSpeakStep={() =>
               speak(
-                getStepText(incident.current_step_data, incident),
-                getStepSpeechAlternatives(incident.current_step_data, incident)
+                incident.spoken_message || getStepText(incident.current_step_data, incident),
+                getStepSpeechAlternatives(incident.current_step_data, incident),
+                incident.speech_style || "calm"
               )
             }
             onStopSpeaking={stopSpeaking}
@@ -2042,6 +2234,8 @@ export default function Home() {
         onSelectSpeechLang={handleSelectSpeechLang}
         responseLang={responseLang}
         onSelectResponseLang={handleSelectResponseLang}
+        voiceGender={voiceGender}
+        onSelectVoiceGender={handleSelectVoiceGender}
         enableTTS={enableTTS}
         onToggleTTS={(enabled) => {
           setEnableTTS(enabled);

@@ -5,6 +5,10 @@ from typing import Dict, Any, Tuple, Optional, List
 from app.schemas.incident import (
     IncidentType,
     UrgencyLevel,
+    EmotionalTone,
+    TemporalState,
+    IntentCategory,
+    SpeechContextAnalysis,
     IncidentState,
     GuidanceResponse,
     PlaybookStep,
@@ -12,6 +16,11 @@ from app.schemas.incident import (
 )
 from app.playbooks.registry import get_playbook, PLAYBOOK_REGISTRY
 from app.services.safety_engine import SafetyEngine
+from app.services.context_understanding import ContextUnderstandingService
+from app.services.intent_classifier import IntentClassificationService
+from app.services.conversation_context import ConversationContextService
+from app.services.response_validator import ResponseValidationService
+from app.services.speech_providers import VoiceSelectionRegistry
 
 
 class IncidentEngine:
@@ -147,122 +156,70 @@ class IncidentEngine:
 
     @classmethod
     def classify_incident(cls, text: str) -> IncidentType:
-        clean = text.strip()
-        norm = cls._normalize_text(clean)
+        analysis = IntentClassificationService.classify(text)
+        return analysis.incident_type
 
-        if cls._classify_casual_intent(clean) is not None:
-            return IncidentType.GENERAL_GUIDANCE
+    @classmethod
+    def _lang_key(cls, lang_code: str) -> str:
+        return VoiceSelectionRegistry.normalize_lang_key(lang_code)
 
-        phone_indicators = [
-            "phone", "mobile", "handset", "device", "sim", "smartphone", "iphone",
-            "android", "फोन", "मोबाईल", "मोबाइल", "போன்", "கைபேசி", "ফোন"
-        ]
-        loss_indicators = [
-            "missing", "lost", "stolen", "chori", "kho gaya", "kho gayi",
-            "gir gaya", "haravla", "tholaithuvittathu", "snatched", "pickpocket",
-            "हरवला", "चोरी", "खो गया", "खो गई", "गुम", "தொலைந்து", "காணவில்லை",
-            "चोरीला गेला", "नाही सापडत", "gum ho gaya", "gum gaya",
-            "nahi mila", "nahi mil raha", "nahi sapat",
-            "চুরি", "হারিয়ে গেছে"
-        ]
-        has_phone = any(w in norm for w in phone_indicators)
-        has_loss = any(w in norm for w in loss_indicators)
+    @classmethod
+    def _finalize_response(
+        cls,
+        response: GuidanceResponse,
+        analysis: SpeechContextAnalysis,
+        active_lang: str,
+        state: Optional[IncidentState] = None,
+    ) -> GuidanceResponse:
+        """Runs pre-speech validation, sets voice/prosody metadata, and tracks conversation history."""
+        lang_key = cls._lang_key(active_lang)
+        val = ResponseValidationService.validate(response, analysis, lang_key=lang_key)
+        voice_meta = VoiceSelectionRegistry.resolve_voice(lang_key)
 
-        # 1. Device Lockout / Forgot Password / PIN / Pattern (CHECK BEFORE LOST_PHONE!)
-        lock_creds = [
-            "password", "passcode", "passward", "pin", "pattern", "lock", "unlock",
-            "screen lock", "face lock", "fingerprint", "apple id", "icloud",
-            "पासवर्ड", "पासवॉर्ड", "पिन", "पैटर्न", "लॉक", "अनलॉक", "कोड",
-            "পাসওয়ার্ড", "লক", "கடவுச்சொல்"
-        ]
-        forgot_cues = [
-            "forgot", "forget", "bhool", "bhul", "visar", "locked out", "kholna",
-            "khul nahi", "open nahi", "reset", "recover", "yaad nahi",
-            "भूल", "विसर", "खुल नहीं", "लॉक हो", "अनलॉक", "कैसे खोलें", "कसे उघडायचे",
-            "ভুলে", "মறந்து"
-        ]
-        has_cred = any(w in norm for w in lock_creds)
-        has_forgot = any(w in norm for w in forgot_cues)
-        if has_cred and (has_forgot or has_phone) and not has_loss:
-            return IncidentType.DEVICE_LOCKOUT
-        if any(w in norm for w in ["forgot password", "forgot my password", "password bhool", "password bhul", "पासवर्ड भूल", "पिन भूल", "लॉक हो गया"]):
-            return IncidentType.DEVICE_LOCKOUT
+        response.spoken_message = val.spoken_text_sanitized
+        response.speech_style = val.speech_style.value
+        response.speech_rate = val.speech_rate
+        response.recommended_voice = voice_meta["id"]
+        response.validation_passed = val.passed
+        response.intent_category = analysis.intent.value
+        response.emotional_tone = analysis.emotional_tone.value
+        response.temporal_state = analysis.temporal_state.value
+        response.confidence = analysis.confidence
+        response.uncertain_segments = analysis.uncertain_segments
 
-        # 2. Road Accident Keywords
-        accident_kws = [
-            "accident", "injured", "injury", "blood", "bleeding", "chot", "ghayal",
-            "collision", "hit and run", "takkar", "takra", "gaadi accident", "apghat",
-            "khiti", "vibaththu", "casualty", "crash", "thok", "bike gir", "car crash",
-            "aag lag", "fire", "अपघात", "दुर्घटना", "घायल", "चोट", "जखमी", "रक्त", "खून", "आग",
-            "गाडी अपघात", "रस्ता अपघात", "धडक",
-            "maa ka accident", "papa ka accident", "bhai ka accident",
-            "meri maa accident", "mere papa accident",
-            "விபத்து", "காயம்", "ரத்தம்", "দুর্ঘটনা", "আহত"
-        ]
-        if any(w in norm for w in accident_kws):
-            return IncidentType.ROAD_ACCIDENT
+        if state is not None:
+            active_question = cls._pick_spoken_text(
+                active_lang,
+                {
+                    "en": response.question or "",
+                    "hi": response.question_hi or "",
+                    "hinglish": response.question_hinglish or "",
+                    "mr": response.question_mr or "",
+                    "bn": response.question_bn or "",
+                    "ta": response.question_ta or "",
+                },
+            )
+            ConversationContextService.record_question(state, active_question)
+            response.previous_questions = list(state.previous_questions)
+            response.corrections = list(state.corrections)
+            state.emotional_tone = analysis.emotional_tone
+            state.temporal_state = analysis.temporal_state
+            state.intent_category = analysis.intent.value
+        else:
+            q = cls._pick_spoken_text(
+                active_lang,
+                {
+                    "en": response.question or "",
+                    "hi": response.question_hi or "",
+                    "hinglish": response.question_hinglish or "",
+                    "mr": response.question_mr or "",
+                    "bn": response.question_bn or "",
+                    "ta": response.question_ta or "",
+                },
+            )
+            response.previous_questions = [q] if q else []
 
-        # 3. Medical & Health Emergency Keywords
-        medical_kws = [
-            "medical emergency", "ambulance", "chest pain", "heart attack", "breathing",
-            "unconscious", "behosh", "seizure", "poison", "burn", "fracture", "fainted",
-            "doctor chahiye", "hospital", "tabiyat kharab", "chakkar aa",
-            "सांस", "बेहोश", "सीने में दर्द", "एम्बुलेंस", "हॉस्पिटल", "अस्पताल", "रुग्णालय",
-            "जल गया", "जहर", "दिल का दौरा", "तबीयत", "अस्वस्थ",
-            "অ্যাম্বুলেন্স", "மருத்துவமனை"
-        ]
-        if any(w in norm for w in medical_kws):
-            return IncidentType.MEDICAL_EMERGENCY
-
-        # 4. Cyber Harassment / Account Hacked / Blackmail
-        cyber_harass_kws = [
-            "blackmail", "extortion", "sextortion", "harass", "harassment", "cyberbully",
-            "account hack", "instagram hack", "whatsapp hack", "facebook hack", "gmail hack",
-            "id hack", "fake profile", "fake account", "morphed", "threat", "dhamki",
-            "ब्लैकमेल", "हैक", "धमकी", "फेक अकाउंट", "बदनाम", "হ্যাক", "হুমকি", "மிரட்டல்"
-        ]
-        if any(w in norm for w in cyber_harass_kws):
-            return IncidentType.CYBER_HARASSMENT
-
-        # 5. Lost / Stolen Phone Keywords (ONLY when loss/theft is actually indicated)
-        if has_phone and has_loss:
-            return IncidentType.LOST_PHONE
-
-        if any(w in norm for w in [
-            "haravla", "tholaithuvittathu", "हरवला", "फोन हरवला",
-            "போன் தொலைந்து", "मोबाईल हरवला", "चोरीला गेला", "फोन चोरी", "फोन गुम"
-        ]):
-            return IncidentType.LOST_PHONE
-
-        # 6. Financial Fraud Keywords
-        fraud_kws = [
-            "paise", "money", "deduct", "kete", "cut", "kat gaye", "taka",
-            "transaction", "unauthorized", "scam", "fraud", "cheat", "dhoka",
-            "debit", "withdrawal", "khate se", "paise nikal", "cyber",
-            "upi", "gpay", "phonepe", "paytm", "otp", "kyc", "phishing",
-            "पैसे", "खाते", "रुपये", "फ्रॉड", "टाका", "काटा", "পয়সা",
-            "पैसे कापले", "पैसे गेले", "फसवणूक", "अनधिकृत", "धोखाधड़ी",
-            "account mein se", "account se", "online fraud", "upi fraud",
-            "paisa gaya", "paisa chori", "bank fraud", "otp fraud",
-            "mera account", "mere account", "bank se", "rupee", "rupaye",
-            "টাকা", "জালিয়াতি", "மோசடி", "பணம்"
-        ]
-        if any(w in norm for w in fraud_kws):
-            return IncidentType.FINANCIAL_FRAUD
-
-        if ("account" in norm or "bank" in norm or "बँक" in norm or "खाते" in norm or "खाता" in norm) and not has_phone:
-            return IncidentType.FINANCIAL_FRAUD
-
-        # 7. Lost Documents / Wallet
-        doc_kws = [
-            "aadhaar", "aadhar", "pan card", "driving license", "dl", "passport",
-            "wallet", "purse", "atm card", "debit card", "credit card", "voter id",
-            "आधार", "पैन कार्ड", "पासपोर्ट", "लाइसेंस", "पर्स", "बटुआ", "वॉलेट", "एटीएम"
-        ]
-        if any(w in norm for w in doc_kws) and (has_loss or "lost" in norm or "chori" in norm or "gum" in norm or "गुम" in norm):
-            return IncidentType.LOST_DOCUMENTS
-
-        return IncidentType.UNKNOWN
+        return response
 
     @classmethod
     def get_time_string(cls) -> str:
@@ -284,26 +241,267 @@ class IncidentEngine:
         return texts.get("en") or texts.get("hi", "")
 
     @classmethod
+    def _build_general_guidance_payload(
+        cls,
+        analysis: SpeechContextAnalysis,
+        clean_text: str,
+        active_lang: str,
+        confirmed_facts: Dict[str, Any],
+        uncertain_facts: Dict[str, Any],
+        timeline: List[TimelineEvent],
+    ) -> GuidanceResponse:
+        intent = analysis.intent
+        norm = analysis.normalized_transcript
+
+        casual_kind = cls._classify_casual_intent(clean_text) or "banter"
+
+        # Specific verified informational query answers (zero fabrication)
+        if intent == IntentCategory.GENERAL_INFORMATION_QUERY:
+            if any(k in norm for k in ["72 hour", "72 ghante", "zero liability", "rbi"]):
+                msg = {
+                    "en": "Under RBI guidelines, if you report an unauthorized electronic banking transaction within 3 working days (72 hours), your customer liability is zero when there is no negligence on your part. Always inform your bank immediately and also call 1930.",
+                    "hi": "RBI के नियमों के अनुसार, यदि आप अनधिकृत बैंक या UPI लेनदेन की सूचना 3 कार्य दिवस (72 घंटे) के भीतर दे देते हैं और आपकी लापरवाही नहीं है, तो आपकी देनदारी शून्य होती है। तुरंत अपने बैंक और 1930 हेल्पलाइन पर सूचित करें।",
+                    "hinglish": "RBI rule ke hisaab se agar unauthorized bank ya UPI transaction ki report aap 3 working days (72 hours) ke andar kar dete hain aur aapki galti nahi hai, toh aapki liability zero hoti hai. Bank helpline aur 1930 par zaroor report karein.",
+                    "mr": "RBI नियमानुसार, अनधिकृत व्यवहाराची तक्रार 3 कामाच्या दिवसांत (72 तासांत) केल्यास तुमची जबाबदारी शून्य असते. लगेच बँकेला आणि 1930 वर कळवा.",
+                    "bn": "আরবিআই নিয়ম অনুযায়ী ৩ কার্যদিবসের (৭২ ঘণ্টা) মধ্যে অননুমোদিত লেনদেন জানালে গ্রাহকের দায় শূন্য হয়। অবিলম্বে ব্যাংক ও ১৯৩০ হেল্পলাইনে জানান।",
+                    "ta": "RBI விதிப்படி, அனுமதியற்ற பரிவர்த்தனையை 3 வேலை நாட்களுக்குள் (72 மணி நேரம்) வங்கிக்குத் தெரிவித்தால் உங்கள் பொறுப்பு பூஜ்ஜியமாகும். உடனே வங்கி மற்றும் 1930-க்கு தெரிவிக்கவும்."
+                }
+            elif "ceir" in norm or "sanchar" in norm:
+                msg = {
+                    "en": "CEIR (Sanchar Saathi) is the Government of India's official portal (ceir.gov.in) to block the IMEI of a lost or stolen mobile phone across all Indian telecom networks after blocking your SIM and filing a police/e-lost report.",
+                    "hi": "CEIR (संचार साथी) भारत सरकार का आधिकारिक पोर्टल है, जिससे सिम ब्लॉक कराने और पुलिस रिपोर्ट के बाद चोरी या गुम हुए फोन का IMEI पूरे देश में ब्लॉक किया जा सकता है।",
+                    "hinglish": "CEIR (Sanchar Saathi) Government of India ka official portal hai. SIM block aur police/e-lost report ke baad aap wahan se lost phone ka IMEI poore India me block kar sakte hain.",
+                    "mr": "CEIR (संचार साथी) हे भारत सरकारचे अधिकृत पोर्टल आहे. सिम ब्लॉक आणि पोलीस तक्रारीनंतर हरवलेल्या फोनचा IMEI नंबर देशभरात ब्लॉक करता येतो.",
+                    "bn": "CEIR (সঞ্চার সাথী) হলো ভারত সরকারের অফিসিয়াল পোর্টাল, যার মাধ্যমে সিম ব্লক ও পুলিশ রিপোর্টের পর হারানো ফোনের IMEI ব্লক করা যায়।",
+                    "ta": "CEIR (சஞ்சார் சாத்தி) என்பது சிம் முடக்கம் மற்றும் காவல் புகாரிற்குப் பிறகு தொலைந்த போனின் IMEI எண்ணை முடக்கும் இந்திய அரசின் அதிகாரப்பூர்வ தளமாகும்."
+                }
+            elif "1930" in norm:
+                msg = {
+                    "en": "1930 is India's National Cyber Crime Helpline operated with I4C (Ministry of Home Affairs). Calling 1930 quickly after financial fraud helps freeze suspicious recipient accounts before funds are withdrawn.",
+                    "hi": "1930 भारत की राष्ट्रीय साइबर क्राइम हेल्पलाइन है। ऑनलाइन धोखाधड़ी के तुरंत बाद 1930 पर कॉल करने से संदिग्ध खाते में पैसे फ्रीज़ करने की संभावना बढ़ जाती है।",
+                    "hinglish": "1930 India ki National Cyber Crime Helpline hai. Online fraud ke turant baad 1930 par call karne se fraudster ke account me paise hold karne me madad milti hai.",
+                    "mr": "1930 ही भारताची राष्ट्रीय सायबर क्राइम हेल्पलाइन आहे. ऑनलाइन फसवणुकीनंतर लगेच 1930 वर कॉल केल्यास पैसे फ्रीझ करण्यास मदत होते.",
+                    "bn": "1930 হলো ভারতের জাতীয় সাইবার ক্রাইম হেল্পলাইন। অনলাইন জালিয়াতির পর দ্রুত কল করলে প্রতারকের অ্যাকাউন্ট ফ্রিজ করতে সাহায্য হয়।",
+                    "ta": "1930 என்பது இந்தியாவின் தேசிய சைபர் குற்ற உதவி எண்ணாகும். மோசடி நடந்தவுடன் அழைத்தால் பணத்தை முடக்க உதவும்."
+                }
+            else:
+                msg = {
+                    "en": "Sure — I can explain verified Indian guidance on emergency 112 calls, RBI's 72-hour fraud reporting rule, telecom SIM blocking, or CEIR IMEI blocking. What would you like to know?",
+                    "hi": "बिल्कुल — मैं 112 आपातकालीन मदद, RBI के 72-घंटे के नियम, सिम ब्लॉक या CEIR IMEI ब्लॉक की सही जानकारी दे सकता हूँ। आप क्या जानना चाहते हैं?",
+                    "hinglish": "Bilkul — main 112 emergency help, RBI 72-hour rule, SIM block ya CEIR IMEI blocking par verified info de sakta hoon. Aap kya jaanna chahte hain?",
+                    "mr": "नक्कीच — मी 112 आपत्कालीन सेवा, RBI चा 72-तास नियम, सिम ब्लॉक किंवा CEIR बद्दल अचूक माहिती देऊ शकतो. तुम्हाला काय जाणून घ्यायचे आहे?",
+                    "bn": "নিশ্চয়ই — আমি ১১২ জরুরি সেবা, আরবিআই ৭২ ঘণ্টার নিয়ম বা CEIR সম্পর্কে সঠিক তথ্য দিতে পারি। আপনি কী জানতে চান?",
+                    "ta": "நிச்சயமாக — 112 அவசர உதவி, RBI 72-மணி நேர விதி அல்லது CEIR பற்றி தெளிவான தகவல்களைக் கூற முடியும். எதைப் பற்றி அறிய விரும்புகிறீர்கள்?"
+                }
+            title_map = {
+                "en": "Verified Information",
+                "hi": "सही जानकारी",
+                "hinglish": "Sahi Jankari",
+                "mr": "अचूक माहिती",
+                "bn": "সঠিক তথ্য",
+                "ta": "சரியான தகவல்",
+            }
+        elif intent == IntentCategory.CELEBRATION_GOOD_NEWS:
+            msg = {
+                "en": "Congratulations! That sounds like wonderful news. Wishing you continued success — and if you ever need calm clarity on anything, I am always here.",
+                "hi": "बहुत-बहुत बधाई! यह सुनकर बहुत अच्छा लगा। आपको आगे भी सफलता मिले — और कभी किसी बात में मदद चाहिए हो तो मैं यहीं हूँ।",
+                "hinglish": "Bahut bahut badhai! Sun kar sach me bahut accha laga. Aapko aise hi success milti rahe — aur kabhi bhi koi help chahiye toh main yahin hoon!",
+                "mr": "खूप खूप अभिनंदन! ही खूप आनंदाची बातमी आहे. पुढील वाटचालीसाठी खूप शुभेच्छा!",
+                "bn": "অনেক অভিনন্দন! এই সুখবর শুনে খুব ভালো লাগল। ভবিষ্যতের জন্য অনেক শুভকামনা!",
+                "ta": "மனமார்ந்த வாழ்த்துகள்! இது மிகவும் மகிழ்ச்சியான செய்தி. உங்களுக்கு மேலும் பல வெற்றிகள் கிடைக்க வாழ்த்துகள்!"
+            }
+            title_map = {
+                "en": "Great News!",
+                "hi": "बहुत बधाई",
+                "hinglish": "Bahut Badhai!",
+                "mr": "खूप अभिनंदन!",
+                "bn": "অভিনন্দন!",
+                "ta": "வாழ்த்துகள்!",
+            }
+        elif intent == IntentCategory.JOKE_OR_PLAYFUL:
+            msg = {
+                "en": "Haha, glad that turned out completely fine! Nothing beats that kind of relief. Enjoy your day, and call on me anytime you need help.",
+                "hi": "अरे वाह, चलो सुनकर राहत मिली कि सब बिल्कुल ठीक है! अपना दिन आराम से बिताइए, और कभी मदद चाहिए हो तो बोल दीजिएगा।",
+                "hinglish": "Haha, chalo sukoon mila ki sab bilkul safe aur theek hai! Kabhi kabhi aisi false alarm me bhi jaan me jaan aati hai. Aaram se rahiye!",
+                "mr": "अरे वा, सगळं सुरक्षित आहे हे ऐकून खरंच बरं वाटलं! आता निश्चिंत राहा, कधी मदत लागली तर नक्की सांग.",
+                "bn": "বাহ, শুনে খুব স্বস্তি পেলাম যে সব ঠিক আছে! নিশ্চিন্তে থাকুন।",
+                "ta": "நல்லது, எல்லாம் பாதுகாப்பாக இருக்கிறது என்று கேட்டதில் நிம்மதி!"
+            }
+            title_map = {
+                "en": "All Safe & Good",
+                "hi": "सब सुरक्षित है",
+                "hinglish": "Chalo Sukoon Mila",
+                "mr": "सगळं ठीक आहे",
+                "bn": "সব ঠিক আছে",
+                "ta": "எல்லாம் நலம்",
+            }
+        elif intent == IntentCategory.RESOLVED_ISSUE:
+            msg = {
+                "en": "That is a real relief to hear the situation is settled and safe now. No emergency steps are needed right now — I am here whenever you need calm guidance later.",
+                "hi": "यह सुनकर बहुत राहत मिली कि स्थिति अब संभल गई है और सब सुरक्षित है। अभी किसी आपात कदम की ज़रूरत नहीं है — आगे कभी मदद चाहिए हो तो बताइएगा।",
+                "hinglish": "Sun kar bahut sukoon mila ki ab situation theek aur safe hai. Abhi kisi emergency step ki zaroorat nahi hai — aage kabhi zaroorat pade toh main yahin hoon.",
+                "mr": "परिस्थिती आता सुरक्षित आणि स्थिर आहे हे ऐकून खूप दिलासा मिळाला. सध्या तातडीच्या पावलाची गरज नाही — पुढे मदत लागल्यास नक्की सांगा.",
+                "bn": "পরিস্থিতি এখন স্বাভাবিক ও নিরাপদ শুনে খুব স্বস্তি পেলাম। এখন কোনো জরুরি পদক্ষেপের প্রয়োজন নেই।",
+                "ta": "நிலைமை இப்போது பாதுகாப்பாக உள்ளது என்று கேட்டதில் மிகுந்த நிம்மதி. இப்போது அவசர நடவடிக்கை தேவையில்லை."
+            }
+            title_map = {
+                "en": "Situation Settled",
+                "hi": "स्थिति अब सामान्य",
+                "hinglish": "Ab Sab Theek Hai",
+                "mr": "परिस्थिती सुरक्षित",
+                "bn": "সব স্বাভাবিক আছে",
+                "ta": "நிலைமை சீராக உள்ளது",
+            }
+        elif intent == IntentCategory.PAST_INCIDENT_DISCUSSION:
+            msg = {
+                "en": "I am relieved to hear they are doing okay now. Since the immediate incident has already passed, there is no active emergency right now — if you need any follow-up guidance like insurance claims, medical documentation, or reporting later, just let me know.",
+                "hi": "सुनकर अच्छा लगा कि अब स्थिति ठीक है। चूँकि यह बात बीत चुकी है, अभी कोई सक्रिय इमरजेंसी नहीं है। अगर बाद के किसी कागज़, इंश्योरेंस या रिकॉर्ड में मदद चाहिए, तो बताइए।",
+                "hinglish": "Sun kar sukoon mila ki ab woh theek hain. Yeh pehle ki baat hai aur ab situation stable hai, isliye abhi panic ya 112 ki zaroorat nahi hai. Agar insurance ya document follow-up me help chahiye toh batayein.",
+                "mr": "ते आता ठीक आहेत हे ऐकून खूप बरं वाटलं. ही घटना घडून गेलेली असल्याने सध्या आणीबाणी नाही; पुढे विमा किंवा कागदपत्रांसाठी मदत लागल्यास नक्की सांगा.",
+                "bn": "উনি এখন সুস্থ আছেন শুনে স্বস্তি পেলাম। এটি আগের ঘটনা হওয়ায় এখন কোনো জরুরি অবস্থা নেই — পরে বীমা বা নথির কাজে সাহায্য লাগলে জানাবেন।",
+                "ta": "அவர்கள் இப்போது நலமாக இருக்கிறார்கள் என்று கேட்டதில் நிம்மதி. இது முன்பு நடந்த நிகழ்வு என்பதால் இப்போது அவசர நிலை இல்லை — காப்பீடு அல்லது ஆவண உதவி தேவைப்பட்டால் சொல்லுங்கள்."
+            }
+            title_map = {
+                "en": "Glad Everyone Is Safe",
+                "hi": "स्थिति अब सामान्य है",
+                "hinglish": "Ab Sab Theek Hai",
+                "mr": "आता परिस्थिती सुरक्षित",
+                "bn": "এখন সব স্বাভাবিক",
+                "ta": "இப்போது பாதுகாப்பானது",
+            }
+        elif intent in (IntentCategory.FRUSTRATION_OR_SADNESS, IntentCategory.SARCASM_OR_IRONY):
+            msg = {
+                "en": "Sounds like today has been really exhausting. Take a quiet breath — you don't have to figure everything out all at once. If you want to talk it through or sort out a specific problem calmly, I'm listening.",
+                "hi": "लगता है आज का दिन काफी थकाने वाला और भारी रहा है। एक गहरी सांस लें, सब कुछ एक साथ संभालने की ज़रूरत नहीं है। अगर किसी उलझन पर शांत रहकर बात करनी हो, तो मैं सुन रहा हूँ।",
+                "hinglish": "Lagta hai aaj ka din kaafi exhausting aur heavy raha yaar. Ek gehri saans lo — zaroori nahi har cheez abhi solve ho. Agar kisi specific problem me shanti se madad chahiye, main yahin sun raha hoon.",
+                "mr": "आजचा दिवस खूप थकवणारा गेला असेल असे दिसते. थोडी विश्रांती घ्या — काहीही एका क्षणात सोडवायची घाई नाही. शांतपणे काही बोलायचे असल्यास मी ऐकत आहे.",
+                "bn": "মনে হচ্ছে আজকের দিনটা বেশ ক্লান্তিকর কেটেছে। একটু শান্ত হয়ে শ্বাস নিন — আমি মনোযোগ দিয়ে শুনছি, কোনো সমস্যায় সাহায্য লাগলে বলুন।",
+                "ta": "இன்று மிகவும் சோர்வான நாளாக இருந்திருக்கிறது போல் தெரிகிறது. சற்று நிதானமாக இருங்கள் — ஏதேனும் உதவி தேவைப்பட்டால் நான் கேட்டுக்கொண்டிருக்கிறேன்."
+            }
+            title_map = {
+                "en": "Here to Listen",
+                "hi": "शांत सहयोग",
+                "hinglish": "Thoda Relax Karein",
+                "mr": "शांत सोबत",
+                "bn": "পাশে আছি",
+                "ta": "உங்களுடன் இருக்கிறேன்",
+            }
+        else:
+            casual_responses = {
+                "how_are_you": {
+                    "en": "I'm doing well, thank you for asking! I'm NIRNAY — right here whenever you want calm, clear guidance. How are you doing today?",
+                    "hi": "मैं बिल्कुल ठीक हूँ, पूछने के लिए धन्यवाद! मैं NIRNAY हूँ, शांत और स्पष्ट मदद के लिए हमेशा यहाँ। आप कैसे हैं?",
+                    "hinglish": "Main bilkul badhiya hoon yaar, poochhne ke liye thanks! Aap kaise ho? Koi bhi uljhan ya madad chahiye toh bas batana.",
+                    "mr": "मी एकदम मजेत आहे रे! विचारल्याबद्दल धन्यवाद. मी NIRNAY आहे — कधीही काहीही अडचण आल्यास मी सोबत आहे.",
+                    "bn": "আমি ভালো আছি, জিজ্ঞাসা করার জন্য ধন্যবাদ! সব ঠিক আছে তো?",
+                    "ta": "நான் நலமாக இருக்கிறேன், கேட்டதற்கு நன்றி! எல்லாம் நலமா?",
+                },
+                "who_are_you": {
+                    "en": "I'm NIRNAY — a calm Indian voice guide designed to take you from confusion to clarity during unexpected situations like accidents, phone loss, or online fraud.",
+                    "hi": "मैं NIRNAY हूँ — एक शांत भारतीय आवाज़ सहायक, जो अनचाही मुसीबत जैसे दुर्घटना, फोन गुम या बैंक फ्रॉड में सही अगला कदम बताता है।",
+                    "hinglish": "Main NIRNAY hoon — aapka calm saathi. Road accident, phone chori ya UPI fraud jaise confusing moments me main step-by-step sahi rasta batata hoon.",
+                    "mr": "मी NIRNAY आहे — रस्ता अपघात, फोन चोरी किंवा बँक फसवणूक झाल्यास गोंधळून न जाता पहिले अचूक पाऊल काय उचलावे हे मी सांगतो.",
+                    "bn": "আমি NIRNAY — দুর্ঘটনা, ফোন চুরি বা ব্যাংক জালিয়াতির সময় সঠিক পদক্ষেপ নিতে আপনাকে শান্তভাবে সাহায্য করি।",
+                    "ta": "நான் NIRNAY — சாலை விபத்து, போன் திருட்டு அல்லது வங்கி மோசடியின் போது பதற்றமின்றி சரியான முதல் படியை எடுக்க உதவுகிறேன்.",
+                },
+                "thanks": {
+                    "en": "You're always welcome! Stay safe, and tap the mic anytime you need clear guidance.",
+                    "hi": "आपका हमेशा स्वागत है! सुरक्षित रहें, और जब भी जरूरत हो माइक दबाकर बात करें।",
+                    "hinglish": "Are koi baat nahi yaar, welcome! Apna dhyaan rakhna, aur kabhi bhi help chahiye toh bas bol dena.",
+                    "mr": "अरे काही हरकत नाही, नेहमीच स्वागत आहे! काळजी घ्या.",
+                    "bn": "স্বাগতম! নিরাপদে থাকুন এবং প্রয়োজনে বলুন।",
+                    "ta": "நல்வரவு! பாதுகாப்பாக இருங்கள்.",
+                },
+                "banter": {
+                    "en": "Hello! I'm NIRNAY, listening calmly. Everything good, or is there a situation you'd like help figuring out?",
+                    "hi": "नमस्ते! मैं NIRNAY हूँ और आराम से सुन रहा हूँ। सब ठीक है, या किसी बात में मदद चाहिए?",
+                    "hinglish": "Namaste! Main NIRNAY hoon, bilkul ready aur sun raha hoon. Sab badhiya? Kuch hua hai ya bas baat kar rahe ho?",
+                    "mr": "नमस्कार! मी NIRNAY आहे आणि शांतपणे ऐकत आहे. सगळं ठीक आहे ना?",
+                    "bn": "নমস্কার! আমি NIRNAY, মনোযোগ দিয়ে শুনছি। সব ঠিক আছে?",
+                    "ta": "வணக்கம்! நான் NIRNAY, கவனமாக கேட்கிறேன். எல்லாம் நலமா?",
+                },
+            }
+            msg = casual_responses[casual_kind]
+            title_map = {
+                "en": "Always here to listen",
+                "hi": "हमेशा सुनने के लिए तैयार",
+                "hinglish": "Hamesha aapke saath",
+                "mr": "नेहमी तुमच्या सोबत",
+                "bn": "সবসময় আপনার পাশে",
+                "ta": "எப்போதும் உங்களுடன்",
+            }
+
+        spoken = cls._pick_spoken_text(active_lang, msg)
+        comfort_step = PlaybookStep(
+            step_number=1,
+            title=title_map["en"],
+            title_hi=title_map["hi"],
+            title_hinglish=title_map["hinglish"],
+            title_mr=title_map["mr"],
+            title_bn=title_map["bn"],
+            title_ta=title_map["ta"],
+            instruction=msg["en"],
+            instruction_hi=msg["hi"],
+            instruction_hinglish=msg["hinglish"],
+            instruction_mr=msg["mr"],
+            instruction_bn=msg["bn"],
+            instruction_ta=msg["ta"],
+            safety_warning=None,
+            source_info="NIRNAY — Contextual Guidance",
+            stuck_alternative="Tap mic to keep talking, or pick an option below.",
+            stuck_alternative_hi="बात जारी रखने के लिए माइक दबाएं, या नीचे से चुनें।",
+            stuck_alternative_hinglish="Baat karne ke liye mic dabayein, ya neeche se option chunein.",
+            stuck_alternative_mr="बोलण्यासाठी माइक दाबा किंवा खालीलपैकी एक पर्याय निवडा.",
+            stuck_alternative_bn="কথা বলতে মাইক চাপুন বা নিচের একটি বিকল্প বেছে নিন।",
+            stuck_alternative_ta="பேச மைக்கை அழுத்தவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்.",
+        )
+
+        return GuidanceResponse(
+            message=msg["en"],
+            message_hi=msg["hi"],
+            message_hinglish=msg["hinglish"],
+            message_mr=msg["mr"],
+            message_bn=msg["bn"],
+            message_ta=msg["ta"],
+            spoken_message=spoken,
+            incident_id="",
+            incident_type=IncidentType.GENERAL_GUIDANCE,
+            urgency=UrgencyLevel.NORMAL,
+            detected_language=analysis.detected_language,
+            confirmed_facts=confirmed_facts,
+            uncertain_facts=uncertain_facts,
+            question=None,
+            next_action=None,
+            clarification_needed=False,
+            clarification_options=[],
+            clarification_options_localized={},
+            source_references=[],
+            requires_confirmation=False,
+            requires_emergency_escalation=False,
+            current_step=1,
+            total_steps=1,
+            current_step_data=comfort_step,
+            playbook_steps=[comfort_step],
+            timeline_events=timeline,
+            photos=[],
+        )
+
+    @classmethod
     def process_initial_statement(
         cls,
         text: str,
         preferred_language: str = "hi-IN"
     ) -> GuidanceResponse:
         clean_text = text.strip()
+        analysis = IntentClassificationService.classify(clean_text)
         detected_lang = cls.detect_language(clean_text)
+        analysis.detected_language = detected_lang
 
         # Respect user's explicit preference if chosen on client
         active_lang = preferred_language if preferred_language else detected_lang
 
-        incident_type = cls.classify_incident(clean_text)
-        if incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY):
-            urgency = UrgencyLevel.EMERGENCY
-        elif incident_type in (IncidentType.FINANCIAL_FRAUD, IncidentType.LOST_PHONE, IncidentType.CYBER_HARASSMENT):
-            urgency = UrgencyLevel.URGENT
-        elif incident_type in (IncidentType.DEVICE_LOCKOUT, IncidentType.LOST_DOCUMENTS, IncidentType.GENERAL_GUIDANCE):
-            urgency = UrgencyLevel.NORMAL
-        else:
-            urgency = SafetyEngine.assess_urgency(clean_text, is_accident=False)
+        incident_type = analysis.incident_type
+        urgency = analysis.urgency_level
 
         playbook = get_playbook(incident_type)
         playbook_steps = playbook.ordered_steps if playbook else []
@@ -315,7 +513,8 @@ class IncidentEngine:
         confirmed_facts: Dict[str, Any] = {
             "initial_statement": clean_text
         }
-        uncertain_facts: Dict[str, Any] = {}
+        confirmed_facts.update(analysis.extracted_entities)
+        uncertain_facts: Dict[str, Any] = dict(analysis.uncertain_segments)
 
         incident_label_en = {
             IncidentType.ROAD_ACCIDENT: "an accident",
@@ -325,6 +524,7 @@ class IncidentEngine:
             IncidentType.CYBER_HARASSMENT: "online harassment / hacked account",
             IncidentType.LOST_DOCUMENTS: "lost wallet or official documents",
             IncidentType.MEDICAL_EMERGENCY: "a medical emergency",
+            IncidentType.GENERAL_GUIDANCE: "a conversation or informational query",
             IncidentType.UNKNOWN: "an unclear situation"
         }.get(incident_type, "an incident")
 
@@ -336,124 +536,32 @@ class IncidentEngine:
             IncidentType.CYBER_HARASSMENT: "अकाउंट हैक / ऑनलाइन धमकी",
             IncidentType.LOST_DOCUMENTS: "दस्तावेज / पर्स गुम",
             IncidentType.MEDICAL_EMERGENCY: "मेडिकल इमरजेंसी",
+            IncidentType.GENERAL_GUIDANCE: "सामान्य बातचीत या जानकारी",
             IncidentType.UNKNOWN: "घटना"
         }.get(incident_type, "घटना")
 
         timeline = [
             TimelineEvent(
                 timestamp_formatted=time_now,
-                description=f"You reported {incident_label_en}",
-                description_hi=f"आपने {incident_label_hi} की सूचना दी",
+                description=f"You shared: {incident_label_en}",
+                description_hi=f"आपने बताया: {incident_label_hi}",
                 step_number=1
             )
         ]
 
         # ==============================================================
-        # 0. GENERAL / CASUAL CONVERSATION PATH
+        # 0. GENERAL / CONVERSATIONAL / PAST / EMOTIONAL / INFO PATH
         # ==============================================================
         if incident_type == IncidentType.GENERAL_GUIDANCE:
-            casual_kind = cls._classify_casual_intent(clean_text) or "banter"
-
-            casual_responses = {
-                "how_are_you": {
-                    "en": "I'm doing great, thank you for asking! I'm NIRNAY — always right here whenever you need a calm hand. Everything okay, or want help with something?",
-                    "hi": "मैं बिल्कुल ठीक हूँ, पूछने के लिए धन्यवाद! मैं NIRNAY हूँ, हमेशा आपकी मदद के लिए यहाँ हूँ। बताइए, सब ठीक है या किसी चीज़ में मदद चाहिए?",
-                    "hinglish": "Main bilkul badhiya hoon yaar, poochhne ke liye thanks! Sab theek hai na? Agar koi bhi tension ya problem ho toh be-jhijhak batao.",
-                    "mr": "मी एकदम मजेत आहे रे! विचारल्याबद्दल धन्यवाद. मी NIRNAY आहे—कधीही काहीही अडचण आली, अपघात, फोन हरवला किंवा बँक फ्रॉड झाला तर मी सोबत आहे. काही मदत हवी का?",
-                    "bn": "আমি একদম ভালো আছি, জিজ্ঞাসা করার জন্য ধন্যবাদ! সব ঠিক আছে তো? যেকোনো সমস্যায় আমাকে নির্দ্বিধায় বলুন।",
-                    "ta": "நான் நலமாக இருக்கிறேன், கேட்டதற்கு நன்றி! எல்லாம் நலமா? எந்த அவசர உதவியும் தேவைப்பட்டால் தயங்காமல் சொல்லுங்கள்."
-                },
-                "who_are_you": {
-                    "en": "I'm NIRNAY — a calm voice guide built to help people in India take the right first step during road accidents, phone theft, or bank/UPI fraud.",
-                    "hi": "मैं NIRNAY हूँ — एक शांत आवाज़ सहायक, जो सड़क दुर्घटना, फोन चोरी या बैंक/UPI धोखाधड़ी के समय सही पहला कदम उठाने में मदद करता है।",
-                    "hinglish": "Main NIRNAY hoon — aapka calm saathi. Road accident, phone chori ya UPI fraud jaise panic moments me main step-by-step sahi rasta batata hoon.",
-                    "mr": "मी NIRNAY आहे — तुमचा शांत मदतनीस. रस्ता अपघात, फोन चोरी किंवा बँक/UPI फसवणूक झाली तर गोंधळून न जाता पहिले अचूक पाऊल काय उचलावे हे मी सांगतो.",
-                    "bn": "আমি NIRNAY — আপনার শান্ত পথপ্রদর্শক। দুর্ঘটনা, ফোন চুরি বা ব্যাংক জালিয়াতির সময় সঠিক পদক্ষেপ নিতে আমি সাহায্য করি।",
-                    "ta": "நான் NIRNAY — சாலை விபத்து, போன் திருட்டு அல்லது வங்கி மோசடியின் போது பதற்றமின்றி சரியான முதல் படியை எடுக்க உதவும் வழிகாட்டி."
-                },
-                "thanks": {
-                    "en": "You're always welcome! Stay safe, and just tap the mic anytime you need clarity or help.",
-                    "hi": "आपका हमेशा स्वागत है! सुरक्षित रहें, और जब भी किसी मदद की जरूरत हो बस माइक दबाकर बोलें।",
-                    "hinglish": "Are koi baat nahi yaar, hamesha welcome! Apna dhyaan rakhna, aur kabhi bhi help chahiye toh bas bol dena.",
-                    "mr": "अरे काही हरकत नाही, नेहमीच स्वागत आहे! काळजी घे आणि कधीही मदत लागली तर फक्त माइक दाबून सांग.",
-                    "bn": "স্বাগতম! নিরাপদে থাকুন, আর যেকোনো প্রয়োজনে আমাকে বলুন।",
-                    "ta": "நல்வரவு! பாதுகாப்பாக இருங்கள், எப்போது உதவி தேவைப்பட்டாலும் என்னிடம் பேசுங்கள்."
-                },
-                "banter": {
-                    "en": "Hey there! I'm NIRNAY, listening calmly. Everything good? Whenever you face an unexpected situation — accident, lost phone, or UPI fraud — just tell me.",
-                    "hi": "नमस्ते! मैं NIRNAY हूँ और आराम से सुन रहा हूँ। सब ठीक है? अगर कभी कोई मुसीबत या उलझन हो, तो बस बोल दीजिए।",
-                    "hinglish": "Namaste! Main NIRNAY hoon, bilkul ready aur sun raha hoon. Sab badhiya? Koi bhi scene ya emergency ho toh bas bol do, saath milke solve karenge.",
-                    "mr": "नमस्कार! मी NIRNAY आहे आणि शांतपणे ऐकत आहे. सगळं ठीक आहे ना? काहीही अडचण किंवा गोंधळ झाला तर नक्की सांग, आपण मिळून मार्ग काढू.",
-                    "bn": "নমস্কার! আমি NIRNAY, মনোযোগ দিয়ে শুনছি। সব ঠিক আছে? কোনো সমস্যা হলেই আমাকে বলুন।",
-                    "ta": "வணக்கம்! நான் NIRNAY, கவனமாக கேட்கிறேன். எல்லாம் நலமா? எந்த பிரச்சனை என்றாலும் சொல்லுங்கள்."
-                }
-            }
-
-            msg = casual_responses[casual_kind]
-            spoken = cls._pick_spoken_text(active_lang, msg)
-
-            titles = {
-                "en": "Always here to listen",
-                "hi": "हमेशा सुनने के लिए तैयार",
-                "hinglish": "Hamesha aapke saath",
-                "mr": "नेहमी तुमच्या सोबत",
-                "bn": "সবসময় আপনার পাশে",
-                "ta": "எப்போதும் உங்களுடன்"
-            }
-
-            comfort_step = PlaybookStep(
-                step_number=1,
-                title=titles["en"],
-                title_hi=titles["hi"],
-                title_hinglish=titles["hinglish"],
-                title_mr=titles["mr"],
-                title_bn=titles["bn"],
-                title_ta=titles["ta"],
-                instruction=msg["en"],
-                instruction_hi=msg["hi"],
-                instruction_hinglish=msg["hinglish"],
-                instruction_mr=msg["mr"],
-                instruction_bn=msg["bn"],
-                instruction_ta=msg["ta"],
-                safety_warning=None,
-                source_info="NIRNAY — Calm Voice Companion",
-                stuck_alternative="Tap mic to keep talking, or pick an option below.",
-                stuck_alternative_hi="बात जारी रखने के लिए माइक दबाएं, या नीचे से चुनें।",
-                stuck_alternative_hinglish="Baat karne ke liye mic dabayein, ya neeche se option chunein.",
-                stuck_alternative_mr="बोलण्यासाठी माइक दाबा किंवा खालीलपैकी एक पर्याय निवडा.",
-                stuck_alternative_bn="কথা বলতে মাইক চাপুন বা নিচের একটি বিকল্প বেছে নিন।",
-                stuck_alternative_ta="பேச மைக்கை அழுத்தவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்."
-            )
-
-            return GuidanceResponse(
-                message=msg["en"],
-                message_hi=msg["hi"],
-                message_hinglish=msg["hinglish"],
-                message_mr=msg["mr"],
-                message_bn=msg["bn"],
-                message_ta=msg["ta"],
-                spoken_message=spoken,
-                incident_id="",
-                incident_type=incident_type,
-                urgency=UrgencyLevel.NORMAL,
-                detected_language=detected_lang,
+            resp = cls._build_general_guidance_payload(
+                analysis=analysis,
+                clean_text=clean_text,
+                active_lang=active_lang,
                 confirmed_facts=confirmed_facts,
                 uncertain_facts=uncertain_facts,
-                question=None,
-                next_action=None,
-                clarification_needed=False,
-                clarification_options=[],
-                clarification_options_localized={},
-                source_references=[],
-                requires_confirmation=False,
-                requires_emergency_escalation=False,
-                current_step=1,
-                total_steps=1,
-                current_step_data=comfort_step,
-                playbook_steps=[comfort_step],
-                timeline_events=timeline,
-                photos=[]
+                timeline=timeline,
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
         # ==============================================================
         # 1. ROAD ACCIDENT PATH
@@ -495,7 +603,7 @@ class IncidentEngine:
 
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -508,7 +616,7 @@ class IncidentEngine:
                 urgency=UrgencyLevel.EMERGENCY,
                 detected_language=detected_lang,
                 confirmed_facts=confirmed_facts,
-                uncertain_facts={"traffic_safety": "Away from active traffic", "location": "Exact location / landmark"},
+                uncertain_facts={"traffic_safety": "Away from active traffic", "location": "Exact location / landmark", **uncertain_facts},
                 question=qst["en"],
                 question_hi=qst["hi"],
                 question_hinglish=qst["hinglish"],
@@ -525,7 +633,7 @@ class IncidentEngine:
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
                 source_references=sources,
-                requires_confirmation=False,
+                requires_confirmation=bool(analysis.uncertain_segments),
                 requires_emergency_escalation=True,
                 current_step=1,
                 total_steps=len(playbook_steps),
@@ -534,6 +642,7 @@ class IncidentEngine:
                 timeline_events=timeline,
                 photos=[]
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
         # ==============================================================
         # 2. FINANCIAL FRAUD PATH
@@ -573,9 +682,20 @@ class IncidentEngine:
                 "ta": ["இல்லை, அனுமதியற்ற மோசடி", "ஆம், ஆனால் ஏமாற்றப்பட்டேன்", "இரண்டு முறை பிடித்தம்"]
             }
 
+            # If amount/entity was ambiguous, ask confirmation instead of guessing
+            if "amount" in analysis.uncertain_segments:
+                qst = {
+                    "en": f"Please confirm the exact disputed amount ({analysis.uncertain_segments['amount']}) so we record accurate details for your bank.",
+                    "hi": "कृपया सटीक राशि स्पष्ट करें ताकि बैंक रिकॉर्ड में कोई गलती न हो।",
+                    "hinglish": "Exact kitne paise kate hain yeh confirm karein, taaki bank ya 1930 report me galat amount na likha jaye.",
+                    "mr": "कृपया नेमकी किती रक्कम कापली गेली ते स्पष्ट करा, जेणेकरून बँक नोंदीत चूक होणार नाही.",
+                    "bn": "সঠিক কত টাকা কাটা হয়েছে অনুগ্রহ করে নিশ্চিত করুন।",
+                    "ta": "தவறான பதிவு தவிர்க்க சரியான தொகையை உறுதிப்படுத்தவும்."
+                }
+
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -614,6 +734,7 @@ class IncidentEngine:
                 timeline_events=timeline,
                 photos=[]
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
         # ==============================================================
         # 3. LOST PHONE PATH
@@ -655,7 +776,7 @@ class IncidentEngine:
 
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -685,7 +806,7 @@ class IncidentEngine:
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
                 source_references=sources,
-                requires_confirmation=False,
+                requires_confirmation=bool(analysis.uncertain_segments),
                 requires_emergency_escalation=False,
                 current_step=1,
                 total_steps=len(playbook_steps),
@@ -694,6 +815,7 @@ class IncidentEngine:
                 timeline_events=timeline,
                 photos=[]
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
         # ==============================================================
         # 3B. DIRECT SPECIFIC PLAYBOOKS (Device Lockout, Cyber Harassment,
@@ -715,7 +837,7 @@ class IncidentEngine:
             }
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -738,7 +860,7 @@ class IncidentEngine:
                 next_action_ta=first_step.title_ta if first_step else None,
                 clarification_needed=False,
                 source_references=sources,
-                requires_confirmation=False,
+                requires_confirmation=bool(analysis.uncertain_segments),
                 requires_emergency_escalation=(incident_type == IncidentType.MEDICAL_EMERGENCY),
                 current_step=1,
                 total_steps=len(playbook_steps),
@@ -747,19 +869,30 @@ class IncidentEngine:
                 timeline_events=timeline,
                 photos=[]
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
         # ==============================================================
         # 4. UNKNOWN / UNCLEAR GENERAL PATH (Smart options, zero panic!)
         # ==============================================================
         else:
-            msg = {
-                "en": first_step.instruction if first_step else "Tell us specifically what happened so we can guide you accurately.",
-                "hi": first_step.instruction_hi if first_step else "कृपया स्पष्ट बताएं कि क्या हुआ है ताकि हम सटीक मार्गदर्शन दे सकें।",
-                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Clearly batayein ki exact kya hua hai taaki bilkul sahi madad mile.",
-                "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "नक्की काय घडले ते स्पष्ट सांगा.",
-                "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "সঠিক সাহায্যের জন্য স্পষ্ট করে বলুন কী হয়েছে।",
-                "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்."
-            }
+            if analysis.intent == IntentCategory.NOISE_OR_GARBAGE:
+                msg = {
+                    "en": "I couldn't catch clear words from the audio. Could you say that again calmly in Hindi, Hinglish, or English?",
+                    "hi": "आवाज़ स्पष्ट सुनाई नहीं दी। कृपया आराम से फिर बताएं कि क्या हुआ है?",
+                    "hinglish": "Awaaz clear samajh nahi aayi — ek baar phir se aaram se batayein kya hua hai?",
+                    "mr": "आवाज स्पष्ट ऐकू आला नाही. कृपया शांतपणे पुन्हा सांगा काय झाले?",
+                    "bn": "কথাটি স্পষ্ট বোঝা যায়নি। দয়া করে আবার বলুন কী হয়েছে?",
+                    "ta": "குரல் தெளிவாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் அமைதியாகச் சொல்லுங்கள்."
+                }
+            else:
+                msg = {
+                    "en": first_step.instruction if first_step else "Tell us specifically what happened so we can guide you accurately.",
+                    "hi": first_step.instruction_hi if first_step else "कृपया स्पष्ट बताएं कि क्या हुआ है ताकि हम सटीक मार्गदर्शन दे सकें।",
+                    "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Clearly batayein ki exact kya hua hai taaki bilkul sahi madad mile.",
+                    "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "नक्की काय घडले ते स्पष्ट सांगा.",
+                    "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "সঠিক সাহায্যের জন্য স্পষ্ট করে বলুন কী হয়েছে।",
+                    "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்."
+                }
             qst = {
                 "en": "Which situation matches what you need help with?",
                 "hi": "आपको इनमें से किस समस्या के लिए मदद चाहिए?",
@@ -824,7 +957,7 @@ class IncidentEngine:
 
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -854,7 +987,7 @@ class IncidentEngine:
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
                 source_references=sources,
-                requires_confirmation=False,
+                requires_confirmation=bool(analysis.uncertain_segments),
                 requires_emergency_escalation=False,
                 current_step=1,
                 total_steps=len(playbook_steps),
@@ -863,6 +996,7 @@ class IncidentEngine:
                 timeline_events=timeline,
                 photos=[]
             )
+            return cls._finalize_response(resp, analysis, active_lang)
 
     @classmethod
     def handle_clarification(
@@ -875,8 +1009,36 @@ class IncidentEngine:
         norm_ans = cls._normalize_text(clean_answer)
         time_now = cls.get_time_string()
 
+        # Record answer against previous question and resolve short/correction replies
+        resolution_kind, status_changed = ConversationContextService.resolve_follow_up(state, clean_answer)
+
         # Update facts
         state.confirmed_facts["clarification_answer"] = clean_answer
+
+        # If user clarified that the phone was found / false alarm / resolved
+        if status_changed and state.incident_type == IncidentType.GENERAL_GUIDANCE:
+            analysis = SpeechContextAnalysis(
+                original_transcript=clean_answer,
+                normalized_transcript=norm_ans,
+                detected_language=state.detected_language,
+                intent=IntentCategory.RESOLVED_ISSUE,
+                incident_type=IncidentType.GENERAL_GUIDANCE,
+                emotional_tone=EmotionalTone.HAPPY,
+                urgency_level=UrgencyLevel.NORMAL,
+                temporal_state=TemporalState.RESOLVED,
+                confidence=0.95,
+            )
+            active_lang = state.preferred_language or state.detected_language
+            resp = cls._build_general_guidance_payload(
+                analysis=analysis,
+                clean_text=clean_answer,
+                active_lang=active_lang,
+                confirmed_facts=state.confirmed_facts,
+                uncertain_facts=state.uncertain_facts,
+                timeline=state.timeline_events,
+            )
+            resp.incident_id = state.incident_id
+            return cls._finalize_response(resp, analysis, active_lang, state=state)
 
         # If incident was UNKNOWN, or user specified a type, resolve using combined context!
         if resolved_type:
@@ -951,7 +1113,7 @@ class IncidentEngine:
 
         spoken = cls._pick_spoken_text(active_lang, msg)
 
-        return GuidanceResponse(
+        resp = GuidanceResponse(
             message=msg["en"],
             message_hi=msg["hi"],
             message_hinglish=msg["hinglish"],
@@ -984,6 +1146,18 @@ class IncidentEngine:
             timeline_events=state.timeline_events,
             photos=state.photos
         )
+        analysis = SpeechContextAnalysis(
+            original_transcript=clean_answer,
+            normalized_transcript=norm_ans,
+            detected_language=state.detected_language,
+            intent=IntentCategory(state.intent_category) if state.intent_category in [i.value for i in IntentCategory] else IntentCategory.UNCLEAR_OR_AMBIGUOUS,
+            incident_type=state.incident_type,
+            emotional_tone=state.emotional_tone,
+            urgency_level=state.urgency,
+            temporal_state=state.temporal_state,
+            confidence=0.9,
+        )
+        return cls._finalize_response(resp, analysis, active_lang, state=state)
 
     @classmethod
     def advance_conversation(
@@ -1082,7 +1256,7 @@ class IncidentEngine:
                         "ta": "UPI / நெட் பேங்கிங்கை நிறுத்த உங்களிடம் வேறு போன் உள்ளதா?"
                     }
 
-            return GuidanceResponse(
+            resp = GuidanceResponse(
                 message=msg["en"],
                 message_hi=msg["hi"],
                 message_hinglish=msg["hinglish"],
@@ -1109,7 +1283,7 @@ class IncidentEngine:
                 next_action_bn=step_obj.title_bn,
                 next_action_ta=step_obj.title_ta,
                 source_references=sources,
-                requires_confirmation=False,
+                requires_confirmation=bool(state.uncertain_facts),
                 requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
                 current_step=state.current_step,
                 total_steps=len(playbook_steps),
@@ -1119,6 +1293,18 @@ class IncidentEngine:
                 timeline_events=state.timeline_events,
                 photos=state.photos
             )
+            analysis = SpeechContextAnalysis(
+                original_transcript=state.original_transcript,
+                normalized_transcript=cls._normalize_text(state.original_transcript),
+                detected_language=state.detected_language,
+                intent=IntentCategory(state.intent_category) if state.intent_category in [i.value for i in IntentCategory] else IntentCategory.UNCLEAR_OR_AMBIGUOUS,
+                incident_type=state.incident_type,
+                emotional_tone=state.emotional_tone,
+                urgency_level=state.urgency,
+                temporal_state=state.temporal_state,
+                confidence=0.9,
+            )
+            return cls._finalize_response(resp, analysis, active_lang, state=state)
         else:
             # All steps completed
             state.current_step = len(playbook_steps) + 1
@@ -1180,7 +1366,35 @@ class IncidentEngine:
     ) -> GuidanceResponse:
         time_now = cls.get_time_string()
         clean = detail_text.strip()
-        state.confirmed_facts[f"detail_step_{state.current_step}_{uuid.uuid4().hex[:8]}"] = clean
+        resolution_kind, status_changed = ConversationContextService.resolve_follow_up(state, clean)
+
+        if resolution_kind != "fact_corrected":
+            state.confirmed_facts[f"detail_step_{state.current_step}_{uuid.uuid4().hex[:8]}"] = clean
+
+        # If user reports issue is now resolved ("Phone ghar par mil gaya"), transition warmly!
+        if status_changed and state.incident_type == IncidentType.GENERAL_GUIDANCE:
+            analysis = SpeechContextAnalysis(
+                original_transcript=clean,
+                normalized_transcript=cls._normalize_text(clean),
+                detected_language=state.detected_language,
+                intent=IntentCategory.RESOLVED_ISSUE,
+                incident_type=IncidentType.GENERAL_GUIDANCE,
+                emotional_tone=EmotionalTone.HAPPY,
+                urgency_level=UrgencyLevel.NORMAL,
+                temporal_state=TemporalState.RESOLVED,
+                confidence=0.95,
+            )
+            active_lang = state.preferred_language or state.detected_language
+            resp = cls._build_general_guidance_payload(
+                analysis=analysis,
+                clean_text=clean,
+                active_lang=active_lang,
+                confirmed_facts=state.confirmed_facts,
+                uncertain_facts=state.uncertain_facts,
+                timeline=state.timeline_events,
+            )
+            resp.incident_id = state.incident_id
+            return cls._finalize_response(resp, analysis, active_lang, state=state)
 
         # If currently on UNKNOWN triage, re-classify with combined details so user gets exact guidance!
         if state.incident_type == IncidentType.UNKNOWN:
@@ -1206,6 +1420,34 @@ class IncidentEngine:
             )
         )
 
+        return cls.get_incident_response(state, prefix_recorded=True)
+
+    @classmethod
+    def correct_transcript(
+        cls,
+        state: IncidentState,
+        corrected_text: str,
+    ) -> GuidanceResponse:
+        """Handles explicit transcript editing / user correction cleanly without losing state."""
+        ConversationContextService.update_transcript(state, corrected_text)
+        fresh = IntentClassificationService.classify(corrected_text)
+        if fresh.incident_type not in (IncidentType.UNKNOWN, IncidentType.GENERAL_GUIDANCE):
+            state.incident_type = fresh.incident_type
+            state.urgency = fresh.urgency_level
+            state.current_step = 1
+        elif fresh.temporal_state == TemporalState.RESOLVED:
+            state.incident_type = IncidentType.GENERAL_GUIDANCE
+            state.urgency = UrgencyLevel.NORMAL
+        state.uncertain_facts = dict(fresh.uncertain_segments)
+        state.confirmed_facts.update(fresh.extracted_entities)
+        state.timeline_events.append(
+            TimelineEvent(
+                timestamp_formatted=cls.get_time_string(),
+                description=f"Transcript updated: '{corrected_text[:45]}'",
+                description_hi=f"ट्रांसक्रिप्ट सुधारा गया: '{corrected_text[:45]}'",
+                step_number=state.current_step,
+            )
+        )
         return cls.get_incident_response(state, prefix_recorded=True)
 
     @classmethod
@@ -1249,7 +1491,7 @@ class IncidentEngine:
 
         spoken = cls._pick_spoken_text(active_lang, msg)
 
-        return GuidanceResponse(
+        resp = GuidanceResponse(
             message=msg["en"],
             message_hi=msg["hi"],
             message_hinglish=msg["hinglish"],
@@ -1270,7 +1512,7 @@ class IncidentEngine:
             next_action_bn=current_step_obj.title_bn if current_step_obj else None,
             next_action_ta=current_step_obj.title_ta if current_step_obj else None,
             source_references=playbook.sources if playbook else [],
-            requires_confirmation=False,
+            requires_confirmation=bool(state.uncertain_facts),
             requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
             current_step=state.current_step,
             total_steps=len(playbook_steps),
@@ -1280,3 +1522,15 @@ class IncidentEngine:
             timeline_events=state.timeline_events,
             photos=state.photos
         )
+        analysis = SpeechContextAnalysis(
+            original_transcript=state.original_transcript,
+            normalized_transcript=cls._normalize_text(state.original_transcript),
+            detected_language=state.detected_language,
+            intent=IntentCategory(state.intent_category) if state.intent_category in [i.value for i in IntentCategory] else IntentCategory.UNCLEAR_OR_AMBIGUOUS,
+            incident_type=state.incident_type,
+            emotional_tone=state.emotional_tone,
+            urgency_level=state.urgency,
+            temporal_state=state.temporal_state,
+            confidence=0.9,
+        )
+        return cls._finalize_response(resp, analysis, active_lang, state=state)

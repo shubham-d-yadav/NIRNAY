@@ -24,6 +24,81 @@ class UrgencyLevel(str, Enum):
     UNCLEAR = "unclear"
 
 
+class EmotionalTone(str, Enum):
+    CALM = "calm"
+    DISTRESSED = "distressed"
+    ANXIOUS = "anxious"
+    FRUSTRATED = "frustrated"
+    SAD = "sad"
+    HAPPY = "happy"
+    PLAYFUL = "playful"
+    NEUTRAL = "neutral"
+
+
+class TemporalState(str, Enum):
+    HAPPENING_NOW = "happening_now"
+    PAST_EVENT = "past_event"
+    RESOLVED = "resolved"
+    HYPOTHETICAL = "hypothetical"
+    GENERAL = "general"
+
+
+class SpeechStyle(str, Enum):
+    EMERGENCY = "emergency"
+    STRESSFUL = "stressful"
+    INFORMATIONAL = "informational"
+    HAPPY = "happy"
+    CASUAL = "casual"
+    HUMOROUS = "humorous"
+    SAD_FRUSTRATED = "sad_frustrated"
+    CALM = "calm"
+
+
+class IntentCategory(str, Enum):
+    GREETING_CASUAL = "greeting_casual"
+    CELEBRATION_GOOD_NEWS = "celebration_good_news"
+    JOKE_OR_PLAYFUL = "joke_or_playful"
+    SARCASM_OR_IRONY = "sarcasm_or_irony"
+    FRUSTRATION_OR_SADNESS = "frustration_or_sadness"
+    PAST_INCIDENT_DISCUSSION = "past_incident_discussion"
+    RESOLVED_ISSUE = "resolved_issue"
+    GENERAL_INFORMATION_QUERY = "general_information_query"
+    UNCLEAR_OR_AMBIGUOUS = "unclear_or_ambiguous"
+    NOISE_OR_GARBAGE = "noise_or_garbage"
+    FINANCIAL_FRAUD = "financial_fraud"
+    LOST_PHONE = "lost_phone"
+    ROAD_ACCIDENT = "road_accident"
+    MEDICAL_EMERGENCY = "medical_emergency"
+    DEVICE_LOCKOUT = "device_lockout"
+    CYBER_HARASSMENT = "cyber_harassment"
+    LOST_DOCUMENTS = "lost_documents"
+
+
+class SpeechContextAnalysis(BaseModel):
+    original_transcript: str
+    normalized_transcript: str
+    transcript_valid: bool = True
+    transcript_issue: Optional[str] = None
+    detected_language: str = "hi-IN"
+    intent: IntentCategory = IntentCategory.UNCLEAR_OR_AMBIGUOUS
+    incident_type: IncidentType = IncidentType.UNKNOWN
+    emotional_tone: EmotionalTone = EmotionalTone.NEUTRAL
+    urgency_level: UrgencyLevel = UrgencyLevel.NORMAL
+    temporal_state: TemporalState = TemporalState.GENERAL
+    confidence: float = 0.85
+    extracted_entities: Dict[str, Any] = Field(default_factory=dict)
+    uncertain_segments: Dict[str, str] = Field(default_factory=dict)
+    clarification_reason: Optional[str] = None
+
+
+class ResponseValidationResult(BaseModel):
+    passed: bool = True
+    issues: List[str] = Field(default_factory=list)
+    speech_style: SpeechStyle = SpeechStyle.CALM
+    speech_rate: str = "-4%"
+    spoken_text_sanitized: str = ""
+
+
 class SupportedLanguage(str, Enum):
     HINDI = "hi-IN"
     MARATHI = "mr-IN"
@@ -107,6 +182,12 @@ class IncidentState(BaseModel):
     source_references: List[SourceReference] = Field(default_factory=list)
     timeline_events: List[TimelineEvent] = Field(default_factory=list)
     photos: List[str] = Field(default_factory=list)
+    emotional_tone: EmotionalTone = EmotionalTone.NEUTRAL
+    temporal_state: TemporalState = TemporalState.GENERAL
+    intent_category: str = "unknown"
+    previous_questions: List[str] = Field(default_factory=list)
+    user_answers: List[Dict[str, str]] = Field(default_factory=list)
+    corrections: List[Dict[str, str]] = Field(default_factory=list)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -126,6 +207,18 @@ class GuidanceResponse(BaseModel):
     detected_language: str = "hi-IN"
     confirmed_facts: Dict[str, Any] = Field(default_factory=dict)
     uncertain_facts: Dict[str, Any] = Field(default_factory=dict)
+
+    intent_category: Optional[str] = None
+    emotional_tone: Optional[str] = None
+    temporal_state: Optional[str] = None
+    confidence: Optional[float] = None
+    speech_style: str = "calm"
+    speech_rate: str = "-4%"
+    recommended_voice: Optional[str] = None
+    uncertain_segments: Dict[str, str] = Field(default_factory=dict)
+    previous_questions: List[str] = Field(default_factory=list)
+    corrections: List[Dict[str, str]] = Field(default_factory=list)
+    validation_passed: bool = True
 
     question: Optional[str] = None
     question_hi: Optional[str] = None

@@ -12,6 +12,8 @@ interface SettingsModalProps {
   onSelectSpeechLang: (code: string) => void;
   responseLang: string;
   onSelectResponseLang: (langKey: string) => void;
+  voiceGender: "female" | "male";
+  onSelectVoiceGender: (gender: "female" | "male") => void;
   enableTTS: boolean;
   onToggleTTS: (enabled: boolean) => void;
   onClearHistory: () => void;
@@ -19,7 +21,7 @@ interface SettingsModalProps {
 
 /**
  * SettingsModal — Separately manages Interface Language, Speech Recognition Language,
- * and Response/Voice Language, with an accurate privacy explanation matching actual behavior.
+ * Response/Voice Language, Neural Voice Profile, with an accurate privacy explanation.
  */
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
@@ -30,6 +32,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSelectSpeechLang,
   responseLang,
   onSelectResponseLang,
+  voiceGender,
+  onSelectVoiceGender,
   enableTTS,
   onToggleTTS,
   onClearHistory,
@@ -148,6 +152,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </select>
           </div>
 
+          {/* 3B. Neural Voice Profile */}
+          <div>
+            <label
+              htmlFor="nirnay-voice-profile"
+              className="font-semibold text-xs text-[#202522] mb-1.5 flex items-center gap-1.5"
+            >
+              <Volume2 className="w-4 h-4 text-[#D97745]" aria-hidden="true" />
+              <span>Neural Voice Persona</span>
+            </label>
+            <select
+              id="nirnay-voice-profile"
+              value={voiceGender}
+              onChange={(e) =>
+                onSelectVoiceGender(e.target.value === "male" ? "male" : "female")
+              }
+              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
+            >
+              <option value="female">
+                Warm &amp; Natural (Swara / Neerja Expressive / Aarohi — Recommended)
+              </option>
+              <option value="male">
+                Calm &amp; Composed (Madhur / Prabhat / Manohar)
+              </option>
+            </select>
+          </div>
+
           {/* Spoken TTS Toggle */}
           <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E4DED3]">
             <div>
@@ -175,7 +205,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <ul className="text-xs text-[#202522] leading-relaxed space-y-1 list-disc pl-4">
               <li>
-                <strong>Voice Processing:</strong> Mic volume levels are analysed locally in your browser. Speech-to-text uses your browser&apos;s built-in speech service (which may send audio to your browser vendor for transcription).
+                <strong>Voice &amp; Synthesis:</strong> Mic volume levels are analysed locally in your browser. Speech-to-text uses your browser&apos;s speech engine, and spoken guidance is generated via NIRNAY&apos;s neural TTS endpoint (falling back to device speech if offline).
               </li>
               <li>
                 <strong>Audio Storage:</strong> NIRNAY never records or saves raw audio files.

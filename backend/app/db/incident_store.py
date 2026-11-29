@@ -9,6 +9,8 @@ from app.schemas.incident import (
     IncidentState,
     IncidentType,
     UrgencyLevel,
+    EmotionalTone,
+    TemporalState,
     SourceReference,
     TimelineEvent
 )
@@ -49,6 +51,15 @@ class IncidentStore:
             timeline_dump = json.dumps([t.model_dump() for t in state.timeline_events])
             photos_dump = json.dumps(state.photos)
             sources_dump = json.dumps([s.model_dump() for s in state.source_references])
+            ctx_envelope = "__ctx__:" + json.dumps({
+                "emotional_tone": state.emotional_tone.value,
+                "temporal_state": state.temporal_state.value,
+                "intent_category": state.intent_category,
+                "previous_questions": state.previous_questions,
+                "user_answers": state.user_answers,
+                "corrections": state.corrections,
+            })
+            missing_with_ctx = [m for m in state.missing_details if not m.startswith("__ctx__:")] + [ctx_envelope]
 
             if existing:
                 existing.incident_type = state.incident_type.value
@@ -58,7 +69,7 @@ class IncidentStore:
                 existing.original_transcript = state.original_transcript
                 existing.confirmed_facts_json = json.dumps(state.confirmed_facts)
                 existing.uncertain_facts_json = json.dumps(state.uncertain_facts)
-                existing.missing_details_json = json.dumps(state.missing_details)
+                existing.missing_details_json = json.dumps(missing_with_ctx)
                 existing.current_step = state.current_step
                 existing.completed_steps_json = json.dumps(state.completed_steps)
                 existing.next_action = state.next_action or ""
@@ -79,7 +90,7 @@ class IncidentStore:
                     original_transcript=state.original_transcript,
                     confirmed_facts_json=json.dumps(state.confirmed_facts),
                     uncertain_facts_json=json.dumps(state.uncertain_facts),
-                    missing_details_json=json.dumps(state.missing_details),
+                    missing_details_json=json.dumps(missing_with_ctx),
                     current_step=state.current_step,
                     completed_steps_json=json.dumps(state.completed_steps),
                     next_action=state.next_action or "",
@@ -109,6 +120,17 @@ class IncidentStore:
             timeline = [TimelineEvent(**t) for t in timeline_raw]
 
             photos = json.loads(rec.photos_json or "[]")
+            raw_missing = json.loads(rec.missing_details_json or "[]")
+            missing_clean: List[str] = []
+            ctx_meta: Dict[str, Any] = {}
+            for item in raw_missing:
+                if isinstance(item, str) and item.startswith("__ctx__:"):
+                    try:
+                        ctx_meta = json.loads(item[len("__ctx__:"):])
+                    except Exception:
+                        ctx_meta = {}
+                else:
+                    missing_clean.append(item)
 
             return IncidentState(
                 incident_id=rec.incident_id,
@@ -119,13 +141,19 @@ class IncidentStore:
                 original_transcript=rec.original_transcript,
                 confirmed_facts=json.loads(rec.confirmed_facts_json or "{}"),
                 uncertain_facts=json.loads(rec.uncertain_facts_json or "{}"),
-                missing_details=json.loads(rec.missing_details_json or "[]"),
+                missing_details=missing_clean,
                 current_step=rec.current_step,
                 completed_steps=json.loads(rec.completed_steps_json or "[]"),
                 next_action=rec.next_action,
                 source_references=sources,
                 timeline_events=timeline,
                 photos=photos,
+                emotional_tone=EmotionalTone(ctx_meta.get("emotional_tone", EmotionalTone.NEUTRAL.value)),
+                temporal_state=TemporalState(ctx_meta.get("temporal_state", TemporalState.GENERAL.value)),
+                intent_category=ctx_meta.get("intent_category", "unknown"),
+                previous_questions=ctx_meta.get("previous_questions", []),
+                user_answers=ctx_meta.get("user_answers", []),
+                corrections=ctx_meta.get("corrections", []),
                 created_at=rec.created_at.isoformat() if rec.created_at else "",
                 updated_at=rec.updated_at.isoformat() if rec.updated_at else ""
             )

@@ -39,6 +39,10 @@ class FactsUpdateRequest(BaseModel):
     facts: Dict[str, Any] = Field(..., description="Key-value pairs to update in confirmed facts")
 
 
+class TranscriptCorrectRequest(BaseModel):
+    corrected_text: str = Field(..., min_length=1, description="Edited or corrected transcript")
+
+
 @router.post("/start", response_model=GuidanceResponse, tags=["Incident Guidance"])
 async def start_incident(req: IncidentStartRequest):
     """
@@ -64,7 +68,11 @@ async def start_incident(req: IncidentStartRequest):
         next_action=guidance.next_action,
         source_references=guidance.source_references,
         timeline_events=guidance.timeline_events,
-        photos=[]
+        photos=[],
+        emotional_tone=guidance.emotional_tone or "neutral",
+        temporal_state=guidance.temporal_state or "general",
+        intent_category=guidance.intent_category or "unknown",
+        previous_questions=guidance.previous_questions or [],
     )
     await IncidentStore.save_incident(state)
 
@@ -119,6 +127,19 @@ async def add_incident_detail(incident_id: str, req: IncidentDetailRequest):
     guidance.incident_id = incident_id
     await IncidentStore.save_incident(state)
 
+    return guidance
+
+
+@router.post("/{incident_id}/correct", response_model=GuidanceResponse, tags=["Incident Guidance"])
+async def correct_incident_transcript(incident_id: str, req: TranscriptCorrectRequest):
+    """Updates transcript or corrected fact cleanly while preserving conversation continuity."""
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    guidance = IncidentEngine.correct_transcript(state, req.corrected_text)
+    guidance.incident_id = incident_id
+    await IncidentStore.save_incident(state)
     return guidance
 
 

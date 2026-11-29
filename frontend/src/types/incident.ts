@@ -94,6 +94,17 @@ export interface GuidanceResponse {
   source_references: SourceReference[];
   requires_confirmation: boolean;
   requires_emergency_escalation: boolean;
+  intent_category?: string;
+  emotional_tone?: string;
+  temporal_state?: string;
+  confidence?: number;
+  speech_style?: string;
+  speech_rate?: string;
+  recommended_voice?: string;
+  uncertain_segments?: Record<string, string>;
+  previous_questions?: string[];
+  corrections?: Record<string, string>[];
+  validation_passed?: boolean;
   current_step: number;
   total_steps: number;
   current_step_data?: PlaybookStep;
