@@ -107,3 +107,45 @@ def test_document_draft_generation():
     assert "Rohan Sharma" in draft.body
     assert "State Bank of India" in draft.body
     assert "25,000" in draft.body
+
+
+def test_casual_conversation_handling():
+    # Marathi casual greeting (from real user feedback)
+    res_mr = IncidentEngine.process_initial_statement(
+        "अरे मी विचारतो तू कसा आहे रे?",
+        preferred_language="mr-IN"
+    )
+    assert res_mr.incident_type == IncidentType.GENERAL_GUIDANCE
+    assert res_mr.clarification_needed is False
+    assert res_mr.total_steps == 1
+    assert res_mr.message_mr and "मजेत" in res_mr.message_mr
+
+    # Hinglish casual greeting
+    res_hg = IncidentEngine.process_initial_statement("Bhai kaise ho?", preferred_language="hinglish")
+    assert res_hg.incident_type == IncidentType.GENERAL_GUIDANCE
+    assert res_hg.clarification_needed is False
+    assert res_hg.message_hinglish is not None
+
+
+def test_unclear_clarification_never_returns_zero_steps():
+    res = IncidentEngine.process_initial_statement("मला मदत हवी आहे", preferred_language="mr-IN")
+    assert res.incident_type == IncidentType.UNKNOWN
+    assert res.clarification_needed is True
+    assert res.total_steps >= 1
+    assert res.question_mr is not None
+
+    state = IncidentState(
+        incident_id="test-unclear-1",
+        incident_type=res.incident_type,
+        urgency=res.urgency,
+        preferred_language="mr-IN",
+        detected_language=res.detected_language,
+        original_transcript="मला मदत हवी आहे",
+        current_step=1,
+    )
+    # Selecting "Other Emergency" in Marathi still provides a real 3-step safety playbook
+    clarified = IncidentEngine.handle_clarification(state, "इतर आणीबाणी")
+    assert clarified.total_steps == 3
+    assert clarified.current_step_data is not None
+    assert clarified.current_step_data.instruction_mr is not None
+

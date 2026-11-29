@@ -5,14 +5,34 @@
 :root {
   --background: #F8F7F4;
   --foreground: #1E2022;
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-noto-dev: 'Noto Sans Devanagari', sans-serif;
 }
 
+/* Primary font stack — Inter for Latin, Noto Sans Devanagari for Indic scripts */
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-inter), var(--font-noto-dev), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+}
+
+/* Devanagari / Indic script: use Noto Sans Devanagari */
+:lang(hi), :lang(mr), [lang="hi"], [lang="mr"] {
+  font-family: var(--font-noto-dev), var(--font-inter), sans-serif;
+  line-height: 1.7;
+}
+
+/* Smooth heading weight — avoid font-black (900) everywhere */
+h1, h2, h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 /* Crisp tactile cards & borders */
@@ -42,4 +62,14 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #B8B5AE;
+}
+
+/* Voice pulse ring animation */
+@keyframes voice-ring {
+  0%   { transform: scale(1); opacity: 0.6; }
+  70%  { transform: scale(1.4); opacity: 0; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+.voice-ring {
+  animation: voice-ring 1.4s ease-out infinite;
 }

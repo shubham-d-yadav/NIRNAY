@@ -163,33 +163,7 @@ async def get_incident_status(incident_id: str):
     if not state:
         raise HTTPException(status_code=404, detail="Incident not found.")
 
-    playbook = get_playbook(state.incident_type)
-    playbook_steps = playbook.ordered_steps if playbook else []
-    current_step_obj = playbook_steps[state.current_step - 1] if state.current_step <= len(playbook_steps) else None
-
-    return GuidanceResponse(
-        message=current_step_obj.instruction if current_step_obj else "Review your record.",
-        message_hi=current_step_obj.instruction_hi if current_step_obj else "अपना रिकॉर्ड देखें।",
-        spoken_message=current_step_obj.instruction_hi if state.detected_language in ["hi-IN", "mr-IN"] else (current_step_obj.instruction if current_step_obj else ""),
-        incident_id=state.incident_id,
-        incident_type=state.incident_type,
-        urgency=state.urgency,
-        detected_language=state.detected_language,
-        confirmed_facts=state.confirmed_facts,
-        uncertain_facts=state.uncertain_facts,
-        next_action=current_step_obj.title if current_step_obj else None,
-        next_action_hi=current_step_obj.title_hi if current_step_obj else None,
-        source_references=playbook.sources if playbook else [],
-        requires_confirmation=False,
-        requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
-        current_step=state.current_step,
-        total_steps=len(playbook_steps),
-        current_step_data=current_step_obj,
-        completed_steps=state.completed_steps,
-        playbook_steps=playbook_steps,
-        timeline_events=state.timeline_events,
-        photos=state.photos
-    )
+    return IncidentEngine.get_incident_response(state)
 
 
 @router.get("/{incident_id}/briefing", response_model=EmergencyCallBriefing, tags=["Safety"])

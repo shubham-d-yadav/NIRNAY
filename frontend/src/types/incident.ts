@@ -46,6 +46,10 @@ export interface TimelineEvent {
   timestamp_formatted: string;
   description: string;
   description_hi: string;
+  description_hinglish?: string;
+  description_mr?: string;
+  description_bn?: string;
+  description_ta?: string;
   step_number?: number;
 }
 

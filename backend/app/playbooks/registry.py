@@ -61,6 +61,9 @@ PLAYBOOK_ROAD_ACCIDENT = VerifiedPlaybook(
             stuck_alternative="If you cannot speak, tap Call 112 and keep it on speaker, or ask a passerby to call.",
             stuck_alternative_hi="यदि आप बात करने में असमर्थ हैं, तो ऊपर 'Call 112' दबाएं और स्पीकर पर रखें, या किसी राहगीर से कहें।",
             stuck_alternative_hinglish="Agar aap bol nahi pa rahe hain, toh Call 112 dabakar speaker par rakhein, ya paas ke kisi vyakti se kahein.",
+            stuck_alternative_mr="तुम्ही बोलू शकत नसाल तर Call 112 दाबून स्पीकरवर ठेवा किंवा जवळच्या व्यक्तीला मदत मागा.",
+            stuck_alternative_bn="আপনি কথা বলতে না পারলে Call 112 টিপে স্পিকারে রাখুন অথবা পাশের কাউকে সাহায্য করতে বলুন।",
+            stuck_alternative_ta="நீங்கள் பேச முடியாவிட்டால், Call 112 அழுத்தி ஸ்பீக்கரில் வைக்கவும் அல்லது அருகிலுள்ளவரிடம் உதவிக் கேட்கவும்.",
             action_type="user_call",
             official_helpline="112",
             portal_url="https://112.gov.in"
@@ -89,6 +92,9 @@ PLAYBOOK_ROAD_ACCIDENT = VerifiedPlaybook(
             stuck_alternative="If traffic is heavy, step onto the pedestrian footpath or behind highway barricades.",
             stuck_alternative_hi="यदि ट्रैफिक तेज है, तो फुटपाथ या हाईवे बैरिकेड के पीछे सुरक्षित खड़े हों।",
             stuck_alternative_hinglish="Agar traffic tez hai, toh footpath ya barricade ke peeche surakshit khade ho jayein.",
+            stuck_alternative_mr="वाहतूक जास्त असल्यास फूटपाथवर किंवा बॅरिकेडच्या मागे सुरक्षित उभे राहा.",
+            stuck_alternative_bn="ট্রাফিক বেশি থাকলে ফুটপাথে বা ব্যারিকেডের পেছনে নিরাপদ স্থানে দাঁড়ান।",
+            stuck_alternative_ta="போக்குவரத்து அதிகமாக இருந்தால் நடைபாதை அல்லது தடுப்புக்குப் பின்னால் பாதுகாப்பாக நிற்கவும்.",
             action_type="guidance"
         ),
         PlaybookStep(
@@ -115,6 +121,9 @@ PLAYBOOK_ROAD_ACCIDENT = VerifiedPlaybook(
             stuck_alternative="Politely state: 'I am helping under the Good Samaritan Law Section 134A.'",
             stuck_alternative_hi="यदि कोई दबाव बनाए, तो विनम्रता से कहें: 'मैं गुड सेमेरिटन कानून धारा 134A के तहत मदद कर रहा हूँ।'",
             stuck_alternative_hinglish="Hospital staff ko batayein ki aap Good Samaritan guidelines ke tehat madad kar rahe hain.",
+            stuck_alternative_mr="कोणी दबाव आणल्यास शांतपणे सांगा: 'मी गुड समॅरिटन कायदा कलम 134A अंतर्गत मदत करत आहे.'",
+            stuck_alternative_bn="কেউ চাপ দিলে বিনয়ের সাথে বলুন: 'আমি গুড সামারিটান আইন ধারা 134A অনুযায়ী সাহায্য করছি।'",
+            stuck_alternative_ta="யாராவது கட்டாயப்படுத்தினால்: 'நான் நல்ல சமாரியன் சட்டம் பிரிவு 134A-ன் கீழ் உதவுகிறேன்' என்று கூறுங்கள்.",
             action_type="guidance"
         ),
         PlaybookStep(
@@ -141,6 +150,9 @@ PLAYBOOK_ROAD_ACCIDENT = VerifiedPlaybook(
             stuck_alternative="Mentally memorize vehicle color, make, and last 4 registration digits.",
             stuck_alternative_hi="यदि फोटो नहीं ले सकते, तो वाहन का रंग, मॉडल और नंबर के अंतिम 4 अंक याद रख लें।",
             stuck_alternative_hinglish="Gadi ka rang aur number ke aakhri 4 digit yaad kar lein.",
+            stuck_alternative_mr="फोटो काढता येत नसल्यास वाहनाचा रंग, मॉडेल आणि नंबरचे शेवटचे ४ अंक लक्षात ठेवा.",
+            stuck_alternative_bn="ছবি তুলতে না পারলে গাড়ির রঙ, মডেল ও নম্বরের শেষ ৪টি অঙ্ক মনে রাখুন।",
+            stuck_alternative_ta="புகைப்படம் எடுக்க முடியாவிட்டால் வாகனத்தின் நிறம் மற்றும் கடைசி 4 எண்களை நினைவில் கொள்ளவும்.",
             action_type="guidance"
         )
     ],
@@ -190,6 +202,9 @@ PLAYBOOK_FINANCIAL_FRAUD = VerifiedPlaybook(
             stuck_alternative="Use your official mobile banking app to toggle off UPI & card transactions immediately.",
             stuck_alternative_hi="मोबाइल ऐप में जाकर तुरंत UPI व कार्ड ट्रांजेक्शन बंद (Disable) करें या शाखा में जाएं।",
             stuck_alternative_hinglish="Bank mobile app se turant UPI aur card transactions off kar dein.",
+            stuck_alternative_mr="तुमच्या अधिकृत बँकिंग अॅपमधून तात्काळ UPI आणि कार्ड व्यवहार बंद (Disable) करा किंवा शाखेत जा.",
+            stuck_alternative_bn="আপনার অফিসিয়াল ব্যাংকিং অ্যাপ থেকে অবিলম্বে UPI ও কার্ড লেনদেন বন্ধ (Disable) করুন।",
+            stuck_alternative_ta="உங்கள் வங்கி செயலியில் உடனடியாக UPI மற்றும் கார்டு பரிவர்த்தனைகளை நிறுத்தவும்.",
             action_type="user_call"
         ),
         PlaybookStep(
@@ -218,6 +233,9 @@ PLAYBOOK_FINANCIAL_FRAUD = VerifiedPlaybook(
             stuck_alternative="Log on to cybercrime.gov.in and file a financial fraud report directly.",
             stuck_alternative_hi="सीधे cybercrime.gov.in पर जाकर वित्तीय धोखाधड़ी की शिकायत दर्ज करें।",
             stuck_alternative_hinglish="Seedhe cybercrime.gov.in par jakar financial fraud complaint darj karein.",
+            stuck_alternative_mr="थेट cybercrime.gov.in वर जाऊन आर्थिक फसवणुकीची तक्रार नोंदवा.",
+            stuck_alternative_bn="সরাসরি cybercrime.gov.in এ গিয়ে আর্থিক জালিয়াতির অভিযোগ দায়ের করুন।",
+            stuck_alternative_ta="நேரடியாக cybercrime.gov.in இணையதளத்தில் நிதி மோசடி புகார் அளிக்கவும்.",
             action_type="user_call",
             official_helpline="1930",
             portal_url="https://cybercrime.gov.in"
@@ -246,6 +264,9 @@ PLAYBOOK_FINANCIAL_FRAUD = VerifiedPlaybook(
             stuck_alternative="Visit your local Cyber Crime Police Station or Citizen Service Center (CSC).",
             stuck_alternative_hi="पास के साइबर क्राइम पुलिस स्टेशन या जन सेवा केंद्र जाकर शिकायत दर्ज कराएं।",
             stuck_alternative_hinglish="Paas ke Cyber Crime police station jakar complaint darj karayein.",
+            stuck_alternative_mr="जवळच्या सायबर क्राइम पोलिस स्टेशनला किंवा नागरी सेवा केंद्राला भेट द्या.",
+            stuck_alternative_bn="নিকটস্থ সাইবার ক্রাইম পুলিশ স্টেশনে বা নাগরিক সেবা কেন্দ্রে যোগাযোগ করুন।",
+            stuck_alternative_ta="அருகிலுள்ள சைபர் கிரைம் காவல் நிலையம் அல்லது சேவை மையத்திற்குச் செல்லவும்.",
             action_type="user_web",
             portal_url="https://cybercrime.gov.in"
         ),
@@ -273,6 +294,9 @@ PLAYBOOK_FINANCIAL_FRAUD = VerifiedPlaybook(
             stuck_alternative="Email the bank's Principal Nodal Officer (PNO) attaching your cybercrime acknowledgment.",
             stuck_alternative_hi="बैंक के नोडल अधिकारी (PNO) को ईमेल द्वारा शिकायत और पावती भेजें।",
             stuck_alternative_hinglish="Bank ke Principal Nodal Officer (PNO) ko email se acknowledgment ke saath letter bhejein.",
+            stuck_alternative_mr="बँकेच्या नोडल अधिकाऱ्याला (PNO) ईमेलद्वारे सायबर तक्रार पोचपावती पाठवा.",
+            stuck_alternative_bn="ব্যাংকের নোডাল অফিসারকে (PNO) আপনার অভিযোগের স্বীকৃতিপত্রসহ ইমেইল করুন।",
+            stuck_alternative_ta="வங்கியின் நோடல் அதிகாரிக்கு (PNO) உங்கள் புகார் எண்ணுடன் மின்னஞ்சல் அனுப்பவும்.",
             action_type="user_document"
         )
     ],
@@ -329,6 +353,9 @@ PLAYBOOK_LOST_PHONE = VerifiedPlaybook(
             stuck_alternative="Visit any nearby brand store with your Aadhaar card to re-issue duplicate SIM.",
             stuck_alternative_hi="पास के किसी भी मोबाइल स्टोर पर आधार कार्ड ले जाकर नया सिम लें।",
             stuck_alternative_hinglish="Paas ke operator store jaakar Aadhaar dikha kar duplicate SIM le lein.",
+            stuck_alternative_mr="जवळच्या कोणत्याही मोबाइल स्टोअरमध्ये आधार कार्ड दाखवून नवीन सिम कार्ड घ्या.",
+            stuck_alternative_bn="নিকটস্থ মোবাইল স্টোরে আধার কার্ড নিয়ে গিয়ে ডুপ্লিকেট সিম সংগ্রহ করুন।",
+            stuck_alternative_ta="அருகிலுள்ள மொபைல் கடைக்கு ஆதார் அட்டையுடன் சென்று புதிய சிம் பெறுங்கள்.",
             action_type="user_call"
         ),
         PlaybookStep(
@@ -355,6 +382,9 @@ PLAYBOOK_LOST_PHONE = VerifiedPlaybook(
             stuck_alternative="Call your bank IVR from another phone and select 'Block Digital Banking Services'.",
             stuck_alternative_hi="दूसरे फोन से बैंक हेल्पलाइन पर कॉल कर 'डिजिटल बैंकिंग ब्लॉक करें' विकल्प चुनें।",
             stuck_alternative_hinglish="Doosre phone se bank helpline par call karke digital banking services block karein.",
+            stuck_alternative_mr="दुसऱ्या फोनवरून बँक हेल्पलाइनवर कॉल करून 'डिजिटल बँकिंग ब्लॉक करा' हा पर्याय निवडा.",
+            stuck_alternative_bn="অন্য ফোন থেকে ব্যাংকের হেল্পলাইনে কল করে ডিজিটাল ব্যাংকিং বন্ধ করার বিকল্প বেছে নিন।",
+            stuck_alternative_ta="வேறொரு போனில் இருந்து வங்கி உதவி எண்ணை அழைத்து டிஜிட்டல் வங்கி சேவையை முடக்கவும்.",
             action_type="user_call"
         ),
         PlaybookStep(
@@ -381,6 +411,9 @@ PLAYBOOK_LOST_PHONE = VerifiedPlaybook(
             stuck_alternative="Visit the nearest local police station and ask for a General Diary (GD) entry.",
             stuck_alternative_hi="पास के थाने जाकर ड्यूटी अफसर से 'गुमशुदगी' (GD Entry) दर्ज कराएं।",
             stuck_alternative_hinglish="Paas ke police station jakar Lost Property GD entry karwayein.",
+            stuck_alternative_mr="जवळच्या पोलिस ठाण्यात जाऊन ड्युटी अधिकाऱ्याकडे हरवलेल्या वस्तूची (GD Entry) नोंद करा.",
+            stuck_alternative_bn="নিকটস্থ পুলিশ স্টেশনে গিয়ে ডিউটি অফিসারের কাছে হারানোর জিডি এন্ট্রি করুন।",
+            stuck_alternative_ta="அருகிலுள்ள காவல் நிலையத்திற்குச் சென்று காணாமல் போனதற்கான GD பதிவு செய்யுங்கள்.",
             action_type="user_web"
         ),
         PlaybookStep(
@@ -407,6 +440,9 @@ PLAYBOOK_LOST_PHONE = VerifiedPlaybook(
             stuck_alternative="Find your 15-digit IMEI number printed on the original purchase bill or box.",
             stuck_alternative_hi="फोन का 15 अंकों का IMEI नंबर मूल बिल या डिब्बे पर देखें।",
             stuck_alternative_hinglish="Apne purchase bill ya phone box par likha 15-digit IMEI number dekhein.",
+            stuck_alternative_mr="फोनचा १५ अंकी IMEI क्रमांक मूळ बिलावर किंवा बॉक्सवर तपासा.",
+            stuck_alternative_bn="ফোনের ১৫ সংখ্যার IMEI নম্বরটি আসল বিল বা বক্সে দেখে নিন।",
+            stuck_alternative_ta="போனின் 15 இலக்க IMEI எண்ணை அசல் பில் அல்லது பெட்டியில் பார்க்கவும்.",
             action_type="user_web",
             portal_url="https://ceir.gov.in"
         )
@@ -424,10 +460,123 @@ PLAYBOOK_LOST_PHONE = VerifiedPlaybook(
 )
 
 
+PLAYBOOK_UNKNOWN = VerifiedPlaybook(
+    incident_type=IncidentType.UNKNOWN,
+    title="Immediate Safety & General Emergency Steps",
+    title_hi="त्वरित सुरक्षा एवं सामान्य आपातकालीन मार्गदर्शन",
+    initial_safety_instruction="Take a breath and stay in a safe location first.",
+    initial_safety_instruction_hi="सबसे पहले शांत रहें और किसी सुरक्षित स्थान पर जाएँ।",
+    ordered_steps=[
+        PlaybookStep(
+            step_number=1,
+            title="Ensure Immediate Physical Safety",
+            title_hi="पहले अपनी सुरक्षा सुनिश्चित करें",
+            title_hinglish="Pehle Apni Safety Confirm Karein",
+            title_mr="प्रथम तुमची सुरक्षितता तपासा",
+            title_bn="প্রথমে নিজের নিরাপত্তা নিশ্চিত করুন",
+            title_ta="முதலில் உங்கள் பாதுகாப்பை உறுதி செய்யுங்கள்",
+            instruction="Move to a well-lit, populated, or safe area away from immediate danger. Take two slow breaths so you can think clearly.",
+            instruction_hi="किसी सुरक्षित, रोशनी वाले या लोगों के बीच वाले स्थान पर जाएँ। दो गहरी सांसें लें ताकि आप स्पष्ट सोच सकें।",
+            instruction_hinglish="Kisi safe aur bheed wali jagah par jaayein jahan khatra na ho. Do gehri saans lein taaki sahi decision le sakein.",
+            instruction_mr="धोक्यापासून दूर सुरक्षित आणि प्रकाशाच्या ठिकाणी जा. दोन शांत श्वास घ्या म्हणजे पुढे काय करायचे हे नीट ठरवता येईल.",
+            instruction_bn="বিপদ থেকে দূরে নিরাপদ ও আলোকিত স্থানে সরে যান। শান্ত হয়ে শ্বাস নিন যাতে সঠিক সিদ্ধান্ত নিতে পারেন।",
+            instruction_ta="ஆபத்திலிருந்து விலகி பாதுகாப்பான இடத்திற்குச் செல்லுங்கள். அமைதியாக மூச்சு விடுங்கள்.",
+            safety_warning="Never stay in an isolated or unsafe spot while trying to resolve an issue.",
+            safety_warning_hi="समस्या सुलझाते समय कभी भी असुरक्षित या सुनसान जगह पर न रुकें।",
+            safety_warning_hinglish="Kisi unsafe ya sunsaan jagah par ruk kar wait mat karein.",
+            safety_warning_mr="अडचण सोडवताना कधीही निर्जन किंवा असुरक्षित ठिकाणी थांबू नका.",
+            safety_warning_bn="কোনো অনিরাপদ বা নির্জন স্থানে দাঁড়িয়ে থাকবেন না।",
+            safety_warning_ta="பாதுகாப்பற்ற இடத்தில் தனியாக நிற்க வேண்டாம்.",
+            source_info="Source: NIRNAY Citizen Safety Protocol",
+            stuck_alternative="Step inside the nearest open shop, police booth, or trusted neighbor's place.",
+            stuck_alternative_hi="पास की किसी खुली दुकान, पुलिस बूथ या किसी परिचित के पास चले जाएँ।",
+            stuck_alternative_hinglish="Paas ki kisi dukaan, police chowki ya jaan-pehchan wale ke paas chale jayein.",
+            stuck_alternative_mr="जवळच्या कोणत्याही उघड्या दुकानात, पोलिस चौकीत किंवा ओळखीच्या व्यक्तीकडे जा.",
+            stuck_alternative_bn="নিকটস্থ কোনো খোলা দোকান, পুলিশ বুথ বা পরিচিত কারো কাছে যান।",
+            stuck_alternative_ta="அருகிலுள்ள கடை, காவல் சாவடி அல்லது தெரிந்தவர்களிடம் செல்லுங்கள்.",
+            action_type="guidance"
+        ),
+        PlaybookStep(
+            step_number=2,
+            title="Contact Helpline 112 or Trusted Person",
+            title_hi="आपातकालीन नंबर 112 या किसी अपने को कॉल करें",
+            title_hinglish="112 ya Kisi Trustable Insaan ko Call Karein",
+            title_mr="मदतीसाठी 112 किंवा जवळच्या व्यक्तीला कॉल करा",
+            title_bn="সাহায্যের জন্য 112 বা বিশ্বস্ত কাউকে কল করুন",
+            title_ta="உதவிக்கு 112 அல்லது நம்பிக்கையானவரை அழைக்கவும்",
+            instruction="If there is any physical threat, medical need, or crime, dial 112 immediately. You can also call a trusted family member and share your live location.",
+            instruction_hi="यदि कोई शारीरिक खतरा, मेडिकल जरूरत या अपराध है तो तुरंत 112 पर कॉल करें। साथ ही परिवार के किसी सदस्य को अपनी लोकेशन बताएं।",
+            instruction_hinglish="Agar koi threat, medical issue ya crime hua hai toh turant 112 dial karein. Apni family ya close friend ko bhi call karke location batayein.",
+            instruction_mr="जर कोणताही धोका, वैद्यकीय गरज किंवा गुन्हा असेल तर ताबडतोब 112 वर कॉल करा. तसेच कुटुंबातील व्यक्तीला तुमचे ठिकाण कळवा.",
+            instruction_bn="কোনো শারীরিক বিপদ বা জরুরি অবস্থা হলে অবিলম্বে 112 নম্বরে কল করুন এবং পরিবারের কাউকে আপনার অবস্থান জানান।",
+            instruction_ta="உடனடி ஆபத்து அல்லது மருத்துவ தேவை இருந்தால் 112-ஐ அழைக்கவும். குடும்பத்தினருக்கும் உங்கள் இடத்தைத் தெரிவிக்கவும்.",
+            safety_warning="112 connects police, ambulance, and fire services across India, even with low balance.",
+            safety_warning_hi="112 पूरे भारत में पुलिस, एम्बुलेंस और फायर सेवा से जोड़ता है, चाहे बैलेंस कम हो।",
+            safety_warning_hinglish="112 poore India me police, ambulance aur fire sabse connect karta hai.",
+            safety_warning_mr="112 हे संपूर्ण भारतात पोलिस, रुग्णवाहिका आणि अग्निशमन सेवेसाठी मोफत काम करते.",
+            safety_warning_bn="112 সারা ভারতে পুলিশ, অ্যাম্বুলেন্স এবং ফায়ার সার্ভিসের সাথে সংযোগ করে।",
+            safety_warning_ta="112 இந்தியா முழுவதும் போலீஸ், ஆம்புலன்ஸ் மற்றும் தீயணைப்பு சேவைகளை இணைக்கிறது.",
+            call_label="Call 112",
+            call_number="112",
+            official_helpline="112",
+            portal_url="https://112.gov.in",
+            source_info="Source: ERSS 112 · Ministry of Home Affairs",
+            stuck_alternative="If you cannot call, send a quick voice note or SMS with your address to family.",
+            stuck_alternative_hi="कॉल न कर सकें तो परिवार को अपना पता लिखकर SMS या वॉइस मैसेज भेज दें।",
+            stuck_alternative_hinglish="Call na ho paye toh family ko apna address SMS ya WhatsApp voice note me bhej dein.",
+            stuck_alternative_mr="कॉल करणे शक्य नसल्यास कुटुंबाला तुमचा पत्ता SMS किंवा व्हॉइस मेसेजने पाठवा.",
+            stuck_alternative_bn="কল করতে না পারলে পরিবারকে আপনার ঠিকানা লিখে মেসেজ বা ভয়েস নোট পাঠান।",
+            stuck_alternative_ta="அழைக்க முடியாவிட்டால் குடும்பத்தினருக்கு உங்கள் முகவரியை SMS அனுப்புங்கள்.",
+            action_type="user_call"
+        ),
+        PlaybookStep(
+            step_number=3,
+            title="Note Key Facts & Time",
+            title_hi="मुख्य बातें और समय नोट करें",
+            title_hinglish="Zaroori Facts aur Time Note Karein",
+            title_mr="महत्त्वाची माहिती आणि वेळ नोंदवून ठेवा",
+            title_bn="গুরুত্বপূর্ণ তথ্য ও সময় লিখে রাখুন",
+            title_ta="முக்கிய விவரங்கள் மற்றும் நேரத்தைக் குறித்துக்கொள்ளவும்",
+            instruction="Write down or add via mic what happened, the exact time, location, and any names or numbers involved while it is fresh in your memory.",
+            instruction_hi="जो कुछ हुआ, उसका सही समय, जगह और किसी भी नंबर या नाम को अभी नोट कर लें ताकि बाद में शिकायत में मदद मिले।",
+            instruction_hinglish="Jo hua uska sahi time, jagah aur koi naam ya number abhi note kar lein taaki baad me kaam aaye.",
+            instruction_mr="काय घडले, अचूक वेळ, ठिकाण आणि संबंधित नावे किंवा क्रमांक आत्ताच नोंदवा, जेणेकरून पुढे तक्रारीसाठी उपयोग होईल.",
+            instruction_bn="কী ঘটেছে, সঠিক সময়, স্থান এবং কোনো নাম বা নম্বর এখনই লিখে রাখুন।",
+            instruction_ta="நடந்த சம்பவம், நேரம், இடம் மற்றும் எண்களை இப்போது குறித்து வைத்துக்கொள்ளுங்கள்.",
+            safety_warning="Clear notes taken right away help authorities act much faster.",
+            safety_warning_hi="तुरंत लिखे गए तथ्य पुलिस और प्रशासन को तेजी से कार्रवाई करने में मदद करते हैं।",
+            safety_warning_hinglish="Turant likhe gaye facts police aur bank ko tezi se action lene me help karte hain.",
+            safety_warning_mr="लगेच लिहिलेली माहिती अधिकाऱ्यांना जलद कारवाई करण्यास मदत करते.",
+            safety_warning_bn="দ্রুত লিখে রাখা তথ্য কর্তৃপক্ষকে দ্রুত ব্যবস্থা নিতে সাহায্য করে।",
+            safety_warning_ta="உடனடியாக குறிக்கப்பட்ட விவரங்கள் அதிகாரிகள் விரைந்து செயல்பட உதவும்.",
+            source_info="Source: NIRNAY Documentation Aid",
+            stuck_alternative="Use the 'Add more details' button below to speak any detail and save it automatically.",
+            stuck_alternative_hi="नीचे दिए 'और जानकारी बताएं' बटन से बोलकर विवरण सेव करें।",
+            stuck_alternative_hinglish="Neeche diye 'Aur jankari batayein' button par bol kar details save karein.",
+            stuck_alternative_mr="खालील 'अधिक माहिती सांगा' बटणावर बोलून तपशील सहज जतन करा.",
+            stuck_alternative_bn="নিচের 'আরও তথ্য বলুন' বোতামে গিয়ে কথা বলে বিবরণ সংরক্ষণ করুন।",
+            stuck_alternative_ta="கீழே உள்ள 'கூடுதல் விவரம் கூறவும்' பொத்தானை அழுத்தி பதிவு செய்யுங்கள்.",
+            action_type="guidance"
+        )
+    ],
+    sources=[
+        SourceReference(
+            name="Emergency Response Support System (ERSS - 112)",
+            url="https://112.gov.in",
+            last_verified="2024-11-10",
+            description="Single pan-India emergency helpline for police, fire, and medical assistance.",
+            is_official_gov=True
+        )
+    ],
+    warnings=["NIRNAY guides your actions; you stay in control and initiate calls yourself."]
+)
+
+
 PLAYBOOK_REGISTRY: Dict[IncidentType, VerifiedPlaybook] = {
     IncidentType.ROAD_ACCIDENT: PLAYBOOK_ROAD_ACCIDENT,
     IncidentType.FINANCIAL_FRAUD: PLAYBOOK_FINANCIAL_FRAUD,
     IncidentType.LOST_PHONE: PLAYBOOK_LOST_PHONE,
+    IncidentType.UNKNOWN: PLAYBOOK_UNKNOWN,
 }
 
 

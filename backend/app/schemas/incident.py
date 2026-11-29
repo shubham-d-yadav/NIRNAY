@@ -55,6 +55,9 @@ class PlaybookStep(BaseModel):
     stuck_alternative: str = "Contact relevant official department in person."
     stuck_alternative_hi: str = "संबंधित विभाग से व्यक्तिगत रूप से संपर्क करें।"
     stuck_alternative_hinglish: Optional[str] = None
+    stuck_alternative_mr: Optional[str] = None
+    stuck_alternative_bn: Optional[str] = None
+    stuck_alternative_ta: Optional[str] = None
 
     action_type: str = "guidance"
     call_label: Optional[str] = None
@@ -77,6 +80,10 @@ class TimelineEvent(BaseModel):
     timestamp_formatted: str
     description: str
     description_hi: str
+    description_hinglish: Optional[str] = None
+    description_mr: Optional[str] = None
+    description_bn: Optional[str] = None
+    description_ta: Optional[str] = None
     step_number: Optional[int] = None
 
 

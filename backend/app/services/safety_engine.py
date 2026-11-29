@@ -13,7 +13,9 @@ class SafetyEngine:
     DANGER_KEYWORDS = [
         "injured", "injury", "blood", "bleeding", "chot", "ghayal", "unconscious",
         "accident", "fire", "aag", "trapped", "danger", "hazard", "attack",
-        "hit and run", "severe", "ambulance", "police"
+        "hit and run", "severe", "ambulance", "police",
+        "अपघात", "दुर्घटना", "जखमी", "घायल", "रक्त", "खून", "आग", "गंभीर",
+        "விபத்து", "காயம்", "রক্ত", "দুর্ঘটনা"
     ]
 
     MANDATORY_EMERGENCY_PROMPT = (
@@ -24,14 +26,22 @@ class SafetyEngine:
     @classmethod
     def check_immediate_danger(cls, text: str) -> bool:
         lower = text.lower()
-        return any(re.search(rf"\b{re.escape(kw)}\b", lower) for kw in cls.DANGER_KEYWORDS)
+        return any(
+            (re.search(rf"\b{re.escape(kw)}\b", lower) if kw.isascii() else kw in text)
+            for kw in cls.DANGER_KEYWORDS
+        )
 
     @classmethod
     def assess_urgency(cls, text: str, is_accident: bool = False) -> UrgencyLevel:
         lower = text.lower()
         if cls.check_immediate_danger(text) or is_accident:
             return UrgencyLevel.EMERGENCY
-        if any(w in lower for w in ["paise", "money", "deducted", "lost", "stolen", "missing", "chori"]):
+        urgent_terms = [
+            "paise", "money", "deducted", "lost", "stolen", "missing", "chori",
+            "fraud", "scam", "otp", "haravla", "पैसे", "फसवणूक", "हरवला", "चोरी",
+            "फ्रॉड", "गया", "টাকা", "চুরি", "பணம்", "திருட்டு", "मोबाईल"
+        ]
+        if any(w in lower or w in text for w in urgent_terms):
             return UrgencyLevel.URGENT
         return UrgencyLevel.NORMAL
 

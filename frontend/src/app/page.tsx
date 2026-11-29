@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Phone,
   Mic,
   MicOff,
   Volume2,
-  VolumeX,
   HelpCircle,
   FileText,
-  Trash2,
   Camera,
   Edit2,
   Check,
@@ -18,20 +16,17 @@ import {
   X,
   Globe,
   ChevronRight,
-  ShieldAlert,
   Smartphone,
   CreditCard,
   LifeBuoy,
-  Sparkles,
   MessageCircle,
-  CheckCircle2
+  HeartHandshake,
 } from "lucide-react";
 import {
   GuidanceResponse,
-  EmergencyCallBriefing,
   DocumentDraft,
+  PlaybookStep,
   TimelineEvent,
-  PlaybookStep
 } from "@/types/incident";
 
 export type LangKey = "hinglish" | "hi" | "en" | "mr" | "bn" | "ta";
@@ -58,6 +53,7 @@ interface TranslationBundle {
   otherDesc: string;
   clarifyTitle: string;
   clarifySubtitle: string;
+  tapToConfirm: string;
   clarifyVoiceHint: string;
   doneNext: string;
   repeat: string;
@@ -78,6 +74,14 @@ interface TranslationBundle {
   incidentPhone: string;
   incidentUpi: string;
   incidentOther: string;
+  casualHeader: string;
+  casualPrompt: string;
+  voiceFallbackNote: string;
+  micPermissionHint: string;
+  homeBtn: string;
+  stepsBtn: string;
+  speakingLabel: string;
+  autoProceedHint: string;
 }
 
 const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
@@ -85,260 +89,314 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     name: "Hinglish",
     badge: "Hinglish",
     speechCode: "hi-IN",
-    greetingGreeting: "Namaste! Main NIRNAY hoon.",
-    greetingComfort: "Ghabraiye mat, main aapke saath hoon. Bas bataiye kya hua hai...",
+    greetingGreeting: "Namaste, main NIRNAY hoon.",
+    greetingComfort: "Ghabraiye mat, main saath hoon. Jo hua hai aaram se batayein.",
     homeTitle: "Kya hua? Boliye, main sun raha hoon",
-    homeSubtitle: "Mic dabakar boliye, app khud samajh lega",
+    homeSubtitle: "Mic dabakar boliye — rukne par khud aage badhega",
     listeningText: "Sun raha hoon... Boliye",
-    processingText: "Samajh raha hoon, bas ek second...",
+    processingText: "Samajh raha hoon...",
     orType: "ya yahan type karke batayein",
-    cardsTitle: "Ya inme se kisi par tap karein:",
+    cardsTitle: "Ya seedhe yahan se chunein",
     accidentTitle: "Road Accident",
-    accidentDesc: "Ambulance, 112 police aur Good Samaritan safety",
+    accidentDesc: "Ambulance, 112 madad aur suraksha",
     phoneTitle: "Phone Chori ya Gum",
-    phoneDesc: "SIM block, UPI freeze aur CEIR IMEI block",
+    phoneDesc: "SIM block, UPI suraksha aur CEIR",
     upiTitle: "Bank / UPI Fraud",
-    upiDesc: "RBI Zero Liability, 1930 helpline aur chargeback",
+    upiDesc: "Bank freeze, 1930 helpline aur refund",
     otherTitle: "Kuchh Aur Madad",
     otherDesc: "Situation batayein, sahi kadam jaanein",
-    clarifyTitle: "Situation Samajhna (Triage)",
-    clarifySubtitle: "Sahi aur turant madad ke liye kripya yeh confirm karein:",
-    clarifyVoiceHint: "Mic dabakar boliye ya neeche diye option par tap karein",
+    clarifyTitle: "Ek chhota sa sawaal",
+    clarifySubtitle: "Sahi madad ke liye confirm karein:",
+    tapToConfirm: "Jawab chunein:",
+    clarifyVoiceHint: "Mic dabakar bolein ya upar option chunein",
     doneNext: "Ho gaya, agla kadam",
     repeat: "Dobara sunein",
-    cantDoThis: "Yeh mujhse nahi ho raha",
-    askDetails: "🎤 Aur jankari batayein",
+    cantDoThis: "Yeh nahi ho raha",
+    askDetails: "Aur jankari jodein",
     viewRecord: "Aapka record dekhein",
     recordTitle: "Aapka Incident Record",
     addPhoto: "Photo jodein",
     edit: "Badlein",
-    createDraft: "Official complaint draft banayein",
+    createDraft: "Complaint draft banayein",
     deleteRecord: "Record delete karein",
-    stuckTitle: "Vaikalpik Sahayata",
-    stuckPrompt: "Agar aap yeh step poora nahi kar pa rahe hain:",
+    stuckTitle: "Doosra Rasta",
+    stuckPrompt: "Agar yeh step abhi mushkil lag raha hai:",
     understood: "Samajh gaya",
     stepWord: "Step",
     ofWord: "of",
     incidentAccident: "Road Accident",
-    incidentPhone: "Phone Stolen",
-    incidentUpi: "UPI Fraud",
-    incidentOther: "Emergency Guidance"
+    incidentPhone: "Phone Gum / Chori",
+    incidentUpi: "Bank / UPI Fraud",
+    incidentOther: "Suraksha Margdarshan",
+    casualHeader: "NIRNAY Saathi",
+    casualPrompt: "Kuchh aur poochhna ho ya kisi madad ki zaroorat ho toh bolein:",
+    voiceFallbackNote: "Awaaz Hindi/English fallback me chal rahi hai",
+    micPermissionHint: "Mic access nahi mila — aap neeche type kar sakte hain.",
+    homeBtn: "Home",
+    stepsBtn: "Steps",
+    speakingLabel: "Bol raha hai...",
+    autoProceedHint: "Chup hone par khud aage badhega",
   },
   hi: {
     name: "हिन्दी",
-    badge: "हिंदी",
+    badge: "हिन्दी",
     speechCode: "hi-IN",
-    greetingGreeting: "नमस्ते! मैं निर्णय हूँ।",
-    greetingComfort: "घबराइए मत, मैं आपके साथ हूँ। बस बताइए क्या हुआ है...",
+    greetingGreeting: "नमस्ते, मैं निर्णय हूँ।",
+    greetingComfort: "घबराइए मत, मैं आपके साथ हूँ। जो हुआ है आराम से बताइए।",
     homeTitle: "क्या हुआ? बोलिए, मैं सुन रहा हूँ",
-    homeSubtitle: "माइक दबाकर बोलिए, ऐप खुद समझ लेगा",
+    homeSubtitle: "माइक दबाकर बोलिए — रुकने पर अपने आप आगे बढ़ेगा",
     listeningText: "सुन रहा हूँ... बोलिए",
-    processingText: "समझ रहा हूँ, बस एक क्षण...",
+    processingText: "समझ रहा हूँ...",
     orType: "या यहाँ लिखकर बताएं",
-    cardsTitle: "या इनमें से किसी पर टैप करें:",
-    accidentTitle: "सड़क दुर्घटना / हादसा",
-    accidentDesc: "एम्बुलेंस, 112 पुलिस एवं गुड सेमेरिटन सुरक्षा",
-    phoneTitle: "फोन चोरी या गुम हुआ",
-    phoneDesc: "सिम बंद, UPI फ्रीज एवं CEIR पोर्टल पर ब्लॉक",
-    upiTitle: "ऑनलाइन / बैंक फ्रॉड",
-    upiDesc: "RBI शून्य देनदारी, 1930 हेल्पलाइन और रिफंड",
-    otherTitle: "अन्य आपातकाल / समस्या",
-    otherDesc: "समस्या बताएं, सही कदम तुरंत जानें",
-    clarifyTitle: "स्थिति स्पष्ट करें (जाँच)",
-    clarifySubtitle: "सटीक और तुरंत मार्गदर्शन के लिए कृपया पुष्टि करें:",
-    clarifyVoiceHint: "बोलकर बताएं या नीचे दिए विकल्प पर टैप करें",
+    cardsTitle: "या सीधे यहाँ से चुनें",
+    accidentTitle: "सड़क दुर्घटना",
+    accidentDesc: "एम्बुलेंस, 112 पुलिस एवं सुरक्षा",
+    phoneTitle: "फोन चोरी या गुम",
+    phoneDesc: "सिम बंद, UPI सुरक्षा व CEIR ब्लॉक",
+    upiTitle: "बैंक / UPI धोखाधड़ी",
+    upiDesc: "खाता फ्रीज, 1930 हेल्पलाइन व रिफंड",
+    otherTitle: "अन्य सहायता",
+    otherDesc: "स्थिति बताएं, सही कदम जानें",
+    clarifyTitle: "एक छोटा सा सवाल",
+    clarifySubtitle: "सही मदद के लिए पुष्टि करें:",
+    tapToConfirm: "उत्तर चुनें:",
+    clarifyVoiceHint: "माइक दबाकर बोलें या ऊपर विकल्प चुनें",
     doneNext: "हो गया, अगला कदम",
     repeat: "दोबारा सुनें",
-    cantDoThis: "यह मुझसे नहीं हो रहा",
-    askDetails: "🎤 और जानकारी बताएं",
+    cantDoThis: "यह नहीं हो पा रहा",
+    askDetails: "और जानकारी जोड़ें",
     viewRecord: "अपना रिकॉर्ड देखें",
     recordTitle: "आपका घटना रिकॉर्ड",
     addPhoto: "तस्वीर जोड़ें",
-    edit: "संपादित करें",
-    createDraft: "औपचारिक शिकायत पत्र तैयार करें",
+    edit: "बदलें",
+    createDraft: "शिकायत पत्र तैयार करें",
     deleteRecord: "रिकॉर्ड हटाएं",
-    stuckTitle: "वैकल्पिक सहायता",
-    stuckPrompt: "यदि आप यह चरण पूरा नहीं कर पा रहे हैं:",
+    stuckTitle: "वैकल्पिक रास्ता",
+    stuckPrompt: "यदि यह कदम अभी कठिन लग रहा है:",
     understood: "समझ गया",
     stepWord: "चरण",
-    ofWord: "का",
+    ofWord: "/",
     incidentAccident: "सड़क दुर्घटना",
-    incidentPhone: "फोन चोरी",
+    incidentPhone: "फोन चोरी / गुम",
     incidentUpi: "वित्तीय धोखाधड़ी",
-    incidentOther: "आपातकाल"
+    incidentOther: "सुरक्षा मार्गदर्शन",
+    casualHeader: "निर्णय साथी",
+    casualPrompt: "कुछ और पूछना हो या कोई मदद चाहिए तो बोलिए:",
+    voiceFallbackNote: "आवाज़ सहायक भाषा में चल रही है",
+    micPermissionHint: "माइक अनुमति नहीं मिली — आप नीचे लिखकर बता सकते हैं।",
+    homeBtn: "होम",
+    stepsBtn: "चरण",
+    speakingLabel: "बोल रहा है...",
+    autoProceedHint: "बोलना रुकने पर स्वतः आगे बढ़ेगा",
   },
   en: {
     name: "English",
     badge: "EN",
     speechCode: "en-IN",
-    greetingGreeting: "Hello! I am NIRNAY.",
-    greetingComfort: "Take a deep breath, I'm right here with you. Tell me what happened...",
+    greetingGreeting: "Hello, I am NIRNAY.",
+    greetingComfort: "Take a breath, I am right here with you. Tell me what happened.",
     homeTitle: "What happened? Speak, I am listening",
-    homeSubtitle: "Tap mic and speak, no typing required",
+    homeSubtitle: "Tap mic and speak naturally — proceeds automatically",
     listeningText: "Listening... speak freely",
-    processingText: "Understanding your situation...",
+    processingText: "Understanding...",
     orType: "or type your situation here",
-    cardsTitle: "Or tap what matches your situation:",
+    cardsTitle: "Or choose what fits best",
     accidentTitle: "Road Accident",
-    accidentDesc: "Ambulance, 112 dispatch & Good Samaritan law",
+    accidentDesc: "Ambulance, 112 help & Good Samaritan protection",
     phoneTitle: "Lost or Stolen Phone",
-    phoneDesc: "Deactivate SIM, freeze UPI & block CEIR IMEI",
-    upiTitle: "UPI / Banking Fraud",
-    upiDesc: "RBI Zero Liability, 1930 helpline & chargeback",
-    otherTitle: "Other Emergency",
-    otherDesc: "Describe situation for instant verified guidance",
-    clarifyTitle: "Clarify Situation (Triage)",
-    clarifySubtitle: "To guide you accurately, please confirm this key detail:",
-    clarifyVoiceHint: "Speak naturally or tap an answer chip below",
+    phoneDesc: "Block SIM, freeze UPI & CEIR IMEI lock",
+    upiTitle: "Bank / UPI Fraud",
+    upiDesc: "Freeze account, 1930 helpline & RBI rules",
+    otherTitle: "Other Situation",
+    otherDesc: "Share what happened for calm step-by-step help",
+    clarifyTitle: "Quick Check",
+    clarifySubtitle: "Please confirm this one detail:",
+    tapToConfirm: "Choose an answer:",
+    clarifyVoiceHint: "Speak your answer or tap an option above",
     doneNext: "Done, next step",
     repeat: "Listen again",
     cantDoThis: "I can't do this",
-    askDetails: "🎤 Add more details",
-    viewRecord: "View your incident record",
+    askDetails: "Add more details",
+    viewRecord: "View incident record",
     recordTitle: "Your Incident Record",
     addPhoto: "Add photo",
     edit: "Edit",
-    createDraft: "Generate official complaint draft",
+    createDraft: "Create complaint draft",
     deleteRecord: "Delete record",
-    stuckTitle: "Alternative Assistance",
-    stuckPrompt: "If you cannot complete this step right now:",
-    understood: "Understood",
+    stuckTitle: "Alternative Option",
+    stuckPrompt: "If you cannot do this step right now:",
+    understood: "Got it",
     stepWord: "Step",
     ofWord: "of",
     incidentAccident: "Road Accident",
-    incidentPhone: "Phone Stolen",
-    incidentUpi: "UPI Fraud",
-    incidentOther: "Emergency Guidance"
+    incidentPhone: "Lost / Stolen Phone",
+    incidentUpi: "Bank / UPI Fraud",
+    incidentOther: "Safety Guidance",
+    casualHeader: "NIRNAY Companion",
+    casualPrompt: "Feel free to keep talking or pick an option below:",
+    voiceFallbackNote: "Playing audio in available fallback voice",
+    micPermissionHint: "Microphone unavailable — please type below instead.",
+    homeBtn: "Home",
+    stepsBtn: "Steps",
+    speakingLabel: "Speaking...",
+    autoProceedHint: "Auto-proceeds on pause",
   },
   mr: {
     name: "मराठी",
     badge: "मराठी",
     speechCode: "mr-IN",
-    greetingGreeting: "नमस्कार! मी निर्णय आहे.",
-    greetingComfort: "काळजी करू नका, मी सोबत आहे. नक्की काय घडलंय ते सांगा...",
+    greetingGreeting: "नमस्कार, मी निर्णय आहे.",
+    greetingComfort: "काळजी करू नका, मी सोबत आहे. काय झालंय ते शांतपणे सांगा.",
     homeTitle: "काय झाले? बोला, मी ऐकत आहे",
-    homeSubtitle: "माइक दाबा आणि बोला, ऐप स्वतः समजेल",
+    homeSubtitle: "माइक दाबा आणि बोला — बोलणे थांबल्यावर पुढे जाईल",
     listeningText: "ऐकत आहे... बोला",
-    processingText: "समजून घेत आहे, एक क्षण...",
+    processingText: "समजून घेत आहे...",
     orType: "किंवा येथे लिहून सांगा",
-    cardsTitle: "किंवा यापैकी एकावर टॅप करा:",
-    accidentTitle: "रस्ता अपघात / मदत",
-    accidentDesc: "रुग्णवाहिका, 112 पोलिस आणि कायदेशीर संरक्षण",
+    cardsTitle: "किंवा यापैकी एक निवडा",
+    accidentTitle: "रस्ता अपघात",
+    accidentDesc: "रुग्णवाहिका, 112 पोलिस आणि संरक्षण",
     phoneTitle: "फोन चोरी किंवा गहाळ",
-    phoneDesc: "सिम ब्लॉक, UPI सुरक्षितता आणि CEIR ब्लॉक",
+    phoneDesc: "सिम ब्लॉक, UPI सुरक्षा आणि CEIR",
     upiTitle: "बँक / UPI फसवणूक",
-    upiDesc: "RBI नियम, 1930 हेल्पलाइन आणि तक्रार",
-    otherTitle: "इतर अडचण / समस्या",
-    otherDesc: "परिस्थिती सांगा, योग्य मार्ग समजून घ्या",
-    clarifyTitle: "परिस्थिती स्पष्ट करा (तपासणी)",
-    clarifySubtitle: "योग्य आणि तात्काळ मार्गदर्शनासाठी कृपया खात्री करा:",
-    clarifyVoiceHint: "बोला किंवा खालील पर्यायावर टॅप करा",
+    upiDesc: "खाते फ्रीज, 1930 हेल्पलाइन व तक्रार",
+    otherTitle: "इतर मदत",
+    otherDesc: "परिस्थिती सांगा, योग्य पाऊल जाणून घ्या",
+    clarifyTitle: "एक छोटा प्रश्न",
+    clarifySubtitle: "योग्य मदतीसाठी कृपया खात्री करा:",
+    tapToConfirm: "पर्याय निवडा:",
+    clarifyVoiceHint: "बोलून सांगा किंवा वरील पर्यायावर टॅप करा",
     doneNext: "झाले, पुढचे पाऊल",
     repeat: "पुन्हा ऐका",
     cantDoThis: "हे मला जमत नाहीये",
-    askDetails: "🎤 अधिक माहिती सांगा",
+    askDetails: "अधिक माहिती जोडा",
     viewRecord: "तुमची नोंद पहा",
     recordTitle: "तुमची घटना नोंद",
     addPhoto: "फोटो जोडा",
     edit: "बदला",
-    createDraft: "अधिकृत तक्रार पत्र तयार करा",
+    createDraft: "तक्रार पत्र तयार करा",
     deleteRecord: "नोंद हटवा",
-    stuckTitle: "पर्यायी मदत",
-    stuckPrompt: "जर तुम्ही हे पाऊल पूर्ण करू शकत नसाल:",
+    stuckTitle: "पर्यायी मार्ग",
+    stuckPrompt: "जर हे पाऊल आत्ता शक्य नसेल तर:",
     understood: "समजले",
     stepWord: "पाऊल",
-    ofWord: "पैकी",
+    ofWord: "/",
     incidentAccident: "रस्ता अपघात",
-    incidentPhone: "फोन चोरी",
-    incidentUpi: "बँक फसवणूक",
-    incidentOther: "आणीबाणी मदत"
+    incidentPhone: "फोन चोरी / गहाळ",
+    incidentUpi: "बँक / UPI फसवणूक",
+    incidentOther: "सुरक्षा मार्गदर्शन",
+    casualHeader: "निर्णय सोबती",
+    casualPrompt: "पुढे बोलायचे असल्यास माइक दाबा किंवा खालील पर्याय निवडा:",
+    voiceFallbackNote: "या डिव्हाइसवर मराठी आवाज नसल्याने हिंदी आवाजात ऐकवत आहे",
+    micPermissionHint: "माइक उपलब्ध नाही — कृपया खाली टाइप करा.",
+    homeBtn: "होम",
+    stepsBtn: "पावले",
+    speakingLabel: "बोलत आहे...",
+    autoProceedHint: "थांबल्यावर आपोआप पुढे जाईल",
   },
   bn: {
     name: "বাংলা",
     badge: "বাংলা",
     speechCode: "bn-IN",
-    greetingGreeting: "নমস্কার! আমি নির্ণয়।",
-    greetingComfort: "ভয় পাবেন না, আমি আপনার পাশে আছি। কী হয়েছে বলুন...",
+    greetingGreeting: "নমস্কার, আমি নির্ণয়।",
+    greetingComfort: "ভয় পাবেন না, আমি পাশে আছি। কী হয়েছে ধীরে বলুন।",
     homeTitle: "কী হয়েছে? বলুন, আমি শুনছি",
-    homeSubtitle: "মাইক চেপে কথা বলুন, অ্যাপ বুঝে নেবে",
+    homeSubtitle: "মাইক চেপে বলুন — থামলে নিজে থেকেই এগোবে",
     listeningText: "শুনছি... বলুন",
-    processingText: "বুঝে নিচ্ছি, এক মুহূর্ত...",
+    processingText: "বুঝে নিচ্ছি...",
     orType: "অথবা এখানে লিখে জানান",
-    cardsTitle: "অথবা এর মধ্যে একটিতে স্পর্শ করুন:",
+    cardsTitle: "অথবা এখান থেকে বেছে নিন",
     accidentTitle: "সড়ক দুর্ঘটনা",
-    accidentDesc: "অ্যাম্বুলেন্স, 112 পুলিশ ও আইনি সুরক্ষা",
-    phoneTitle: "ফোন চুরি বা হারিয়েছে",
-    phoneDesc: "সিম বন্ধ, UPI সুরক্ষা ও CEIR আইএমইআই লক",
-    upiTitle: "ব্যাংক বা UPI জালিয়াতি",
-    upiDesc: "আরবিআই সুরক্ষা, 1930 হেল্পলাইন ও রিফান্ড",
-    otherTitle: "অন্যান্য জরুরি অবস্থা",
+    accidentDesc: "অ্যাম্বুলেন্স, 112 পুলিশ ও সুরক্ষা",
+    phoneTitle: "ফোন চুরি বা হারানো",
+    phoneDesc: "সিম বন্ধ, UPI সুরক্ষা ও CEIR লক",
+    upiTitle: "ব্যাংক / UPI জালিয়াতি",
+    upiDesc: "অ্যাকাউন্ট ব্লক, 1930 হেল্পলাইন",
+    otherTitle: "অন্যান্য সহায়তা",
     otherDesc: "পরিস্থিতি বলুন, সঠিক পদক্ষেপ জানুন",
-    clarifyTitle: "পরিস্থিতি স্পষ্ট করুন (তদন্ত)",
-    clarifySubtitle: "সঠিক ও দ্রুত নির্দেশনার জন্য অনুগ্রহ করে নিশ্চিত করুন:",
-    clarifyVoiceHint: "কথা বলুন অথবা নিচের বিকল্পে স্পর্শ করুন",
-    doneNext: "হয়ে গেছে, পরবর্তী পদক্ষেপ",
+    clarifyTitle: "একটি ছোট প্রশ্ন",
+    clarifySubtitle: "সঠিক সাহায্যের জন্য নিশ্চিত করুন:",
+    tapToConfirm: "উত্তর বেছে নিন:",
+    clarifyVoiceHint: "কথা বলুন বা ওপরের বিকল্পে ট্যাপ করুন",
+    doneNext: "হয়ে গেছে, পরের ধাপ",
     repeat: "আবার শুনুন",
-    cantDoThis: "আমি এটা করতে পারছি না",
-    askDetails: "🎤 আরও তথ্য বলুন",
+    cantDoThis: "এটা করতে পারছি না",
+    askDetails: "আরও তথ্য যোগ করুন",
     viewRecord: "আপনার রেকর্ড দেখুন",
     recordTitle: "আপনার ঘটনার রেকর্ড",
     addPhoto: "ছবি যুক্ত করুন",
     edit: "সম্পাদনা",
-    createDraft: "অফিসিয়াল অভিযোগ তৈরি করুন",
+    createDraft: "অভিযোগের খসড়া তৈরি করুন",
     deleteRecord: "রেকর্ড মুছুন",
-    stuckTitle: "বিকল্প সহায়তা",
-    stuckPrompt: "আপনি যদি এই পদক্ষেপটি করতে না পারেন:",
+    stuckTitle: "বিকল্প উপায়",
+    stuckPrompt: "এখন এই ধাপটি করা সম্ভব না হলে:",
     understood: "বুঝেছি",
-    stepWord: "পদক্ষেপ",
-    ofWord: "এর",
+    stepWord: "ধাপ",
+    ofWord: "/",
     incidentAccident: "সড়ক দুর্ঘটনা",
-    incidentPhone: "ফোন চুরি",
-    incidentUpi: "আর্থিক জালিয়াতি",
-    incidentOther: "জরুরি নির্দেশিকা"
+    incidentPhone: "ফোন চুরি / হারানো",
+    incidentUpi: "ব্যাংক / UPI জালিয়াতি",
+    incidentOther: "নিরাপত্তা নির্দেশিকা",
+    casualHeader: "নির্ণয় সাথী",
+    casualPrompt: "আরও কিছু বলতে মাইক চাপুন বা নিচে থেকে বেছে নিন:",
+    voiceFallbackNote: "এই ডিভাইসে বাংলা ভয়েস না থাকায় বিকল্প ভাষায় শোনানো হচ্ছে",
+    micPermissionHint: "মাইক্রোফোন পাওয়া যায়নি — নিচে লিখে জানান।",
+    homeBtn: "হোম",
+    stepsBtn: "ধাপসমূহ",
+    speakingLabel: "বলছে...",
+    autoProceedHint: "থামলে স্বয়ংক্রিয়ভাবে এগোবে",
   },
   ta: {
     name: "தமிழ்",
     badge: "தமிழ்",
     speechCode: "ta-IN",
-    greetingGreeting: "வணக்கம்! நான் நிர்ணய்.",
-    greetingComfort: "பயப்பட வேண்டாம், நான் உங்களுடன் இருக்கிறேன். என்ன நடந்தது என்று கூறுங்கள்...",
-    homeTitle: "என்ன நடந்தது? சொல்லுங்கள், நான் கேட்கிறேன்",
-    homeSubtitle: "மைக் அழுத்தி பேசுங்கள், ஆப் தானாக புரிந்து கொள்ளும்",
+    greetingGreeting: "வணக்கம், நான் நிர்ணய்.",
+    greetingComfort: "பயப்பட வேண்டாம், நான் உடனிருக்கிறேன். என்ன நடந்தது என்று சொல்லுங்கள்.",
+    homeTitle: "என்ன நடந்தது? சொல்லுங்கள், கேட்கிறேன்",
+    homeSubtitle: "மைக் அழுத்தி பேசுங்கள் — நிறுத்தியதும் தானாக தொடரும்",
     listeningText: "கேட்கிறேன்... பேசுங்கள்",
-    processingText: "புரிந்து கொள்கிறேன், ஒரு வினாடி...",
+    processingText: "புரிந்து கொள்கிறேன்...",
     orType: "அல்லது இங்கே தட்டச்சு செய்யவும்",
-    cardsTitle: "அல்லது இவற்றில் ஒன்றைத் தொடவும்:",
+    cardsTitle: "அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்",
     accidentTitle: "சாலை விபத்து",
-    accidentDesc: "ஆம்புலன்ஸ், 112 போலீஸ் மற்றும் பாதுகாப்பு",
-    phoneTitle: "போன் திருடு அல்லது தொலைந்தது",
-    phoneDesc: "சிம் முடக்கம், UPI பாதுகாப்பு மற்றும் CEIR",
+    accidentDesc: "ஆம்புலன்ஸ், 112 உதவி மற்றும் பாதுகாப்பு",
+    phoneTitle: "போன் திருடு / தொலைந்தது",
+    phoneDesc: "சிம் முடக்கம், UPI பாதுகாப்பு & CEIR",
     upiTitle: "வங்கி / UPI மோசடி",
-    upiDesc: "RBI சட்டம், 1930 உதவி எண் மற்றும் பணம் மீட்பு",
-    otherTitle: "வேறு அவசர உதவி",
-    otherDesc: "நிலையைக் கூறி வழிகாட்டுதலைப் பெறுங்கள்",
-    clarifyTitle: "நிலையை தெளிவுபடுத்துங்கள் (விசாரணை)",
-    clarifySubtitle: "துல்லியமான வழிகாட்டுதலுக்கு தயவுசெய்து உறுதிப்படுத்தவும்:",
-    clarifyVoiceHint: "பேசுங்கள் அல்லது கீழே உள்ள விருப்பத்தைத் தொடவும்",
+    upiDesc: "கணக்கு முடக்கம், 1930 உதவி எண்",
+    otherTitle: "பிற உதவி",
+    otherDesc: "நிலையைக் கூறி சரியான வழியைப் பெறுங்கள்",
+    clarifyTitle: "ஒரு சிறிய கேள்வி",
+    clarifySubtitle: "சரியான வழிகாட்டுதலுக்கு உறுதிப்படுத்தவும்:",
+    tapToConfirm: "பதிலைத் தேர்ந்தெடுக்கவும்:",
+    clarifyVoiceHint: "பேசுங்கள் அல்லது மேலே உள்ளதைத் தொடவும்",
     doneNext: "முடிந்தது, அடுத்த படி",
     repeat: "மீண்டும் கேளுங்கள்",
-    cantDoThis: "என்னால் இதை செய்ய முடியவில்லை",
-    askDetails: "🎤 கூடுதல் விவரம் கூறவும்",
-    viewRecord: "உங்கள் பதிவைக் காண்க",
-    recordTitle: "உங்கள் பதிவு விவரம்",
+    cantDoThis: "இதை செய்ய முடியவில்லை",
+    askDetails: "கூடுதல் விவரம் சேர்க்கவும்",
+    viewRecord: "பதிவைப் பார்க்கவும்",
+    recordTitle: "உங்கள் நிகழ்வு பதிவு",
     addPhoto: "படம் சேர்க்கவும்",
     edit: "திருத்தவும்",
     createDraft: "புகார் வரைவு தயாரிக்கவும்",
     deleteRecord: "பதிவை நீக்கு",
-    stuckTitle: "மாற்று உதவி",
-    stuckPrompt: "இந்த படியை உங்களால் முடிக்க முடியாவிட்டால்:",
+    stuckTitle: "மாற்று வழி",
+    stuckPrompt: "இப்போது இதைச் செய்ய முடியாவிட்டால்:",
     understood: "புரிந்தது",
     stepWord: "படி",
-    ofWord: "இல்",
+    ofWord: "/",
     incidentAccident: "சாலை விபத்து",
-    incidentPhone: "போன் திருடு",
+    incidentPhone: "போன் தொலைந்தது",
     incidentUpi: "வங்கி மோசடி",
-    incidentOther: "அவசர உதவி"
-  }
+    incidentOther: "பாதுகாப்பு வழிகாட்டி",
+    casualHeader: "நிர்ணய் துணை",
+    casualPrompt: "மேலும் பேச மைக்கை அழுத்தவும் அல்லது கீழே தேர்ந்தெடுக்கவும்:",
+    voiceFallbackNote: "தமிழ் குரல் இல்லாததால் மாற்று குரலில் ஒலிக்கிறது",
+    micPermissionHint: "மைக் அனுமதி இல்லை — கீழே தட்டச்சு செய்யவும்.",
+    homeBtn: "முகப்பு",
+    stepsBtn: "படிகள்",
+    speakingLabel: "பேசுகிறது...",
+    autoProceedHint: "பேசுவதை நிறுத்தியதும் தொடரும்",
+  },
 };
 
 export default function Home() {
@@ -349,32 +407,47 @@ export default function Home() {
   const [incident, setIncident] = useState<GuidanceResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // Home inputs & live voice recognition
+  // Voice & text input state
   const [showTypeInput, setShowTypeInput] = useState<boolean>(false);
   const [inputText, setInputText] = useState<string>("");
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [micNotice, setMicNotice] = useState<string | null>(null);
   const [speechRecognition, setSpeechRecognition] = useState<any>(null);
 
-  // Guidance states
+  // Audio playback state
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [voiceFallbackUsed, setVoiceFallbackUsed] = useState<boolean>(false);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Modals & details
   const [showStuckModal, setShowStuckModal] = useState<boolean>(false);
   const [showDetailInput, setShowDetailInput] = useState<boolean>(false);
   const [detailText, setDetailText] = useState<string>("");
 
-  // Record / Draft / Edit states
   const [showDraftModal, setShowDraftModal] = useState<boolean>(false);
   const [draftData, setDraftData] = useState<DocumentDraft | null>(null);
   const [showEditFactsModal, setShowEditFactsModal] = useState<boolean>(false);
   const [editFactText, setEditFactText] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Auto-submit silence detector ref
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Refs to prevent stale closures inside Web Speech callbacks
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentTranscriptRef = useRef<string>("");
+  const hasSubmittedSessionRef = useRef<boolean>(false);
+  const screenRef = useRef(screen);
+  const incidentRef = useRef(incident);
+  const isLoadingRef = useRef(isLoading);
+  const langRef = useRef(lang);
+
+  screenRef.current = screen;
+  incidentRef.current = incident;
+  isLoadingRef.current = isLoading;
+  langRef.current = lang;
 
   const t = TRANSLATIONS[lang] || TRANSLATIONS.hinglish;
 
-  // Load language preference from localStorage once on mount
+  // Load saved language on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       const savedLang = localStorage.getItem("nirnay_lang") as LangKey;
@@ -384,100 +457,164 @@ export default function Home() {
     }
   }, []);
 
+  // Load & cache SpeechSynthesis voices asynchronously
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const syncVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) {
+        voicesRef.current = list;
+      }
+    };
+    syncVoices();
+    window.speechSynthesis.onvoiceschanged = syncVoices;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
   const changeLanguage = (newLang: LangKey) => {
     setLang(newLang);
     setShowLangMenu(false);
+    setVoiceFallbackUsed(false);
     if (typeof window !== "undefined") {
       localStorage.setItem("nirnay_lang", newLang);
     }
   };
 
-  // Web Speech Recognition Setup with Auto-Silence Trigger
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const SpeechRec =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (SpeechRec) {
-        const recog = new SpeechRec();
-        recog.continuous = false;
-        recog.interimResults = true;
-        recog.lang = t.speechCode;
-
-        recog.onresult = (event: any) => {
-          let transcript = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            transcript += event.results[i][0].transcript;
-          }
-          const spoken = transcript.trim();
-          if (spoken) {
-            setInputText(spoken);
-            currentTranscriptRef.current = spoken;
-
-            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-
-            // Auto-submit after 1.3s pause
-            silenceTimerRef.current = setTimeout(() => {
-              try {
-                recog.stop();
-              } catch (_) {}
-              setIsListening(false);
-              triggerAutoSubmission(spoken);
-            }, 1300);
-          }
-        };
-
-        recog.onend = () => {
-          setIsListening(false);
-          if (currentTranscriptRef.current.trim() && !isLoading) {
-            triggerAutoSubmission(currentTranscriptRef.current.trim());
-          }
-        };
-
-        recog.onerror = () => {
-          setIsListening(false);
-        };
-
-        setSpeechRecognition(recog);
-      }
+  const stopSpeaking = useCallback(() => {
+    if (speakTimerRef.current) {
+      clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
     }
-  }, [lang, t.speechCode]);
-
-  // Exact localized speech engine matching language
-  const speak = (textToSpeak: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || !textToSpeak) return;
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(textToSpeak);
-    utterance.lang = t.speechCode;
-    utterance.rate = 0.90;
-    utterance.pitch = 1.0;
-
-    const voices = window.speechSynthesis.getVoices();
-    if (voices && voices.length > 0) {
-      const langPrefix = t.speechCode.split("-")[0];
-      const match =
-        voices.find((v) => v.lang.toLowerCase() === t.speechCode.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
-        voices.find((v) => v.name.toLowerCase().includes(langPrefix)) ||
-        voices.find((v) => v.lang.includes("hi-IN") || v.lang.includes("en-IN"));
-      if (match) utterance.voice = match;
-    }
-
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const stopSpeaking = () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
     }
-  };
+  }, []);
 
-  // Helper to extract localized question for clarification
+  /**
+   * Calm, glitch-free TTS with script-safe fallback.
+   * Prevents Chrome's cancel()-then-speak() silence bug and ensures Devanagari/Indic
+   * text is never fed into an English-only voice that silently drops non-ASCII words.
+   */
+  const speak = useCallback(
+    (primaryText: string, alternatives?: { hi?: string; hinglish?: string; en?: string }) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window) || !primaryText) return;
+
+      stopSpeaking();
+
+      const performSpeak = () => {
+        const voices =
+          voicesRef.current.length > 0
+            ? voicesRef.current
+            : window.speechSynthesis.getVoices();
+        if (voices.length > 0) voicesRef.current = voices;
+
+        const pickNaturalVoice = (candidates: SpeechSynthesisVoice[]) => {
+          if (candidates.length === 0) return undefined;
+          return (
+            candidates.find((v) => /natural|google|swara|madhur|kalpana|lekha|rishi/i.test(v.name)) ||
+            candidates[0]
+          );
+        };
+
+        const byPrefix = (prefix: string) =>
+          voices.filter((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()));
+
+        const activeKey = langRef.current;
+        let targetText = primaryText;
+        let chosenVoice: SpeechSynthesisVoice | undefined;
+        let chosenLang = TRANSLATIONS[activeKey].speechCode;
+        let fallback = false;
+
+        if (activeKey === "en") {
+          chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+          chosenLang = chosenVoice?.lang || "en-IN";
+        } else if (activeKey === "hinglish") {
+          // Hinglish mixes Roman Hindi & English; hi-IN or en-IN reads it clearly
+          const hiVoices = byPrefix("hi");
+          const enInVoices = byPrefix("en-IN");
+          if (hiVoices.length > 0) {
+            chosenVoice = pickNaturalVoice(hiVoices);
+            chosenLang = chosenVoice?.lang || "hi-IN";
+          } else {
+            chosenVoice = pickNaturalVoice([...enInVoices, ...byPrefix("en")]);
+            chosenLang = chosenVoice?.lang || "en-IN";
+          }
+        } else if (activeKey === "hi") {
+          const hiVoices = byPrefix("hi");
+          if (hiVoices.length > 0) {
+            chosenVoice = pickNaturalVoice(hiVoices);
+            chosenLang = chosenVoice?.lang || "hi-IN";
+          } else {
+            // Avoid feeding Devanagari to an English voice (causes silent/broken playback)
+            targetText = alternatives?.hinglish || alternatives?.en || primaryText;
+            chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+            chosenLang = chosenVoice?.lang || "en-IN";
+            fallback = Boolean(alternatives?.hinglish || alternatives?.en);
+          }
+        } else if (activeKey === "mr") {
+          const mrVoices = byPrefix("mr");
+          const hiVoices = byPrefix("hi");
+          if (mrVoices.length > 0) {
+            chosenVoice = pickNaturalVoice(mrVoices);
+            chosenLang = chosenVoice?.lang || "mr-IN";
+          } else if (hiVoices.length > 0) {
+            // Hindi voice reads Devanagari Marathi script clearly and calmly
+            chosenVoice = pickNaturalVoice(hiVoices);
+            chosenLang = chosenVoice?.lang || "hi-IN";
+            fallback = true;
+          } else {
+            targetText = alternatives?.hinglish || alternatives?.en || primaryText;
+            chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+            chosenLang = chosenVoice?.lang || "en-IN";
+            fallback = true;
+          }
+        } else if (activeKey === "bn" || activeKey === "ta") {
+          const prefix = activeKey;
+          const nativeVoices = byPrefix(prefix);
+          if (nativeVoices.length > 0) {
+            chosenVoice = pickNaturalVoice(nativeVoices);
+            chosenLang = chosenVoice?.lang || `${prefix}-IN`;
+          } else {
+            const hiVoices = byPrefix("hi");
+            if (hiVoices.length > 0 && alternatives?.hi) {
+              targetText = alternatives.hi;
+              chosenVoice = pickNaturalVoice(hiVoices);
+              chosenLang = chosenVoice?.lang || "hi-IN";
+            } else {
+              targetText = alternatives?.en || primaryText;
+              chosenVoice = pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+              chosenLang = chosenVoice?.lang || "en-IN";
+            }
+            fallback = true;
+          }
+        }
+
+        setVoiceFallbackUsed(fallback);
+
+        const utterance = new SpeechSynthesisUtterance(targetText);
+        utterance.lang = chosenLang;
+        utterance.rate = 0.92;
+        utterance.pitch = 0.98;
+        utterance.volume = 1.0;
+        if (chosenVoice) utterance.voice = chosenVoice;
+
+        utterance.onstart = () => setIsSpeaking(true);
+        utterance.onend = () => setIsSpeaking(false);
+        utterance.onerror = () => setIsSpeaking(false);
+
+        window.speechSynthesis.speak(utterance);
+      };
+
+      // Small delay after cancel() prevents Chrome from dropping the new utterance
+      speakTimerRef.current = setTimeout(performSpeak, 70);
+    },
+    [stopSpeaking]
+  );
+
+  // Localized helpers
   const getClarifyQuestion = (inc: GuidanceResponse | null) => {
     if (!inc) return t.clarifySubtitle;
     if (lang === "mr") return inc.question_mr || inc.question_hi || inc.question || t.clarifySubtitle;
@@ -488,46 +625,40 @@ export default function Home() {
     return inc.question || t.clarifySubtitle;
   };
 
-  // Helper to extract localized text from PlaybookStep respecting current UI display language
-  const getStepText = (step: PlaybookStep | undefined, fallback: string) => {
-    if (lang === "mr") {
-      if (step?.instruction_mr) return step.instruction_mr;
-      if (incident?.message_mr) return incident.message_mr;
-      if (step?.instruction_hi) return step.instruction_hi;
-      return step?.instruction || incident?.message || fallback;
+  const getStepText = (step: PlaybookStep | undefined, inc: GuidanceResponse | null) => {
+    const activeLang = langRef.current;
+    if (activeLang === "mr") {
+      return step?.instruction_mr || inc?.message_mr || step?.instruction_hi || step?.instruction || inc?.message || "";
     }
-    if (lang === "hi") {
-      if (step?.instruction_hi) return step.instruction_hi;
-      if (incident?.message_hi) return incident.message_hi;
-      return step?.instruction || incident?.message || fallback;
+    if (activeLang === "hi") {
+      return step?.instruction_hi || inc?.message_hi || step?.instruction || inc?.message || "";
     }
-    if (lang === "hinglish") {
-      if (step?.instruction_hinglish) return step.instruction_hinglish;
-      if (incident?.message_hinglish) return incident.message_hinglish;
-      if (step?.instruction_hi) return step.instruction_hi;
-      return step?.instruction || incident?.message || fallback;
+    if (activeLang === "hinglish") {
+      return step?.instruction_hinglish || inc?.message_hinglish || step?.instruction_hi || step?.instruction || inc?.message || "";
     }
-    if (lang === "bn") {
-      if (step?.instruction_bn) return step.instruction_bn;
-      if (incident?.message_bn) return incident.message_bn;
-      if (step?.instruction_hi) return step.instruction_hi;
-      return step?.instruction || incident?.message || fallback;
+    if (activeLang === "bn") {
+      return step?.instruction_bn || inc?.message_bn || step?.instruction_hi || step?.instruction || inc?.message || "";
     }
-    if (lang === "ta") {
-      if (step?.instruction_ta) return step.instruction_ta;
-      if (incident?.message_ta) return incident.message_ta;
-      return step?.instruction || incident?.message || fallback;
+    if (activeLang === "ta") {
+      return step?.instruction_ta || inc?.message_ta || step?.instruction || inc?.message || "";
     }
-    return step?.instruction || incident?.message || fallback;
+    return step?.instruction || inc?.message || "";
   };
 
-  const getStepTitle = (step: PlaybookStep | undefined, fallback: string) => {
-    if (lang === "mr") return step?.title_mr || step?.title_hi || step?.title || fallback;
-    if (lang === "hi") return step?.title_hi || step?.title || fallback;
-    if (lang === "hinglish") return step?.title_hinglish || step?.title_hi || step?.title || fallback;
-    if (lang === "bn") return step?.title_bn || step?.title_hi || step?.title || fallback;
-    if (lang === "ta") return step?.title_ta || step?.title || fallback;
-    return step?.title || fallback;
+  const getStepSpeechAlternatives = (step: PlaybookStep | undefined, inc: GuidanceResponse | null) => ({
+    hi: step?.instruction_hi || inc?.message_hi,
+    hinglish: step?.instruction_hinglish || inc?.message_hinglish,
+    en: step?.instruction || inc?.message,
+  });
+
+  const getStepTitle = (step: PlaybookStep | undefined) => {
+    if (!step) return "";
+    if (lang === "mr") return step.title_mr || step.title_hi || step.title;
+    if (lang === "hi") return step.title_hi || step.title;
+    if (lang === "hinglish") return step.title_hinglish || step.title_hi || step.title;
+    if (lang === "bn") return step.title_bn || step.title_hi || step.title;
+    if (lang === "ta") return step.title_ta || step.title;
+    return step.title;
   };
 
   const getStepWarning = (step: PlaybookStep | undefined) => {
@@ -550,88 +681,200 @@ export default function Home() {
     return step.stuck_alternative || step.stuck_alternative_hi;
   };
 
-  // Start Incident — Handles auto clarification
-  const triggerAutoSubmission = (phrase: string) => {
-    if (!phrase || !phrase.trim() || isLoading) return;
-    currentTranscriptRef.current = "";
-
-    if (screen === "clarify") {
-      handleAnswerClarification(phrase.trim());
-    } else {
-      handleStartIncident(phrase.trim());
-    }
+  const getTimelineDescription = (evt: TimelineEvent) => {
+    if (lang === "mr") return evt.description_mr || evt.description_hi || evt.description;
+    if (lang === "hi") return evt.description_hi || evt.description;
+    if (lang === "hinglish") return evt.description_hinglish || evt.description_hi || evt.description;
+    return evt.description;
   };
 
-  const handleStartIncident = async (phrase: string) => {
-    if (!phrase.trim()) return;
-    setIsLoading(true);
-    stopSpeaking();
-    try {
-      const res = await fetch("/api/v1/incidents/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: phrase,
-          preferred_language: t.speechCode,
-        }),
-      });
+  const handleStartIncident = useCallback(
+    async (phrase: string) => {
+      const clean = phrase.trim();
+      if (!clean || isLoadingRef.current) return;
+      setIsLoading(true);
+      setInputText("");
+      currentTranscriptRef.current = "";
+      stopSpeaking();
 
-      if (!res.ok) {
-        alert("Server error. Please ensure backend is running.");
-        return;
+      try {
+        const res = await fetch("/api/v1/incidents/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: clean,
+            preferred_language: langRef.current === "hinglish" ? "hinglish" : TRANSLATIONS[langRef.current].speechCode,
+          }),
+        });
+
+        if (!res.ok) {
+          setMicNotice("Server error. Please check that the NIRNAY backend is running.");
+          return;
+        }
+
+        const data: GuidanceResponse = await res.json();
+        setIncident(data);
+        setMicNotice(null);
+
+        if (data.clarification_needed) {
+          setScreen("clarify");
+          const qText =
+            langRef.current === "mr"
+              ? data.question_mr || data.question_hi || data.question || ""
+              : langRef.current === "hi"
+              ? data.question_hi || data.question || ""
+              : langRef.current === "hinglish"
+              ? data.question_hinglish || data.question_hi || data.question || ""
+              : langRef.current === "bn"
+              ? data.question_bn || data.question_hi || data.question || ""
+              : langRef.current === "ta"
+              ? data.question_ta || data.question || ""
+              : data.question || "";
+
+          speak(qText, {
+            hi: data.question_hi,
+            hinglish: data.question_hinglish,
+            en: data.question,
+          });
+        } else {
+          setScreen("guidance");
+          const textToRead = getStepText(data.current_step_data, data);
+          speak(textToRead, getStepSpeechAlternatives(data.current_step_data, data));
+        }
+      } catch {
+        setMicNotice("Network error connecting to NIRNAY backend.");
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [speak, stopSpeaking]
+  );
 
-      const data: GuidanceResponse = await res.json();
-      setIncident(data);
+  const handleAnswerClarification = useCallback(
+    async (answer: string) => {
+      const activeInc = incidentRef.current;
+      const clean = answer.trim();
+      if (!activeInc || !clean || isLoadingRef.current) return;
 
-      // If clarifying triage question needed, show clarify screen
-      if (data.clarification_needed) {
-        setScreen("clarify");
-        const questionToRead = getClarifyQuestion(data);
-        setTimeout(() => speak(questionToRead), 200);
-      } else {
+      setIsLoading(true);
+      setInputText("");
+      currentTranscriptRef.current = "";
+      stopSpeaking();
+
+      try {
+        const res = await fetch(`/api/v1/incidents/${activeInc.incident_id}/clarify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answer: clean }),
+        });
+
+        if (!res.ok) {
+          setMicNotice("Could not process answer. Please try tapping an option.");
+          return;
+        }
+
+        const data: GuidanceResponse = await res.json();
+        setIncident(data);
         setScreen("guidance");
-        const textToRead = getStepText(data.current_step_data, data.message);
-        setTimeout(() => speak(textToRead), 200);
+
+        const textToRead = getStepText(data.current_step_data, data);
+        speak(textToRead, getStepSpeechAlternatives(data.current_step_data, data));
+      } catch {
+        setMicNotice("Connection error while confirming detail.");
+      } finally {
+        setIsLoading(false);
       }
-    } catch (err) {
-      alert("Network error connecting to NIRNAY backend.");
-    } finally {
-      setIsLoading(false);
+    },
+    [speak, stopSpeaking]
+  );
+
+  // Latest router ref so Web Speech callbacks NEVER capture stale state
+  const submitPhraseRef = useRef<(phrase: string) => void>(() => {});
+  submitPhraseRef.current = (phrase: string) => {
+    const clean = phrase.trim();
+    if (!clean || isLoadingRef.current || hasSubmittedSessionRef.current) return;
+    hasSubmittedSessionRef.current = true;
+    currentTranscriptRef.current = "";
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+
+    if (screenRef.current === "clarify" && incidentRef.current) {
+      handleAnswerClarification(clean);
+    } else {
+      handleStartIncident(clean);
     }
   };
 
-  // Handle Clarification Answer (Voice or Chip Click)
-  const handleAnswerClarification = async (answer: string) => {
-    if (!incident || !answer.trim()) return;
-    setIsLoading(true);
-    stopSpeaking();
-    try {
-      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/clarify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answer: answer.trim() }),
-      });
+  // Web Speech Recognition setup with auto-silence VAD & clean error handling
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
 
-      if (!res.ok) {
-        alert("Failed to confirm answer.");
-        return;
+    const recog = new SpeechRec();
+    recog.continuous = false;
+    recog.interimResults = true;
+    recog.lang = t.speechCode;
+
+    recog.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
       }
+      const spoken = transcript.trim();
+      if (spoken) {
+        setInputText(spoken);
+        currentTranscriptRef.current = spoken;
 
-      const data: GuidanceResponse = await res.json();
-      setIncident(data);
-      setScreen("guidance");
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = setTimeout(() => {
+          try {
+            recog.stop();
+          } catch {}
+          setIsListening(false);
+          submitPhraseRef.current(spoken);
+        }, 1300);
+      }
+    };
 
-      const textToRead = getStepText(data.current_step_data, data.message);
-      setTimeout(() => speak(textToRead), 200);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    recog.onend = () => {
+      setIsListening(false);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      const pending = currentTranscriptRef.current.trim();
+      if (pending && !hasSubmittedSessionRef.current) {
+        submitPhraseRef.current(pending);
+      }
+    };
 
-  // Next Step Action
+    recog.onerror = (event: any) => {
+      setIsListening(false);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      const errType = event?.error;
+      if (errType === "not-allowed" || errType === "service-not-allowed") {
+        setMicNotice(t.micPermissionHint);
+        setShowTypeInput(true);
+      } else if (errType === "language-not-supported" && recog.lang !== "hi-IN") {
+        recog.lang = "hi-IN";
+      }
+    };
+
+    setSpeechRecognition(recog);
+    return () => {
+      try {
+        recog.abort();
+      } catch {}
+    };
+  }, [lang, t.speechCode, t.micPermissionHint]);
+
   const handleNextStep = async () => {
     if (!incident) return;
     setIsLoading(true);
@@ -643,10 +886,7 @@ export default function Home() {
         body: JSON.stringify({ confirmed_step: incident.current_step }),
       });
 
-      if (!res.ok) {
-        alert("Could not advance to next step.");
-        return;
-      }
+      if (!res.ok) return;
 
       const data: GuidanceResponse = await res.json();
       setIncident(data);
@@ -654,8 +894,8 @@ export default function Home() {
       if (data.current_step > data.total_steps) {
         setScreen("record");
       } else {
-        const nextText = getStepText(data.current_step_data, data.message);
-        setTimeout(() => speak(nextText), 200);
+        const nextText = getStepText(data.current_step_data, data);
+        speak(nextText, getStepSpeechAlternatives(data.current_step_data, data));
       }
     } catch (err) {
       console.error(err);
@@ -664,7 +904,6 @@ export default function Home() {
     }
   };
 
-  // Add detail to step
   const handleAddDetail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!incident || !detailText.trim()) return;
@@ -688,7 +927,6 @@ export default function Home() {
     }
   };
 
-  // Photo upload
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!incident || !e.target.files || e.target.files.length === 0) return;
     const file = e.target.files[0];
@@ -701,9 +939,7 @@ export default function Home() {
         body: formData,
       });
       if (res.ok) {
-        const data = await res.json();
-        setIncident((prev) => (prev ? { ...prev, photos: data.photos } : null));
-        fetchIncident(incident.incident_id);
+        await fetchIncident(incident.incident_id);
       }
     } catch (err) {
       console.error(err);
@@ -722,25 +958,21 @@ export default function Home() {
     }
   };
 
-  // Create complaint draft
   const handleCreateDraft = async () => {
     if (!incident) return;
     try {
       const draftType = incident.incident_type === "lost_phone" ? "police_report" : "bank_dispute";
-      const res = await fetch(
-        `/api/v1/incidents/${incident.incident_id}/draft/${draftType}`
-      );
+      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/draft/${draftType}`);
       if (res.ok) {
         const data = await res.json();
         setDraftData(data);
         setShowDraftModal(true);
       }
-    } catch (err) {
-      alert("Could not generate complaint draft.");
+    } catch {
+      setMicNotice("Could not generate complaint draft.");
     }
   };
 
-  // Delete Record
   const handleDeleteRecord = async () => {
     if (!incident) return;
     if (confirm("Delete this record permanently?")) {
@@ -756,45 +988,50 @@ export default function Home() {
     }
   };
 
-  // Mic Toggle
   const toggleListening = () => {
     if (!speechRecognition) {
       setShowTypeInput(true);
+      setMicNotice(t.micPermissionHint);
       return;
     }
+    setMicNotice(null);
+    stopSpeaking();
+
     if (isListening) {
-      speechRecognition.stop();
+      try {
+        speechRecognition.stop();
+      } catch {}
       setIsListening(false);
-      if (inputText.trim()) {
-        triggerAutoSubmission(inputText.trim());
+      const spoken = currentTranscriptRef.current.trim() || inputText.trim();
+      if (spoken) {
+        submitPhraseRef.current(spoken);
       }
     } else {
       setInputText("");
       currentTranscriptRef.current = "";
+      hasSubmittedSessionRef.current = false;
       try {
         speechRecognition.start();
         setIsListening(true);
-      } catch (e) {
-        console.error(e);
+      } catch {
+        setShowTypeInput(true);
       }
     }
   };
 
-  // Incident specific Top Call Action on Guidance Screen
   const getTopCallAction = () => {
     if (!incident) return null;
-
     if (incident.incident_type === "road_accident") {
-      return { label: "Call 112", tel: "112", bg: "bg-red-50 text-red-600 border border-red-200" };
+      return { label: "Call 112", tel: "112", bg: "bg-red-50 text-red-700 border border-red-200" };
     }
     if (incident.incident_type === "financial_fraud") {
       if (incident.current_step === 2) {
         return { label: "Call 1930", tel: "1930", bg: "bg-blue-50 text-blue-700 border border-blue-200" };
       }
-      return { label: "Call Bank", tel: "", bg: "bg-amber-50 text-amber-800 border border-amber-200" };
+      return null;
     }
     if (incident.incident_type === "lost_phone") {
-      return { label: "Call Operator (198)", tel: "198", bg: "bg-purple-50 text-purple-800 border border-purple-200" };
+      return { label: "Call 198", tel: "198", bg: "bg-purple-50 text-purple-800 border border-purple-200" };
     }
     return null;
   };
@@ -808,12 +1045,13 @@ export default function Home() {
         return t.incidentPhone;
       case "financial_fraud":
         return t.incidentUpi;
+      case "general_guidance":
+        return t.casualHeader;
       default:
         return t.incidentOther;
     }
   };
 
-  // Extract localized clarification options
   const getClarificationOptions = () => {
     if (!incident) return [];
     if (incident.clarification_options_localized && incident.clarification_options_localized[lang]) {
@@ -822,54 +1060,93 @@ export default function Home() {
     return incident.clarification_options || [];
   };
 
+  const startCardFlow = (type: "accident" | "phone" | "fraud" | "other") => {
+    const prompts: Record<typeof type, Record<LangKey, string>> = {
+      accident: {
+        en: "Road accident emergency",
+        mr: "रस्त्यावर अपघात झाला आहे, तातडीने मदत हवी आहे",
+        hi: "सड़क पर दुर्घटना हो गई है, तुरंत मदद चाहिए",
+        hinglish: "Road par accident ho gaya hai, madad chahiye",
+        bn: "রাস্তায় দুর্ঘটনা ঘটেছে, জরুরি সাহায্য চাই",
+        ta: "சாலையில் விபத்து ஏற்பட்டுள்ளது, உடனடி உதவி தேவை",
+      },
+      phone: {
+        en: "My phone was stolen, block SIM and UPI",
+        mr: "माझा फोन चोरीला गेला आहे किंवा हरवला आहे",
+        hi: "मेरा फोन चोरी या गुम हो गया है",
+        hinglish: "Mera phone chori ya gum ho gaya hai",
+        bn: "আমার ফোন চুরি হয়েছে বা হারিয়ে গেছে",
+        ta: "என் போன் திருடப்பட்டது அல்லது தொலைந்துவிட்டது",
+      },
+      fraud: {
+        en: "Unauthorized money debited from bank account",
+        mr: "माझ्या बँक खात्यातून अनधिकृतपणे पैसे कापले गेले आहेत",
+        hi: "मेरे खाते से अनधिकृत पैसे कट गए हैं",
+        hinglish: "Mere account se paise cut gaye hain, fraud hua hai",
+        bn: "আমার ব্যাংক অ্যাকাউন্ট থেকে অবৈধভাবে টাকা কেটে গেছে",
+        ta: "என் வங்கிக் கணக்கிலிருந்து அனுமதியின்றி பணம் எடுக்கப்பட்டது",
+      },
+      other: {
+        en: "Need emergency guidance for unexpected situation",
+        mr: "मला तातडीची मदत आणि मार्गदर्शन हवे आहे",
+        hi: "मुझे किसी आपातकालीन स्थिति में मार्गदर्शन चाहिए",
+        hinglish: "Mujhe kisi emergency me turant guidance chahiye",
+        bn: "জরুরি পরিস্থিতিতে আমার সঠিক নির্দেশনা প্রয়োজন",
+        ta: "எனக்கு அவசர வழிகாட்டுதல் தேவை",
+      },
+    };
+    handleStartIncident(prompts[type][lang] || prompts[type].en);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F0EFEB] md:py-6 flex justify-center items-start text-neutral-900 font-sans selection:bg-blue-100">
-      {/* Mobile Frame Container */}
-      <div className="w-full max-w-[420px] min-h-screen md:min-h-[790px] bg-white md:rounded-3xl shadow-xl border border-neutral-200/90 flex flex-col justify-between overflow-hidden relative">
+    <div
+      lang={lang === "hinglish" ? "en" : lang}
+      className="min-h-screen bg-[#F3F2EE] md:py-6 flex justify-center items-start text-neutral-900 font-sans selection:bg-blue-100"
+    >
+      {/* Mobile-first App Frame */}
+      <div className="w-full max-w-[430px] min-h-screen md:min-h-[780px] bg-white md:rounded-3xl shadow-lg border border-neutral-200/80 flex flex-col justify-between overflow-hidden relative">
 
         {/* ============================================================== */}
-        {/* SCREEN 1: HOME (Emotional, Reassuring, Visual Media Cards)    */}
+        {/* SCREEN 1: HOME                                                 */}
         {/* ============================================================== */}
         {screen === "home" && (
           <div className="p-5 flex-1 flex flex-col justify-between">
-            {/* Top Bar: NIRNAY brand + AI Active status + Language Pill */}
             <div>
+              {/* Clean Header + Language Switcher */}
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-xs shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-neutral-900 flex items-center justify-center text-white font-bold text-sm">
                     N
                   </div>
                   <div>
-                    <span className="font-extrabold text-sm tracking-tight text-neutral-900 block leading-none">
+                    <span className="font-semibold text-[15px] tracking-tight text-neutral-900 block leading-none">
                       NIRNAY
                     </span>
-                    <span className="text-[10px] text-emerald-600 font-medium flex items-center gap-1 mt-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      Voice AI Ready
+                    <span className="text-[11px] text-neutral-500 block mt-0.5">
+                      From Confusion to Clarity
                     </span>
                   </div>
                 </div>
 
-                {/* 6-Language Selector Dropdown (Hinglish, Hindi, English, Marathi, Bengali, Tamil) */}
                 <div className="relative">
                   <button
                     onClick={() => setShowLangMenu(!showLangMenu)}
-                    className="text-xs px-2.5 py-1.5 rounded-xl border border-neutral-200 font-bold text-neutral-800 hover:bg-neutral-50 flex items-center gap-1.5 shadow-2xs transition-colors"
+                    className="text-xs px-3 py-1.5 rounded-xl border border-neutral-200 font-medium text-neutral-800 hover:bg-neutral-50 flex items-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                   >
-                    <Globe className="w-3.5 h-3.5 text-blue-600" />
+                    <Globe className="w-3.5 h-3.5 text-neutral-600" />
                     <span>{t.badge}</span>
                   </button>
 
                   {showLangMenu && (
-                    <div className="absolute right-0 top-9 bg-white border border-neutral-200 rounded-2xl shadow-xl p-1.5 z-40 w-36 space-y-1 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 top-10 bg-white border border-neutral-200 rounded-2xl shadow-xl p-1.5 z-40 w-40 space-y-0.5">
                       {(Object.keys(TRANSLATIONS) as LangKey[]).map((k) => (
                         <button
                           key={k}
                           onClick={() => changeLanguage(k)}
-                          className={`w-full text-left px-3 py-2 text-xs rounded-xl font-medium transition-colors flex items-center justify-between ${
+                          className={`w-full text-left px-3 py-2 text-xs rounded-xl transition-colors flex items-center justify-between ${
                             lang === k
-                              ? "bg-blue-50 text-blue-700 font-bold"
-                              : "text-neutral-700 hover:bg-neutral-100"
+                              ? "bg-neutral-100 text-neutral-900 font-semibold"
+                              : "text-neutral-700 hover:bg-neutral-50 font-normal"
                           }`}
                         >
                           <span>{TRANSLATIONS[k].name}</span>
@@ -881,77 +1158,77 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Welcoming empathetic tone banner */}
-              <div className="mt-3 p-3 rounded-2xl bg-blue-50/70 border border-blue-100/80 flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-blue-950 leading-relaxed">
-                  <p className="font-bold text-blue-900">{t.greetingGreeting}</p>
-                  <p className="text-blue-800/90 text-[11px] mt-0.5">{t.greetingComfort}</p>
+              {/* Calm Personal Welcome */}
+              <div className="mt-4 px-3.5 py-3 rounded-2xl bg-[#F8F7F4] border border-neutral-200/70 flex items-start gap-2.5">
+                <HeartHandshake className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-neutral-800 leading-relaxed">
+                  <p className="font-semibold text-neutral-900">{t.greetingGreeting}</p>
+                  <p className="text-neutral-600 mt-0.5">{t.greetingComfort}</p>
                 </div>
               </div>
             </div>
 
-            {/* Central Hero: Emotional Voice Mic & Real-time Auto Speech */}
-            <div className="flex flex-col items-center justify-center my-4 text-center">
-              <h1 className="text-xl md:text-2xl font-black text-neutral-900 mb-2 leading-tight px-2">
+            {/* Central Hero Mic */}
+            <div className="flex flex-col items-center justify-center my-5 text-center">
+              <h1 className="text-xl font-bold text-neutral-900 mb-1.5 leading-snug px-2">
                 {t.homeTitle}
               </h1>
 
-              <p className="text-xs text-neutral-500 mb-5 font-medium px-4">
+              <p className="text-xs text-neutral-500 mb-6 px-4">
                 {isListening ? t.listeningText : t.homeSubtitle}
               </p>
 
-              {/* Huge Circular Blue Voice Mic with Audio Waves */}
               <div className="relative flex items-center justify-center">
                 {isListening && (
-                  <>
-                    <div className="absolute w-32 h-32 rounded-full bg-blue-400/20 animate-ping pointer-events-none"></div>
-                    <div className="absolute w-28 h-28 rounded-full bg-blue-500/30 animate-pulse pointer-events-none"></div>
-                  </>
+                  <div className="absolute w-28 h-28 rounded-full bg-red-400/25 voice-ring pointer-events-none" />
                 )}
 
                 <button
                   onClick={toggleListening}
-                  className={`w-24 h-24 rounded-full flex items-center justify-center shadow-xl transition-all duration-300 active:scale-95 z-10 ${
+                  disabled={isLoading}
+                  className={`w-24 h-24 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 active:scale-95 z-10 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 ${
                     isListening
-                      ? "bg-red-500 text-white shadow-red-200 ring-8 ring-red-100"
-                      : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-blue-200 hover:shadow-2xl"
+                      ? "bg-red-600 text-white ring-4 ring-red-100"
+                      : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
                   }`}
                   title="Tap to speak"
                 >
                   {isListening ? (
-                    <MicOff className="w-10 h-10 animate-bounce" />
+                    <MicOff className="w-9 h-9" />
                   ) : (
-                    <Mic className="w-10 h-10" />
+                    <Mic className="w-9 h-9" />
                   )}
                 </button>
               </div>
 
-              {/* Real-time transcribed text with auto-submit prompt */}
-              {(isListening || inputText) && (
-                <div className="w-full mt-4 p-3 rounded-2xl bg-neutral-50 border border-neutral-200 text-left animate-in fade-in">
-                  <div className="flex items-center justify-between text-[11px] text-neutral-500 font-medium mb-1">
-                    <span className="flex items-center gap-1.5 text-blue-600 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span>
-                      {isListening ? t.listeningText : t.processingText}
+              {(isListening || inputText || isLoading) && (
+                <div className="w-full mt-4 p-3 rounded-2xl bg-neutral-50 border border-neutral-200 text-left">
+                  <div className="flex items-center justify-between text-[11px] text-neutral-500 mb-1">
+                    <span className="font-medium text-blue-600">
+                      {isLoading ? t.processingText : t.listeningText}
                     </span>
-                    <span className="text-[10px] text-neutral-400">Auto-proceeds on silence</span>
+                    <span className="text-[10px] text-neutral-400">{t.autoProceedHint}</span>
                   </div>
-                  <p className="text-xs font-semibold text-neutral-900 leading-relaxed min-h-[20px]">
+                  <p className="text-xs font-medium text-neutral-900 leading-relaxed min-h-[18px]">
                     {inputText || "..."}
                   </p>
                 </div>
               )}
 
-              {/* Fallback Type Option */}
+              {micNotice && (
+                <p className="mt-2.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+                  {micNotice}
+                </p>
+              )}
+
               {showTypeInput && !isListening && (
-                <div className="w-full mt-3 flex items-center gap-2 animate-in fade-in">
+                <div className="w-full mt-3 flex items-center gap-2">
                   <input
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     placeholder={t.orType}
-                    className="w-full text-xs p-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                    className="w-full text-xs p-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleStartIncident(inputText);
                     }}
@@ -960,7 +1237,7 @@ export default function Home() {
                   <button
                     onClick={() => handleStartIncident(inputText)}
                     disabled={isLoading || !inputText.trim()}
-                    className="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-40 shrink-0"
+                    className="px-3.5 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 disabled:opacity-40 shrink-0"
                   >
                     Go
                   </button>
@@ -970,120 +1247,88 @@ export default function Home() {
               {!showTypeInput && !inputText && !isListening && (
                 <button
                   onClick={() => setShowTypeInput(true)}
-                  className="text-[11px] text-neutral-400 hover:text-neutral-700 underline mt-3 font-medium transition-colors"
+                  className="text-xs text-neutral-500 hover:text-neutral-800 underline underline-offset-2 mt-4 transition-colors"
                 >
                   {t.orType}
                 </button>
               )}
             </div>
 
-            {/* Visual Media Cards */}
+            {/* Clean Quick Action Cards */}
             <div>
-              <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2 text-center">
+              <p className="text-[11px] font-medium text-neutral-500 mb-2.5 text-center">
                 {t.cardsTitle}
               </p>
 
               <div className="grid grid-cols-2 gap-2.5">
-                {/* 1. Road Accident Card */}
                 <button
-                  onClick={() =>
-                    handleStartIncident(
-                      lang === "en"
-                        ? "Road accident emergency"
-                        : lang === "mr"
-                        ? "रस्त्यावर अपघात झाला आहे, तातडीने मदत हवी आहे"
-                        : "सड़क पर एक्सीडेंट हो गया है, तुरंत मदद चाहिए"
-                    )
-                  }
-                  className="p-3 rounded-2xl border border-red-100 bg-gradient-to-br from-red-50/60 to-white hover:border-red-300 text-left transition-all hover:shadow-md group flex flex-col justify-between"
+                  onClick={() => startCardFlow("accident")}
+                  disabled={isLoading}
+                  className="p-3 rounded-2xl border border-neutral-200 bg-[#FAF9F6] hover:border-red-300 hover:bg-red-50/40 text-left transition-colors flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <div>
-                    <div className="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                      <ShieldAlert className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center mb-2">
+                      <AlertTriangle className="w-4 h-4" />
                     </div>
-                    <span className="font-bold text-xs text-neutral-900 block leading-snug">
+                    <span className="font-semibold text-xs text-neutral-900 block leading-snug">
                       {t.accidentTitle}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 mt-1 line-clamp-2 leading-tight">
+                  <span className="text-[11px] text-neutral-500 mt-1 line-clamp-2 leading-snug">
                     {t.accidentDesc}
                   </span>
                 </button>
 
-                {/* 2. Phone Stolen Card */}
                 <button
-                  onClick={() =>
-                    handleStartIncident(
-                      lang === "en"
-                        ? "My phone was stolen, block SIM and UPI"
-                        : lang === "mr"
-                        ? "माझा फोन चोरीला गेला आहे किंवा हरवला आहे"
-                        : "मेरा फोन चोरी या गुम हो गया है, सिम और यूपीआई बंद करना है"
-                    )
-                  }
-                  className="p-3 rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/60 to-white hover:border-purple-300 text-left transition-all hover:shadow-md group flex flex-col justify-between"
+                  onClick={() => startCardFlow("phone")}
+                  disabled={isLoading}
+                  className="p-3 rounded-2xl border border-neutral-200 bg-[#FAF9F6] hover:border-purple-300 hover:bg-purple-50/40 text-left transition-colors flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <div>
-                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-2">
                       <Smartphone className="w-4 h-4" />
                     </div>
-                    <span className="font-bold text-xs text-neutral-900 block leading-snug">
+                    <span className="font-semibold text-xs text-neutral-900 block leading-snug">
                       {t.phoneTitle}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 mt-1 line-clamp-2 leading-tight">
+                  <span className="text-[11px] text-neutral-500 mt-1 line-clamp-2 leading-snug">
                     {t.phoneDesc}
                   </span>
                 </button>
 
-                {/* 3. UPI / Bank Fraud Card */}
                 <button
-                  onClick={() =>
-                    handleStartIncident(
-                      lang === "en"
-                        ? "Unauthorized money debited from bank account"
-                        : lang === "mr"
-                        ? "माझ्या बँक खात्यातून अनधिकृतपणे पैसे कापले गेले आहेत"
-                        : "मेरे खाते से पैसे कट गए हैं, बिना मेरी अनुमति के फ्रॉड हुआ है"
-                    )
-                  }
-                  className="p-3 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/60 to-white hover:border-emerald-300 text-left transition-all hover:shadow-md group flex flex-col justify-between"
+                  onClick={() => startCardFlow("fraud")}
+                  disabled={isLoading}
+                  className="p-3 rounded-2xl border border-neutral-200 bg-[#FAF9F6] hover:border-emerald-300 hover:bg-emerald-50/40 text-left transition-colors flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <div>
-                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
                       <CreditCard className="w-4 h-4" />
                     </div>
-                    <span className="font-bold text-xs text-neutral-900 block leading-snug">
+                    <span className="font-semibold text-xs text-neutral-900 block leading-snug">
                       {t.upiTitle}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 mt-1 line-clamp-2 leading-tight">
+                  <span className="text-[11px] text-neutral-500 mt-1 line-clamp-2 leading-snug">
                     {t.upiDesc}
                   </span>
                 </button>
 
-                {/* 4. Other Emergency Card */}
                 <button
-                  onClick={() =>
-                    handleStartIncident(
-                      lang === "en"
-                        ? "Need emergency guidance for unexpected situation"
-                        : lang === "mr"
-                        ? "मला तातडीची मदत आणि मार्गदर्शन हवे आहे"
-                        : "मुझे किसी आपातकालीन स्थिति में तुरंत मार्गदर्शन चाहिए"
-                    )
-                  }
-                  className="p-3 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/60 to-white hover:border-blue-300 text-left transition-all hover:shadow-md group flex flex-col justify-between"
+                  onClick={() => startCardFlow("other")}
+                  disabled={isLoading}
+                  className="p-3 rounded-2xl border border-neutral-200 bg-[#FAF9F6] hover:border-blue-300 hover:bg-blue-50/40 text-left transition-colors flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <div>
-                    <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-2">
                       <LifeBuoy className="w-4 h-4" />
                     </div>
-                    <span className="font-bold text-xs text-neutral-900 block leading-snug">
+                    <span className="font-semibold text-xs text-neutral-900 block leading-snug">
                       {t.otherTitle}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 mt-1 line-clamp-2 leading-tight">
+                  <span className="text-[11px] text-neutral-500 mt-1 line-clamp-2 leading-snug">
                     {t.otherDesc}
                   </span>
                 </button>
@@ -1093,67 +1338,79 @@ export default function Home() {
         )}
 
         {/* ============================================================== */}
-        {/* SCREEN: CLARIFICATION TRIAGE (Feel the Human Touch!)           */}
+        {/* SCREEN 2: CLARIFICATION TRIAGE                                 */}
         {/* ============================================================== */}
         {screen === "clarify" && incident && (
-          <div className="p-6 flex-1 flex flex-col justify-between animate-in fade-in">
+          <div className="p-6 flex-1 flex flex-col justify-between">
             <div>
-              {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <button
-                  onClick={() => setScreen("home")}
-                  className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-800"
+                  onClick={() => {
+                    stopSpeaking();
+                    setInputText("");
+                    setScreen("home");
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-neutral-900"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Home</span>
+                  <span>{t.homeBtn}</span>
                 </button>
-                <span className="text-xs font-bold text-neutral-700">
+                <span className="text-xs font-semibold text-neutral-700">
                   {t.clarifyTitle}
                 </span>
-                <div className="w-10"></div>
+                <div className="w-10" />
               </div>
 
-              {/* Empathetic AI Reassurance */}
-              <div className="mt-5 p-3.5 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-start gap-2.5">
+              <div className="mt-4 p-3 rounded-2xl bg-[#F8F7F4] border border-neutral-200/70 flex items-start gap-2.5">
                 <MessageCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-blue-950 font-medium leading-relaxed">
+                <p className="text-xs text-neutral-700 leading-relaxed">
                   {t.greetingComfort}
                 </p>
               </div>
 
-              {/* The Key Clarifying Question */}
               <div className="mt-6 mb-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
+                  <span className="text-xs font-medium text-blue-700">
                     {t.clarifySubtitle}
                   </span>
                   {isSpeaking ? (
                     <button
                       onClick={stopSpeaking}
-                      className="text-[10px] text-blue-600 font-bold flex items-center gap-1 animate-pulse"
+                      className="text-[11px] text-blue-700 font-medium flex items-center gap-1"
                     >
-                      <Volume2 className="w-3 h-3" />
-                      <span>Speaking...</span>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{t.speakingLabel}</span>
                     </button>
                   ) : (
                     <button
-                      onClick={() => speak(getClarifyQuestion(incident))}
-                      className="p-1 rounded-full text-neutral-400 hover:text-neutral-700"
+                      onClick={() =>
+                        speak(getClarifyQuestion(incident), {
+                          hi: incident.question_hi,
+                          hinglish: incident.question_hinglish,
+                          en: incident.question,
+                        })
+                      }
+                      className="p-1 rounded-full text-neutral-500 hover:text-neutral-800"
+                      title={t.repeat}
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
+                      <Volume2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
 
-                <h2 className="text-xl md:text-2xl font-black text-neutral-900 leading-snug">
+                <h2 className="text-xl font-bold text-neutral-900 leading-snug">
                   {getClarifyQuestion(incident)}
                 </h2>
+
+                {voiceFallbackUsed && (
+                  <p className="text-[10px] text-neutral-400 mt-1.5">{t.voiceFallbackNote}</p>
+                )}
               </div>
 
-              {/* One-Tap Response Chips */}
+              {/* Uniform neutral chips (zero misleading blue border) */}
               <div className="mt-5 space-y-2">
-                <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider block">
-                  Tap to confirm:
+                <span className="text-xs font-medium text-neutral-500 block">
+                  {t.tapToConfirm}
                 </span>
                 <div className="flex flex-col gap-2">
                   {getClarificationOptions().map((opt, i) => (
@@ -1161,39 +1418,34 @@ export default function Home() {
                       key={i}
                       onClick={() => handleAnswerClarification(opt)}
                       disabled={isLoading}
-                      className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 hover:border-blue-400 text-left text-xs font-bold text-neutral-900 shadow-2xs transition-all active:scale-[0.99] flex items-center justify-between group"
+                      className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 hover:border-neutral-400 text-left text-xs font-semibold text-neutral-900 transition-colors flex items-center justify-between group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
                       <span>{opt}</span>
-                      <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-blue-600 transition-colors" />
+                      <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-700 transition-colors" />
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Voice Input for Hands-free Answer */}
-            <div className="pt-6 border-t border-neutral-100 flex flex-col items-center">
+            <div className="pt-5 border-t border-neutral-100 flex flex-col items-center">
               <button
                 onClick={toggleListening}
-                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-95 ${
+                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-md transition-all active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 ${
                   isListening
-                    ? "bg-red-500 text-white animate-pulse ring-4 ring-red-200"
-                    : "bg-blue-600 hover:bg-blue-700 text-white"
+                    ? "bg-red-600 text-white ring-4 ring-red-100"
+                    : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
                 }`}
                 title="Speak answer"
               >
-                {isListening ? (
-                  <MicOff className="w-7 h-7" />
-                ) : (
-                  <Mic className="w-7 h-7" />
-                )}
+                {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
               </button>
-              <p className="text-[11px] text-neutral-500 font-medium mt-2 text-center">
+              <p className="text-[11px] text-neutral-500 mt-2 text-center">
                 {isListening ? t.listeningText : t.clarifyVoiceHint}
               </p>
 
               {inputText && (
-                <p className="text-xs font-semibold text-blue-700 mt-2 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
+                <p className="text-xs font-medium text-neutral-800 mt-2 bg-neutral-100 px-3 py-1.5 rounded-xl border border-neutral-200">
                   &ldquo;{inputText}&rdquo;
                 </p>
               )}
@@ -1202,133 +1454,229 @@ export default function Home() {
         )}
 
         {/* ============================================================== */}
-        {/* SCREEN 2: GUIDANCE (One Screen, One Step, Minimal Text)        */}
+        {/* SCREEN 3A: CASUAL / FRIENDLY COMPANION VIEW (general_guidance) */}
         {/* ============================================================== */}
-        {screen === "guidance" && incident && (
-          <div className="p-6 flex-1 flex flex-col justify-between animate-in fade-in">
-            {/* Header: Incident Type + Step Indicator + Context Call Pill */}
+        {screen === "guidance" && incident && incident.incident_type === "general_guidance" && (
+          <div className="p-6 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <button
-                  onClick={() => setScreen("home")}
-                  className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-800"
+                  onClick={() => {
+                    stopSpeaking();
+                    setInputText("");
+                    setScreen("home");
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-neutral-900"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Home</span>
+                  <span>{t.homeBtn}</span>
+                </button>
+                <span className="text-xs font-semibold text-neutral-700">{t.casualHeader}</span>
+                {isSpeaking ? (
+                  <button
+                    onClick={stopSpeaking}
+                    className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium text-[11px] flex items-center gap-1"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>{t.speakingLabel}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() =>
+                      speak(
+                        getStepText(incident.current_step_data, incident),
+                        getStepSpeechAlternatives(incident.current_step_data, incident)
+                      )
+                    }
+                    className="p-1.5 rounded-full text-neutral-500 hover:text-neutral-800"
+                    title={t.repeat}
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-6 p-4 rounded-2xl bg-[#F8F7F4] border border-neutral-200/80 space-y-2">
+                <h2 className="text-base font-bold text-neutral-900">
+                  {getStepTitle(incident.current_step_data)}
+                </h2>
+                <p className="text-sm text-neutral-800 leading-relaxed">
+                  {getStepText(incident.current_step_data, incident)}
+                </p>
+                {voiceFallbackUsed && (
+                  <p className="text-[10px] text-neutral-400">{t.voiceFallbackNote}</p>
+                )}
+              </div>
+
+              {/* Talk again right here */}
+              <div className="mt-6 flex flex-col items-center">
+                <button
+                  onClick={toggleListening}
+                  disabled={isLoading}
+                  className={`w-16 h-16 rounded-full flex items-center justify-center shadow-md transition-all active:scale-95 ${
+                    isListening
+                      ? "bg-red-600 text-white ring-4 ring-red-100"
+                      : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
+                </button>
+                <p className="text-xs text-neutral-500 mt-2 text-center">
+                  {isListening ? t.listeningText : t.casualPrompt}
+                </p>
+                {inputText && (
+                  <p className="text-xs font-medium text-neutral-800 mt-2 bg-neutral-100 px-3 py-1.5 rounded-xl border border-neutral-200">
+                    &ldquo;{inputText}&rdquo;
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Emergency Cards in case user needs actual help */}
+            <div className="pt-4 border-t border-neutral-100">
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={() => startCardFlow("accident")}
+                  className="p-2.5 rounded-xl border border-neutral-200 bg-white hover:bg-red-50/50 text-center text-[11px] font-medium text-neutral-800"
+                >
+                  {t.accidentTitle}
+                </button>
+                <button
+                  onClick={() => startCardFlow("phone")}
+                  className="p-2.5 rounded-xl border border-neutral-200 bg-white hover:bg-purple-50/50 text-center text-[11px] font-medium text-neutral-800"
+                >
+                  {t.phoneTitle}
+                </button>
+                <button
+                  onClick={() => startCardFlow("fraud")}
+                  className="p-2.5 rounded-xl border border-neutral-200 bg-white hover:bg-emerald-50/50 text-center text-[11px] font-medium text-neutral-800"
+                >
+                  {t.upiTitle}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* SCREEN 3B: ONE-STEP-AT-A-TIME EMERGENCY GUIDANCE               */}
+        {/* ============================================================== */}
+        {screen === "guidance" && incident && incident.incident_type !== "general_guidance" && (
+          <div className="p-6 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+                <button
+                  onClick={() => {
+                    stopSpeaking();
+                    setInputText("");
+                    setScreen("home");
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-neutral-900"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{t.homeBtn}</span>
                 </button>
 
                 <div className="text-center">
-                  <span className="text-xs font-bold text-neutral-700">
+                  <span className="text-xs font-semibold text-neutral-700">
                     {incident.total_steps <= 1
                       ? getIncidentHeaderTitle()
-                      : `${getIncidentHeaderTitle()} — ${t.stepWord} ${incident.current_step} ${t.ofWord} ${incident.total_steps}`}
+                      : `${getIncidentHeaderTitle()} · ${t.stepWord} ${incident.current_step} ${t.ofWord} ${incident.total_steps}`}
                   </span>
                 </div>
 
-                {/* Dynamic Incident Helpline button */}
                 {getTopCallAction() ? (
                   <a
                     href={`tel:${getTopCallAction()?.tel}`}
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs ${getTopCallAction()?.bg}`}
+                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 ${getTopCallAction()?.bg}`}
                   >
                     <Phone className="w-3 h-3 fill-current" />
                     <span>{getTopCallAction()?.label}</span>
                   </a>
                 ) : (
-                  <div className="w-12"></div>
+                  <div className="w-12" />
                 )}
               </div>
 
-              {/* Large Step Instruction */}
               <div className="mt-6 mb-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-blue-600 uppercase tracking-wide">
+                  <span className="text-xs font-semibold text-blue-700">
                     {t.stepWord} {incident.current_step}
                   </span>
 
-                  {/* Active Voice Playing Indicator with One-Tap Mute */}
                   {isSpeaking ? (
                     <button
                       onClick={stopSpeaking}
-                      className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 font-bold text-[11px] flex items-center gap-1.5 animate-pulse"
+                      className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium text-[11px] flex items-center gap-1.5"
                       title="Mute voice"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>Speaking...</span>
+                      <span>{t.speakingLabel}</span>
                     </button>
                   ) : (
                     <button
                       onClick={() =>
                         speak(
-                          getStepText(
-                            incident.current_step_data,
-                            incident.message
-                          )
+                          getStepText(incident.current_step_data, incident),
+                          getStepSpeechAlternatives(incident.current_step_data, incident)
                         )
                       }
-                      className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700"
-                      title="Replay voice"
+                      className="p-1.5 rounded-full text-neutral-500 hover:text-neutral-800"
+                      title={t.repeat}
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
 
-                <h2 className="text-xl md:text-2xl font-black text-neutral-900 leading-tight">
-                  {getStepTitle(
-                    incident.current_step_data,
-                    incident.current_step_data?.title || ""
-                  )}
+                <h2 className="text-xl font-bold text-neutral-900 leading-snug">
+                  {getStepTitle(incident.current_step_data)}
                 </h2>
 
-                <p className="text-sm text-neutral-700 font-medium mt-3 leading-relaxed">
-                  {getStepText(
-                    incident.current_step_data,
-                    incident.message
-                  )}
+                <p className="text-[15px] text-neutral-800 mt-3 leading-relaxed">
+                  {getStepText(incident.current_step_data, incident)}
                 </p>
+
+                {voiceFallbackUsed && (
+                  <p className="text-[10px] text-neutral-400 mt-1.5">{t.voiceFallbackNote}</p>
+                )}
               </div>
 
-              {/* Safety Warning Note (Soft Yellow/Amber Box) */}
               {getStepWarning(incident.current_step_data) && (
-                <div className="my-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-950 flex items-start gap-2.5 shadow-2xs">
+                <div className="my-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-950 flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <p className="text-xs font-semibold leading-relaxed">
+                  <p className="text-xs font-medium leading-relaxed">
                     {getStepWarning(incident.current_step_data)}
                   </p>
                 </div>
               )}
 
-              {/* Subtle Source Line */}
-              <div className="text-[11px] text-neutral-400 font-medium flex items-center gap-1 mt-1">
-                <span>{incident.current_step_data?.source_info || "Source: Verified Regulatory Protocol"}</span>
+              <div className="text-[11px] text-neutral-400 mt-1">
+                <span>
+                  {incident.current_step_data?.source_info || "Source: Verified Regulatory Protocol"}
+                </span>
               </div>
             </div>
 
-            {/* Guidance Action Controls */}
             <div className="space-y-2.5 pt-6">
-              {/* Primary Action Button: "हो गया, अगला" */}
               <button
                 onClick={handleNextStep}
                 disabled={isLoading}
-                className="w-full py-3.5 px-4 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] disabled:opacity-50"
+                className="w-full py-3.5 px-4 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-50"
               >
                 <span>{t.doneNext}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
 
-              {/* Row 2: Secondary Buttons (Repeat | I can't do this) */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() =>
                     speak(
-                      getStepText(
-                        incident.current_step_data,
-                        incident.message
-                      )
+                      getStepText(incident.current_step_data, incident),
+                      getStepSpeechAlternatives(incident.current_step_data, incident)
                     )
                   }
-                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-neutral-600" />
                   <span>{t.repeat}</span>
@@ -1336,51 +1684,48 @@ export default function Home() {
 
                 <button
                   onClick={() => setShowStuckModal(true)}
-                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-neutral-600" />
                   <span>{t.cantDoThis}</span>
                 </button>
               </div>
 
-              {/* Row 3: Tertiary Voice/Detail Button */}
               <button
                 onClick={() => setShowDetailInput(!showDetailInput)}
-                className="w-full py-2.5 px-4 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                className="w-full py-2.5 px-4 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Mic className="w-3.5 h-3.5 text-neutral-600" />
                 <span>{t.askDetails}</span>
               </button>
 
-              {/* Expandable detail speech / text box */}
               {showDetailInput && (
                 <form
                   onSubmit={handleAddDetail}
-                  className="mt-2 p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center gap-2 animate-in fade-in"
+                  className="mt-2 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center gap-2"
                 >
                   <input
                     type="text"
                     value={detailText}
                     onChange={(e) => setDetailText(e.target.value)}
-                    placeholder="E.g., Vehicle number, bank name, location..."
+                    placeholder="Vehicle number, bank name, location..."
                     className="flex-1 text-xs p-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     autoFocus
                   />
                   <button
                     type="submit"
                     disabled={!detailText.trim()}
-                    className="px-3 py-2 rounded-lg bg-neutral-900 text-white text-xs font-bold disabled:opacity-40"
+                    className="px-3 py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold disabled:opacity-40"
                   >
                     Save
                   </button>
                 </form>
               )}
 
-              {/* Link to View Record anytime */}
               <div className="text-center pt-1">
                 <button
                   onClick={() => setScreen("record")}
-                  className="text-[11px] text-neutral-400 hover:text-neutral-700 underline font-medium"
+                  className="text-xs text-neutral-500 hover:text-neutral-800 underline underline-offset-2"
                 >
                   {t.viewRecord}
                 </button>
@@ -1390,41 +1735,45 @@ export default function Home() {
         )}
 
         {/* ============================================================== */}
-        {/* SCREEN 3: INCIDENT RECORD (Kept Out of Way During Emergency)   */}
+        {/* SCREEN 4: INCIDENT RECORD                                      */}
         {/* ============================================================== */}
         {screen === "record" && incident && (
-          <div className="p-6 flex-1 flex flex-col justify-between animate-in fade-in">
-            {/* Top Heading & Timeline */}
+          <div className="p-6 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <button
                   onClick={() => setScreen("guidance")}
-                  className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-800"
+                  className="flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-neutral-900"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Steps</span>
+                  <span>{t.stepsBtn}</span>
                 </button>
-                <h2 className="font-black text-sm text-neutral-900">
+                <h2 className="font-semibold text-sm text-neutral-900">
                   {t.recordTitle}
                 </h2>
-                <div className="w-8"></div>
+                <button
+                  onClick={() => {
+                    setIncident(null);
+                    setScreen("home");
+                  }}
+                  className="text-xs text-neutral-500 hover:text-neutral-800"
+                >
+                  {t.homeBtn}
+                </button>
               </div>
 
-              {/* Time-stamped Timeline Events */}
               <div className="my-5 space-y-2.5">
                 {incident.timeline_events && incident.timeline_events.length > 0 ? (
                   incident.timeline_events.map((evt, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-xl border border-neutral-200/90 bg-neutral-50/50 flex items-start gap-2.5"
+                      className="p-3 rounded-xl border border-neutral-200/80 bg-[#FAF9F6] flex items-start gap-2.5"
                     >
-                      <span className="font-bold text-[11px] text-neutral-400 whitespace-nowrap mt-0.5">
+                      <span className="font-medium text-[11px] text-neutral-400 whitespace-nowrap mt-0.5">
                         {evt.timestamp_formatted}
                       </span>
-                      <span className="text-xs font-medium text-neutral-800 leading-snug">
-                        {lang === "hi" || lang === "hinglish"
-                          ? evt.description_hi || evt.description
-                          : evt.description}
+                      <span className="text-xs text-neutral-800 leading-snug">
+                        {getTimelineDescription(evt)}
                       </span>
                     </div>
                   ))
@@ -1435,17 +1784,16 @@ export default function Home() {
                 )}
               </div>
 
-              {/* Photos Gallery */}
               {incident.photos && incident.photos.length > 0 && (
                 <div className="mb-4">
-                  <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider block mb-1.5">
-                    Attached Evidence Photos
+                  <span className="text-xs font-medium text-neutral-500 block mb-1.5">
+                    Attached Photos
                   </span>
                   <div className="flex gap-2 overflow-x-auto pb-1">
-                    {incident.photos.map((photo, i) => (
+                    {incident.photos.map((_, i) => (
                       <div
                         key={i}
-                        className="w-16 h-16 rounded-xl border border-neutral-200 bg-neutral-100 flex items-center justify-center shrink-0 overflow-hidden text-[10px] text-neutral-500 font-bold"
+                        className="w-16 h-16 rounded-xl border border-neutral-200 bg-neutral-100 flex items-center justify-center shrink-0 text-[11px] text-neutral-600 font-medium"
                       >
                         Photo {i + 1}
                       </div>
@@ -1455,7 +1803,6 @@ export default function Home() {
               )}
             </div>
 
-            {/* Bottom Actions */}
             <div className="space-y-2.5 pt-4">
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -1467,7 +1814,7 @@ export default function Home() {
                 />
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Camera className="w-3.5 h-3.5 text-neutral-600" />
                   <span>{t.addPhoto}</span>
@@ -1475,7 +1822,7 @@ export default function Home() {
 
                 <button
                   onClick={() => setShowEditFactsModal(true)}
-                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                  className="py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Edit2 className="w-3.5 h-3.5 text-neutral-600" />
                   <span>{t.edit}</span>
@@ -1484,7 +1831,7 @@ export default function Home() {
 
               <button
                 onClick={handleCreateDraft}
-                className="w-full py-3 px-4 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900 font-black text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                className="w-full py-3 px-4 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
               >
                 <FileText className="w-3.5 h-3.5 text-neutral-600" />
                 <span>{t.createDraft}</span>
@@ -1492,7 +1839,7 @@ export default function Home() {
 
               <button
                 onClick={handleDeleteRecord}
-                className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 font-bold text-xs text-center transition-colors"
+                className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 font-medium text-xs text-center transition-colors"
               >
                 {t.deleteRecord}
               </button>
@@ -1501,13 +1848,13 @@ export default function Home() {
         )}
 
         {/* ============================================================== */}
-        {/* MODAL: "I CAN'T DO THIS" (Stuck Assistance Fallback)           */}
+        {/* MODAL: ALTERNATIVE HELP                                        */}
         {/* ============================================================== */}
         {showStuckModal && incident && (
-          <div className="absolute inset-0 bg-neutral-950/50 backdrop-blur-2xs flex items-end sm:items-center justify-center p-4 z-40 animate-in fade-in">
-            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl space-y-4">
+          <div className="absolute inset-0 bg-neutral-950/45 flex items-end sm:items-center justify-center p-4 z-40">
+            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
-                <span className="font-bold text-sm text-neutral-900 flex items-center gap-1.5">
+                <span className="font-semibold text-sm text-neutral-900 flex items-center gap-1.5">
                   <HelpCircle className="w-4 h-4 text-amber-600" />
                   <span>{t.stuckTitle}</span>
                 </span>
@@ -1520,16 +1867,16 @@ export default function Home() {
               </div>
 
               <div className="space-y-2 text-xs text-neutral-700">
-                <p className="font-semibold text-neutral-900">{t.stuckPrompt}</p>
-                <p className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed font-medium">
+                <p className="font-medium text-neutral-900">{t.stuckPrompt}</p>
+                <p className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 leading-relaxed">
                   {getStepStuckAlternative(incident.current_step_data)}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={() => setShowStuckModal(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-800 text-xs font-bold"
+                  className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold"
                 >
                   {t.understood}
                 </button>
@@ -1542,10 +1889,10 @@ export default function Home() {
         {/* MODAL: COMPLAINT DRAFT VIEWER                                  */}
         {/* ============================================================== */}
         {showDraftModal && draftData && (
-          <div className="absolute inset-0 bg-neutral-950/50 backdrop-blur-2xs flex items-center justify-center p-4 z-40 animate-in fade-in">
-            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl flex flex-col max-h-[85vh]">
+          <div className="absolute inset-0 bg-neutral-950/45 flex items-center justify-center p-4 z-40">
+            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-xl flex flex-col max-h-[85vh]">
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                <span className="font-bold text-xs text-neutral-900 truncate">
+                <span className="font-semibold text-xs text-neutral-900 truncate">
                   {draftData.title}
                 </span>
                 <button
@@ -1556,7 +1903,7 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto my-3 text-xs text-neutral-700 space-y-3 font-mono bg-neutral-50 p-3 rounded-xl border border-neutral-200 whitespace-pre-wrap leading-relaxed select-text">
+              <div className="flex-1 overflow-y-auto my-3 text-xs text-neutral-700 font-mono bg-neutral-50 p-3 rounded-xl border border-neutral-200 whitespace-pre-wrap leading-relaxed select-text">
                 {draftData.body}
               </div>
 
@@ -1564,15 +1911,14 @@ export default function Home() {
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(draftData.body);
-                    alert("Draft copied to clipboard!");
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800"
+                  className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800"
                 >
                   Copy Text
                 </button>
                 <button
                   onClick={() => setShowDraftModal(false)}
-                  className="py-2.5 px-4 rounded-xl border border-neutral-200 text-neutral-700 text-xs font-semibold"
+                  className="py-2.5 px-4 rounded-xl border border-neutral-200 text-neutral-700 text-xs font-medium"
                 >
                   Close
                 </button>
@@ -1585,10 +1931,10 @@ export default function Home() {
         {/* MODAL: EDIT FACTS                                              */}
         {/* ============================================================== */}
         {showEditFactsModal && incident && (
-          <div className="absolute inset-0 bg-neutral-950/50 backdrop-blur-2xs flex items-center justify-center p-4 z-40 animate-in fade-in">
-            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl space-y-4">
+          <div className="absolute inset-0 bg-neutral-950/45 flex items-center justify-center p-4 z-40">
+            <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
-                <span className="font-bold text-sm text-neutral-900">
+                <span className="font-semibold text-sm text-neutral-900">
                   Edit Incident Details
                 </span>
                 <button
@@ -1607,12 +1953,12 @@ export default function Home() {
                   rows={3}
                   value={editFactText}
                   onChange={(e) => setEditFactText(e.target.value)}
-                  placeholder="E.g., Exact time was 2:15 PM, suspect number was..."
+                  placeholder="Exact time, vehicle number, bank name..."
                   className="w-full text-xs p-2.5 rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={async () => {
                     if (!editFactText.trim()) return;
@@ -1627,13 +1973,13 @@ export default function Home() {
                     setShowEditFactsModal(false);
                     fetchIncident(incident.incident_id);
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-bold"
+                  className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold"
                 >
                   Save Corrections
                 </button>
                 <button
                   onClick={() => setShowEditFactsModal(false)}
-                  className="py-2.5 px-4 rounded-xl border border-neutral-200 text-neutral-700 text-xs font-semibold"
+                  className="py-2.5 px-4 rounded-xl border border-neutral-200 text-neutral-700 text-xs font-medium"
                 >
                   Cancel
                 </button>

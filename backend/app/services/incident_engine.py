@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, Tuple, Optional, List
 from app.schemas.incident import (
@@ -38,46 +39,135 @@ class IncidentEngine:
 
         # Check Devanagari script (Marathi vs Hindi)
         if re.search(r"[\u0900-\u097F]", clean):
-            marathi_devanagari = ["आहे", "काय", "हरवला", "झाला", "झाली", "मदत", "अपघात", "माझा", "माझी", "पैसे", "गेले", "नाही", "होते", "करा", "करू"]
+            marathi_devanagari = [
+                "आहे", "आहेस", "काय", "हरवला", "झाला", "झाली", "मदत", "अपघात",
+                "माझा", "माझी", "पैसे", "गेले", "नाही", "नाहीये", "होते", "करा", "करू",
+                "कसा", "कशी", "विचारतो", "तुला", "मला", "तुम्ही", "सांगा", "रे", "कुठे"
+            ]
             if any(w in clean for w in marathi_devanagari):
                 return "mr-IN"
             return "hi-IN"
 
         # Check Romanized Marathi
-        marathi_roman = ["aahe", "kay", "haravla", "jhala", "jhali", "madat", "apghat", "maza", "mazi", "chorila", "fasavnuk"]
+        marathi_roman = [
+            "aahe", "aahes", "kay", "haravla", "jhala", "jhali", "madat", "apghat",
+            "maza", "mazi", "chorila", "fasavnuk", "kasa", "kashi", "tula", "mala"
+        ]
         if any(re.search(rf"\b{re.escape(w)}\b", lower) for w in marathi_roman):
             return "mr-IN"
 
         # Check Hinglish keywords
-        hinglish_words = ["paise", "mera", "mere", "meri", "kya", "hua", "nahi", "kat", "chori", "gaya", "hai", "bataiye", "boliye", "shikayat", "gaadi"]
+        hinglish_words = [
+            "paise", "mera", "mere", "meri", "kya", "hua", "nahi", "kat", "chori",
+            "gaya", "hai", "bataiye", "boliye", "shikayat", "gaadi", "kaise", "kaisa",
+            "yaar", "bhai", "haan", "hoon", "hu", "batao", "madad", "karu"
+        ]
         if any(re.search(rf"\b{re.escape(w)}\b", lower) for w in hinglish_words):
             return "hi-IN"
 
         return "en-IN"
 
     @classmethod
+    def _classify_casual_intent(cls, text: str) -> Optional[str]:
+        """Detects non-emergency casual chat, greetings, identity questions, or thanks."""
+        clean = text.strip()
+        lower = clean.lower()
+
+        emergency_cue = any(
+            w in lower or w in clean for w in [
+                "accident", "chori", "fraud", "haravla", "apghat", "paise", "phone",
+                "mobile", "injured", "injury", "blood", "bleeding", "ambulance",
+                "police", "hospital", "scam", "otp", "transaction", "debit", "takkar",
+                "दुर्घटना", "अपघात", "चोरी", "पैसे", "हरवला", "फ्रॉड", "फसवणूक",
+                "मदत हवी", "मदद चाहिए", "आपातकाल", "जखमी", "घायल",
+                "விபத்து", "போன்", "மோசடி", "দুর্ঘটনা", "টাকা", "চুরি"
+            ]
+        )
+        if emergency_cue:
+            return None
+
+        how_are_you_phrases = [
+            "kaise ho", "kaisa hai", "kaisi ho", "kya haal", "kya hal", "how are you",
+            "how r u", "how you doing", "kasa aahes", "kasa aahe", "kashi aahes",
+            "kashi aahe", "kay challay", "sab theek", "sab badiya", "majet",
+            "कसा आहे", "कशी आहे", "कसा आहेस", "तू कसा", "काय चाललंय", "मजेत",
+            "कैसे हो", "कैसा है", "कैसी हो", "क्या हाल", "सब ठीक",
+            "কেমন আছেন", "কেমন আছো", "ভালো আছো",
+            "எப்படி இருக்கீங்க", "நலமா"
+        ]
+        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in how_are_you_phrases):
+            return "how_are_you"
+
+        who_phrases = [
+            "who are you", "what can you do", "what is nirnay", "tu kaun hai",
+            "aap kaun", "tum kaun", "kya karte ho", "kon aahes", "tu kon",
+            "तू कोण", "तुम्ही कोण", "आप कौन", "तुम कौन", "क्या कर सकते", "काय करू शकतो",
+            "तुझं नाव काय", "your name"
+        ]
+        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in who_phrases):
+            return "who_are_you"
+
+        thanks_phrases = [
+            "thank you", "thanks", "thx", "shukriya", "dhanyawad", "dhanyavad",
+            "ok bye", "bye", "good bye", "goodbye", "take care",
+            "धन्यवाद", "शुक्रिया", "आभारी", "நன்றி", "ধন্যবাদ"
+        ]
+        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in thanks_phrases):
+            return "thanks"
+
+        greeting_phrases = [
+            "namaste", "namaskar", "good morning", "good evening", "good afternoon",
+            "hello", "hi", "hey", "hii", "helo", "sup", "whats up", "what's up",
+            "masti", "time pass", "timepass", "bore", "bor hotay", "joke",
+            "khana khaya", "aaj ka din", "ek baat", "kuch nahi", "bas check",
+            "testing", "test", "hello bhai", "hey bhai", "arre bhai", "arey yaar",
+            "नमस्ते", "नमस्कार", "हॅलो", "हाय", "हेलो", "मजा", "मस्ती", "काय करतोस",
+            "নমস্কার", "হ্যালো", "வணக்கம்"
+        ]
+        word_count = len(clean.split())
+        if word_count <= 12 and any(
+            (re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean)
+            for p in greeting_phrases
+        ):
+            return "banter"
+
+        return None
+
+    @classmethod
     def classify_incident(cls, text: str) -> IncidentType:
         clean = text.strip()
         lower = clean.lower()
+
+        if cls._classify_casual_intent(clean) is not None:
+            return IncidentType.GENERAL_GUIDANCE
 
         # 1. Road Accident Keywords
         accident_kws = [
             "accident", "injured", "injury", "blood", "bleeding", "chot", "ghayal",
             "collision", "hit and run", "takkar", "takra", "gaadi accident", "apghat",
-            "khiti", "vibaththu", "casualty", "अपघात", "दुर्घटना", "घायल", "चोट", "विபத்து",
-            "गाडी अपघात", "रस्ता अपघात", "धडक"
+            "khiti", "vibaththu", "casualty", "crash", "thok", "bike gir", "car crash",
+            "ambulance", "aag lag", "fire", "unconscious", "behosh",
+            "अपघात", "दुर्घटना", "घायल", "चोट", "जखमी", "रक्त", "खून", "आग",
+            "गाडी अपघात", "रस्ता अपघात", "धडक",
+            "maa ka accident", "papa ka accident", "bhai ka accident",
+            "meri maa accident", "mere papa accident",
+            "விபத்து", "காயம்", "ரத்தம்", "দুর্ঘটনা", "আহত"
         ]
         if any(w in lower or w in clean for w in accident_kws):
             return IncidentType.ROAD_ACCIDENT
 
         # 2. Lost / Stolen Phone Keywords
         phone_indicators = [
-            "phone", "mobile", "handset", "device", "sim", "फोन", "मोबाईल", "போன்", "கைபேசி"
+            "phone", "mobile", "handset", "device", "sim", "smartphone", "iphone",
+            "android", "फोन", "मोबाईल", "मोबाइल", "போன்", "கைபேசி", "ফোন"
         ]
         loss_indicators = [
-            "missing", "lost", "stolen", "chori", "kho gaya", "gir gaya", "haravla",
-            "tholaithuvittathu", "हरवला", "चोरी", "खो गया", "தொலைந்து", "காணவில்லை",
-            "चोरीला गेला", "नाही सापडत"
+            "missing", "lost", "stolen", "chori", "kho gaya", "kho gayi",
+            "gir gaya", "haravla", "tholaithuvittathu", "snatched", "pickpocket",
+            "हरवला", "चोरी", "खो गया", "தொலைந்து", "காணவில்லை",
+            "चोरीला गेला", "नाही सापडत", "gum ho gaya", "gum gaya",
+            "nahi mila", "nahi mil raha", "nahi sapat",
+            "চুরি", "হারিয়ে গেছে",
         ]
 
         has_phone = any(w in lower or w in clean for w in phone_indicators)
@@ -92,17 +182,23 @@ class IncidentEngine:
         # 3. Financial Fraud Keywords
         fraud_kws = [
             "paise", "money", "deduct", "kete", "cut", "kat gaye", "taka",
-            "transaction", "unauthorized", "scam", "fraud",
-            "debit", "withdrawal", "khate se", "paise nikal",
+            "transaction", "unauthorized", "scam", "fraud", "cheat", "dhoka",
+            "debit", "withdrawal", "khate se", "paise nikal", "cyber",
+            "upi", "gpay", "phonepe", "paytm", "otp", "kyc", "phishing", "hack",
             "पैसे", "खाते", "रुपये", "फ्रॉड", "टाका", "काटा", "পয়সা",
-            "पैसे कापले", "पैसे गेले", "फसवणूक", "अनधिकृत"
+            "पैसे कापले", "पैसे गेले", "फसवणूक", "अनधिकृत", "धोखाधड़ी",
+            "account mein se", "account se", "online fraud", "upi fraud",
+            "paisa gaya", "paisa chori", "bank fraud", "otp fraud",
+            "mera account", "mere account", "bank se", "rupee", "rupaye",
+            "টাকা", "জালিয়াতি", "மோசடி", "பணம்",
         ]
         if any(w in lower or w in clean for w in fraud_kws):
             return IncidentType.FINANCIAL_FRAUD
 
-        if ("account" in lower or "bank" in lower or "बँक" in clean or "खाते" in clean) and not has_phone:
+        if ("account" in lower or "bank" in lower or "बँक" in clean or "खाते" in clean or "खाता" in clean) and not has_phone:
             return IncidentType.FINANCIAL_FRAUD
 
+        # 4. Phone mentioned alone
         if has_phone:
             return IncidentType.LOST_PHONE
 
@@ -176,6 +272,113 @@ class IncidentEngine:
                 step_number=1
             )
         ]
+
+        # ==============================================================
+        # 0. GENERAL / CASUAL CONVERSATION PATH
+        # ==============================================================
+        if incident_type == IncidentType.GENERAL_GUIDANCE:
+            casual_kind = cls._classify_casual_intent(clean_text) or "banter"
+
+            casual_responses = {
+                "how_are_you": {
+                    "en": "I'm doing great, thank you for asking! I'm NIRNAY — always right here whenever you need a calm hand. Everything okay, or want help with something?",
+                    "hi": "मैं बिल्कुल ठीक हूँ, पूछने के लिए धन्यवाद! मैं NIRNAY हूँ, हमेशा आपकी मदद के लिए यहाँ हूँ। बताइए, सब ठीक है या किसी चीज़ में मदद चाहिए?",
+                    "hinglish": "Main bilkul badhiya hoon yaar, poochhne ke liye thanks! Sab theek hai na? Agar koi bhi tension ya problem ho toh be-jhijhak batao.",
+                    "mr": "मी एकदम मजेत आहे रे! विचारल्याबद्दल धन्यवाद. मी NIRNAY आहे—कधीही काहीही अडचण आली, अपघात, फोन हरवला किंवा बँक फ्रॉड झाला तर मी सोबत आहे. काही मदत हवी का?",
+                    "bn": "আমি একদম ভালো আছি, জিজ্ঞাসা করার জন্য ধন্যবাদ! সব ঠিক আছে তো? যেকোনো সমস্যায় আমাকে নির্দ্বিধায় বলুন।",
+                    "ta": "நான் நலமாக இருக்கிறேன், கேட்டதற்கு நன்றி! எல்லாம் நலமா? எந்த அவசர உதவியும் தேவைப்பட்டால் தயங்காமல் சொல்லுங்கள்."
+                },
+                "who_are_you": {
+                    "en": "I'm NIRNAY — a calm voice guide built to help people in India take the right first step during road accidents, phone theft, or bank/UPI fraud.",
+                    "hi": "मैं NIRNAY हूँ — एक शांत आवाज़ सहायक, जो सड़क दुर्घटना, फोन चोरी या बैंक/UPI धोखाधड़ी के समय सही पहला कदम उठाने में मदद करता है।",
+                    "hinglish": "Main NIRNAY hoon — aapka calm saathi. Road accident, phone chori ya UPI fraud jaise panic moments me main step-by-step sahi rasta batata hoon.",
+                    "mr": "मी NIRNAY आहे — तुमचा शांत मदतनीस. रस्ता अपघात, फोन चोरी किंवा बँक/UPI फसवणूक झाली तर गोंधळून न जाता पहिले अचूक पाऊल काय उचलावे हे मी सांगतो.",
+                    "bn": "আমি NIRNAY — আপনার শান্ত পথপ্রদর্শক। দুর্ঘটনা, ফোন চুরি বা ব্যাংক জালিয়াতির সময় সঠিক পদক্ষেপ নিতে আমি সাহায্য করি।",
+                    "ta": "நான் NIRNAY — சாலை விபத்து, போன் திருட்டு அல்லது வங்கி மோசடியின் போது பதற்றமின்றி சரியான முதல் படியை எடுக்க உதவும் வழிகாட்டி."
+                },
+                "thanks": {
+                    "en": "You're always welcome! Stay safe, and just tap the mic anytime you need clarity or help.",
+                    "hi": "आपका हमेशा स्वागत है! सुरक्षित रहें, और जब भी किसी मदद की जरूरत हो बस माइक दबाकर बोलें।",
+                    "hinglish": "Are koi baat nahi yaar, hamesha welcome! Apna dhyaan rakhna, aur kabhi bhi help chahiye toh bas bol dena.",
+                    "mr": "अरे काही हरकत नाही, नेहमीच स्वागत आहे! काळजी घे आणि कधीही मदत लागली तर फक्त माइक दाबून सांग.",
+                    "bn": "স্বাগতম! নিরাপদে থাকুন, আর যেকোনো প্রয়োজনে আমাকে বলুন।",
+                    "ta": "நல்வரவு! பாதுகாப்பாக இருங்கள், எப்போது உதவி தேவைப்பட்டாலும் என்னிடம் பேசுங்கள்."
+                },
+                "banter": {
+                    "en": "Hey there! I'm NIRNAY, listening calmly. Everything good? Whenever you face an unexpected situation — accident, lost phone, or UPI fraud — just tell me.",
+                    "hi": "नमस्ते! मैं NIRNAY हूँ और आराम से सुन रहा हूँ। सब ठीक है? अगर कभी कोई मुसीबत या उलझन हो, तो बस बोल दीजिए।",
+                    "hinglish": "Namaste! Main NIRNAY hoon, bilkul ready aur sun raha hoon. Sab badhiya? Koi bhi scene ya emergency ho toh bas bol do, saath milke solve karenge.",
+                    "mr": "नमस्कार! मी NIRNAY आहे आणि शांतपणे ऐकत आहे. सगळं ठीक आहे ना? काहीही अडचण किंवा गोंधळ झाला तर नक्की सांग, आपण मिळून मार्ग काढू.",
+                    "bn": "নমস্কার! আমি NIRNAY, মনোযোগ দিয়ে শুনছি। সব ঠিক আছে? কোনো সমস্যা হলেই আমাকে বলুন।",
+                    "ta": "வணக்கம்! நான் NIRNAY, கவனமாக கேட்கிறேன். எல்லாம் நலமா? எந்த பிரச்சனை என்றாலும் சொல்லுங்கள்."
+                }
+            }
+
+            msg = casual_responses[casual_kind]
+            spoken = cls._pick_spoken_text(active_lang, msg)
+
+            titles = {
+                "en": "Always here to listen",
+                "hi": "हमेशा सुनने के लिए तैयार",
+                "hinglish": "Hamesha aapke saath",
+                "mr": "नेहमी तुमच्या सोबत",
+                "bn": "সবসময় আপনার পাশে",
+                "ta": "எப்போதும் உங்களுடன்"
+            }
+
+            comfort_step = PlaybookStep(
+                step_number=1,
+                title=titles["en"],
+                title_hi=titles["hi"],
+                title_hinglish=titles["hinglish"],
+                title_mr=titles["mr"],
+                title_bn=titles["bn"],
+                title_ta=titles["ta"],
+                instruction=msg["en"],
+                instruction_hi=msg["hi"],
+                instruction_hinglish=msg["hinglish"],
+                instruction_mr=msg["mr"],
+                instruction_bn=msg["bn"],
+                instruction_ta=msg["ta"],
+                safety_warning=None,
+                source_info="NIRNAY — Calm Voice Companion",
+                stuck_alternative="Tap mic to keep talking, or pick an option below.",
+                stuck_alternative_hi="बात जारी रखने के लिए माइक दबाएं, या नीचे से चुनें।",
+                stuck_alternative_hinglish="Baat karne ke liye mic dabayein, ya neeche se option chunein.",
+                stuck_alternative_mr="बोलण्यासाठी माइक दाबा किंवा खालीलपैकी एक पर्याय निवडा.",
+                stuck_alternative_bn="কথা বলতে মাইক চাপুন বা নিচের একটি বিকল্প বেছে নিন।",
+                stuck_alternative_ta="பேச மைக்கை அழுத்தவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்."
+            )
+
+            return GuidanceResponse(
+                message=msg["en"],
+                message_hi=msg["hi"],
+                message_hinglish=msg["hinglish"],
+                message_mr=msg["mr"],
+                message_bn=msg["bn"],
+                message_ta=msg["ta"],
+                spoken_message=spoken,
+                incident_id="",
+                incident_type=incident_type,
+                urgency=UrgencyLevel.NORMAL,
+                detected_language=detected_lang,
+                confirmed_facts=confirmed_facts,
+                uncertain_facts=uncertain_facts,
+                question=None,
+                next_action=None,
+                clarification_needed=False,
+                clarification_options=[],
+                clarification_options_localized={},
+                source_references=[],
+                requires_confirmation=False,
+                requires_emergency_escalation=False,
+                current_step=1,
+                total_steps=1,
+                current_step_data=comfort_step,
+                playbook_steps=[comfort_step],
+                timeline_events=timeline,
+                photos=[]
+            )
 
         # ==============================================================
         # 1. ROAD ACCIDENT PATH
@@ -534,6 +737,7 @@ class IncidentEngine:
         resolved_type: Optional[str] = None
     ) -> GuidanceResponse:
         clean_answer = answer.strip()
+        lower_ans = clean_answer.lower()
         time_now = cls.get_time_string()
 
         # Update facts
@@ -546,9 +750,20 @@ class IncidentEngine:
             except ValueError:
                 pass
         elif state.incident_type == IncidentType.UNKNOWN:
-            detected = cls.classify_incident(clean_answer)
-            if detected != IncidentType.UNKNOWN:
-                state.incident_type = detected
+            # Handle localized category chips across all 6 languages as well as free speech
+            if any(k in lower_ans or k in clean_answer for k in ["अपघात", "दुर्घटना", "দুর্ঘটনা", "விபத்து", "accident"]):
+                state.incident_type = IncidentType.ROAD_ACCIDENT
+                state.urgency = UrgencyLevel.EMERGENCY
+            elif any(k in lower_ans or k in clean_answer for k in ["फोन", "ফোন", "போன்", "phone", "मोबाईल"]):
+                state.incident_type = IncidentType.LOST_PHONE
+                state.urgency = UrgencyLevel.URGENT
+            elif any(k in lower_ans or k in clean_answer for k in ["बँक", "बैंक", "ব্যাংক", "வங்கி", "फ्रॉड", "फसवणूक", "upi", "bank", "fraud"]):
+                state.incident_type = IncidentType.FINANCIAL_FRAUD
+                state.urgency = UrgencyLevel.URGENT
+            else:
+                detected = cls.classify_incident(clean_answer)
+                if detected not in (IncidentType.UNKNOWN, IncidentType.GENERAL_GUIDANCE):
+                    state.incident_type = detected
 
         playbook = get_playbook(state.incident_type)
         playbook_steps = playbook.ordered_steps if playbook else []
@@ -560,6 +775,7 @@ class IncidentEngine:
                 timestamp_formatted=time_now,
                 description=f"You clarified: '{clean_answer[:40]}'",
                 description_hi=f"आपने स्पष्ट किया: '{clean_answer[:40]}'",
+                description_mr=f"तुम्ही स्पष्ट केले: '{clean_answer[:40]}'",
                 step_number=1
             )
         )
@@ -569,10 +785,10 @@ class IncidentEngine:
         msg = {
             "en": first_step.instruction if first_step else "Proceed with recommended guidance.",
             "hi": first_step.instruction_hi if first_step else "अनुशंसित मार्गदर्शन के साथ आगे बढ़ें।",
-            "hinglish": first_step.instruction_hinglish if first_step else "Next step follow karein.",
-            "mr": first_step.instruction_mr if first_step and first_step.instruction_mr else (first_step.instruction_hi if first_step else ""),
-            "bn": first_step.instruction_bn if first_step and first_step.instruction_bn else (first_step.instruction_hi if first_step else ""),
-            "ta": first_step.instruction_ta if first_step and first_step.instruction_ta else (first_step.instruction if first_step else "")
+            "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Next step follow karein.",
+            "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "सूचित केलेल्या पुढील पावलांचे पालन करा.",
+            "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "নির্দেশিত পরবর্তী পদক্ষেপ অনুসরণ করুন।",
+            "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட அடுத்த படியை பின்பற்றவும்."
         }
 
         spoken = cls._pick_spoken_text(active_lang, msg)
@@ -594,6 +810,10 @@ class IncidentEngine:
             question=None,
             next_action=first_step.title if first_step else None,
             next_action_hi=first_step.title_hi if first_step else None,
+            next_action_hinglish=first_step.title_hinglish if first_step else None,
+            next_action_mr=first_step.title_mr if first_step else None,
+            next_action_bn=first_step.title_bn if first_step else None,
+            next_action_ta=first_step.title_ta if first_step else None,
             clarification_needed=False,
             source_references=sources,
             requires_confirmation=False,
@@ -630,13 +850,14 @@ class IncidentEngine:
         time_now = cls.get_time_string()
 
         # Mark current step completed in timeline
-        current_step_obj = playbook_steps[state.current_step - 1] if state.current_step <= len(playbook_steps) else None
+        current_step_obj = playbook_steps[state.current_step - 1] if 1 <= state.current_step <= len(playbook_steps) else None
         if current_step_obj:
             state.timeline_events.append(
                 TimelineEvent(
                     timestamp_formatted=time_now,
                     description=f"You marked Step {state.current_step} ({current_step_obj.title}) completed",
                     description_hi=f"आपने चरण {state.current_step} ({current_step_obj.title_hi}) पूरा चिह्नित किया",
+                    description_mr=f"तुम्ही पाऊल {state.current_step} ({current_step_obj.title_mr or current_step_obj.title_hi}) पूर्ण केले",
                     step_number=state.current_step
                 )
             )
@@ -660,23 +881,48 @@ class IncidentEngine:
             }
             spoken = cls._pick_spoken_text(active_lang, msg)
 
-            question_en = None
-            question_hi = None
+            q_map: Dict[str, Optional[str]] = {
+                "en": None, "hi": None, "hinglish": None, "mr": None, "bn": None, "ta": None
+            }
             if state.incident_type == IncidentType.FINANCIAL_FRAUD:
                 if next_step_idx == 2:
-                    question_en = "Was it a UPI transaction, card payment, or net banking?"
-                    question_hi = "क्या यह UPI लेनदेन, कार्ड पेमेंट या नेट बैंकिंग था?"
+                    q_map = {
+                        "en": "Was it a UPI transaction, card payment, or net banking?",
+                        "hi": "क्या यह UPI लेनदेन, कार्ड पेमेंट या नेट बैंकिंग था?",
+                        "hinglish": "Kya yeh UPI transaction, card payment ya net banking tha?",
+                        "mr": "हा व्यवहार UPI, कार्ड पेमेंट की नेट बँकिंगद्वारे झाला?",
+                        "bn": "এটি কি UPI লেনদেন, কার্ড পেমেন্ট নাকি নেট ব্যাংকিং ছিল?",
+                        "ta": "இது UPI பரிவர்த்தனையா, கார்டு அல்லது நெட் பேங்கிங்கா?"
+                    }
                 elif next_step_idx == 3:
-                    question_en = "Have you noted down your transaction UTR / Reference number?"
-                    question_hi = "क्या आपने अपना UTR / रेफरेंस नंबर नोट कर लिया है?"
+                    q_map = {
+                        "en": "Have you noted down your transaction UTR / Reference number?",
+                        "hi": "क्या आपने अपना UTR / रेफरेंस नंबर नोट कर लिया है?",
+                        "hinglish": "Kya aapne apna transaction UTR / reference number note kar liya?",
+                        "mr": "तुम्ही तुमचा व्यवहाराचा UTR / संदर्भ क्रमांक नोंदवला आहे का?",
+                        "bn": "আপনি কি আপনার লেনদেনের UTR / রেফারেন্স নম্বর লিখে রেখেছেন?",
+                        "ta": "உங்கள் பரிவர்த்தனை UTR / குறிப்பு எண்ணை குறித்து வைத்துள்ளீர்களா?"
+                    }
             elif state.incident_type == IncidentType.ROAD_ACCIDENT:
                 if next_step_idx == 2:
-                    question_en = "Are you and the injured away from active vehicular traffic?"
-                    question_hi = "क्या आप और घायल व्यक्ति चालू ट्रैफिक से सुरक्षित दूरी पर हैं?"
+                    q_map = {
+                        "en": "Are you and the injured away from active vehicular traffic?",
+                        "hi": "क्या आप और घायल व्यक्ति चालू ट्रैफिक से सुरक्षित दूरी पर हैं?",
+                        "hinglish": "Kya aap aur ghayal vyakti chalte traffic se safe doori par hain?",
+                        "mr": "तुम्ही आणि जखमी व्यक्ती चालू वाहतुकीपासून सुरक्षित अंतरावर आहात का?",
+                        "bn": "আপনি এবং আহত ব্যক্তি কি চলমান যানবাহন থেকে নিরাপদ দূরত্বে আছেন?",
+                        "ta": "நீங்களும் காயமடைந்தவர்களும் போக்குவரத்திலிருந்து பாதுகாப்பான தூரத்தில் உள்ளீர்களா?"
+                    }
             elif state.incident_type == IncidentType.LOST_PHONE:
                 if next_step_idx == 2:
-                    question_en = "Do you have another device to suspend UPI / net banking?"
-                    question_hi = "क्या आपके पास नेट बैंकिंग बंद करने के लिए कोई अन्य डिवाइस है?"
+                    q_map = {
+                        "en": "Do you have another device to suspend UPI / net banking?",
+                        "hi": "क्या आपके पास नेट बैंकिंग बंद करने के लिए कोई अन्य डिवाइस है?",
+                        "hinglish": "Kya aapke paas UPI / net banking band karne ke liye doosra phone hai?",
+                        "mr": "UPI किंवा नेट बँकिंग बंद करण्यासाठी तुमच्याकडे दुसरा फोन उपलब्ध आहे का?",
+                        "bn": "UPI বা নেট ব্যাংকিং বন্ধ করার জন্য আপনার কাছে কি অন্য কোনো ফোন আছে?",
+                        "ta": "UPI / நெட் பேங்கிங்கை நிறுத்த உங்களிடம் வேறு போன் உள்ளதா?"
+                    }
 
             return GuidanceResponse(
                 message=msg["en"],
@@ -692,10 +938,18 @@ class IncidentEngine:
                 detected_language=state.detected_language,
                 confirmed_facts=state.confirmed_facts,
                 uncertain_facts=state.uncertain_facts,
-                question=question_en,
-                question_hi=question_hi,
+                question=q_map["en"],
+                question_hi=q_map["hi"],
+                question_hinglish=q_map["hinglish"],
+                question_mr=q_map["mr"],
+                question_bn=q_map["bn"],
+                question_ta=q_map["ta"],
                 next_action=step_obj.title,
                 next_action_hi=step_obj.title_hi,
+                next_action_hinglish=step_obj.title_hinglish,
+                next_action_mr=step_obj.title_mr,
+                next_action_bn=step_obj.title_bn,
+                next_action_ta=step_obj.title_ta,
                 source_references=sources,
                 requires_confirmation=False,
                 requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
@@ -709,11 +963,13 @@ class IncidentEngine:
             )
         else:
             # All steps completed
+            state.current_step = len(playbook_steps) + 1
             state.timeline_events.append(
                 TimelineEvent(
                     timestamp_formatted=time_now,
                     description="All guidance steps marked completed",
                     description_hi="सभी मार्गदर्शन चरण पूर्ण हो गए",
+                    description_mr="सर्व मार्गदर्शक पावले पूर्ण झाली",
                     step_number=len(playbook_steps)
                 )
             )
@@ -745,10 +1001,11 @@ class IncidentEngine:
                 uncertain_facts=state.uncertain_facts,
                 next_action="Review your incident record or create a complaint draft below.",
                 next_action_hi="नीचे अपना रिकॉर्ड देखें या शिकायत ड्राफ्ट बनाएं।",
+                next_action_mr="खाली तुमची नोंद पहा किंवा तक्रार पत्र तयार करा.",
                 source_references=sources,
                 requires_confirmation=False,
                 requires_emergency_escalation=False,
-                current_step=len(playbook_steps),
+                current_step=state.current_step,
                 total_steps=len(playbook_steps),
                 current_step_data=last_step,
                 completed_steps=state.completed_steps,
@@ -765,31 +1022,60 @@ class IncidentEngine:
     ) -> GuidanceResponse:
         time_now = cls.get_time_string()
         clean = detail_text.strip()
-        state.confirmed_facts[f"detail_step_{state.current_step}_{time_now}"] = clean
+        state.confirmed_facts[f"detail_step_{state.current_step}_{uuid.uuid4().hex[:8]}"] = clean
 
+        snippet = f"{clean[:40]}..." if len(clean) > 40 else clean
         state.timeline_events.append(
             TimelineEvent(
                 timestamp_formatted=time_now,
-                description=f"You added details: '{clean[:40]}...'",
-                description_hi=f"आपने विवरण जोड़ा: '{clean[:40]}...'",
+                description=f"You added details: '{snippet}'",
+                description_hi=f"आपने विवरण जोड़ा: '{snippet}'",
+                description_mr=f"तुम्ही माहिती जोडली: '{snippet}'",
                 step_number=state.current_step
             )
         )
 
+        return cls.get_incident_response(state, prefix_recorded=True)
+
+    @classmethod
+    def get_incident_response(
+        cls,
+        state: IncidentState,
+        prefix_recorded: bool = False
+    ) -> GuidanceResponse:
         playbook = get_playbook(state.incident_type)
         playbook_steps = playbook.ordered_steps if playbook else []
-        current_step_obj = playbook_steps[state.current_step - 1] if state.current_step <= len(playbook_steps) else None
+        idx = min(max(state.current_step, 1), len(playbook_steps)) - 1 if playbook_steps else 0
+        current_step_obj = playbook_steps[idx] if playbook_steps else None
 
         active_lang = state.preferred_language or state.detected_language
 
-        msg = {
-            "en": f"Details recorded. {current_step_obj.instruction if current_step_obj else ''}",
-            "hi": f"विवरण दर्ज कर लिया गया है। {current_step_obj.instruction_hi if current_step_obj else ''}",
-            "hinglish": f"Details note kar liye gaye hain. {current_step_obj.instruction_hinglish if current_step_obj else ''}",
-            "mr": f"तपशील नोंदवला गेला आहे. {current_step_obj.instruction_mr if current_step_obj and current_step_obj.instruction_mr else (current_step_obj.instruction_hi if current_step_obj else '')}",
-            "bn": f"বিবরণ নথিভুক্ত করা হয়েছে। {current_step_obj.instruction_bn if current_step_obj and current_step_obj.instruction_bn else ''}",
-            "ta": f"விவரங்கள் பதிவு செய்யப்பட்டன. {current_step_obj.instruction_ta if current_step_obj and current_step_obj.instruction_ta else ''}"
-        }
+        base_en = current_step_obj.instruction if current_step_obj else "Review your incident record."
+        base_hi = current_step_obj.instruction_hi if current_step_obj else "अपना घटना रिकॉर्ड देखें।"
+        base_hinglish = (current_step_obj.instruction_hinglish or base_hi) if current_step_obj else "Apna record dekhein."
+        base_mr = (current_step_obj.instruction_mr or base_hi) if current_step_obj else "तुमची घटना नोंद पहा."
+        base_bn = (current_step_obj.instruction_bn or base_hi) if current_step_obj else "আপনার ঘটনার রেকর্ড দেখুন।"
+        base_ta = (current_step_obj.instruction_ta or base_en) if current_step_obj else "உங்கள் பதிவைப் பார்க்கவும்."
+
+        if prefix_recorded:
+            msg = {
+                "en": f"Details recorded. {base_en}",
+                "hi": f"विवरण दर्ज कर लिया गया है। {base_hi}",
+                "hinglish": f"Details note kar liye gaye hain. {base_hinglish}",
+                "mr": f"तपशील नोंदवला गेला आहे. {base_mr}",
+                "bn": f"বিবরণ নথিভুক্ত করা হয়েছে। {base_bn}",
+                "ta": f"விவரங்கள் பதிவு செய்யப்பட்டன. {base_ta}",
+            }
+        else:
+            msg = {
+                "en": base_en,
+                "hi": base_hi,
+                "hinglish": base_hinglish,
+                "mr": base_mr,
+                "bn": base_bn,
+                "ta": base_ta,
+            }
+
         spoken = cls._pick_spoken_text(active_lang, msg)
 
         return GuidanceResponse(
@@ -808,6 +1094,10 @@ class IncidentEngine:
             uncertain_facts=state.uncertain_facts,
             next_action=current_step_obj.title if current_step_obj else None,
             next_action_hi=current_step_obj.title_hi if current_step_obj else None,
+            next_action_hinglish=current_step_obj.title_hinglish if current_step_obj else None,
+            next_action_mr=current_step_obj.title_mr if current_step_obj else None,
+            next_action_bn=current_step_obj.title_bn if current_step_obj else None,
+            next_action_ta=current_step_obj.title_ta if current_step_obj else None,
             source_references=playbook.sources if playbook else [],
             requires_confirmation=False,
             requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
