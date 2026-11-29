@@ -397,22 +397,41 @@ class IncidentEngine:
                 "ta": "மன்னிக்கவும், மீண்டும் சொல்லுங்கள்",
             }
         elif intent == IntentCategory.WELLBEING_SUPPORT:
-            msg = {
-                "en": "I hear how heavy things feel right now, and I care about your safety. Are you safe right now and with someone you trust? Please call Tele-MANAS at 14416 or emergency 112 right away.",
-                "hi": "मैं समझ सकता हूँ कि अभी बहुत भारी लग रहा है। क्या आप अभी सुरक्षित हैं और किसी भरोसेमंद व्यक्ति के पास हैं? कृपया तुरंत टेली-मानस 14416 या आपातकालीन नंबर 112 पर कॉल करें।",
-                "hinglish": "Main samajh sakta hoon ki abhi bahut bhaari lag raha hai. Kya aap abhi safe hain aur kisi apne ke paas hain? Kripya abhi Tele-MANAS 14416 ya emergency 112 par call karein.",
-                "mr": "सध्या मन खूप जड झाल्याचे मला जाणवते. तुम्ही आता सुरक्षित आहात का आणि जवळच्या व्यक्तीसोबत आहात का? कृपया लगेच Tele-MANAS 14416 किंवा 112 वर कॉल करा.",
-                "bn": "মন খুব ভারী লাগছে বুঝতে পারছি। আপনি কি এখন নিরাপদ আছেন এবং বিশ্বস্ত কারও সাথে আছেন? অনুগ্রহ করে এখনই 14416 বা 112 নম্বরে কল করুন।",
-                "ta": "மனம் மிகவும் பாரமாக உள்ளது என்பதை உணர்கிறேன். நீங்கள் இப்போது பாதுகாப்பாகவும் நம்பிக்கையானவர்களுடன் உள்ளீர்களா? உடனே 14416 அல்லது 112-ஐ அழைக்கவும்."
-            }
-            title_map = {
-                "en": "You Are Not Alone — Reach Out Now",
-                "hi": "आप अकेले नहीं हैं — अभी बात करें",
-                "hinglish": "Aap Akele Nahi Hain — Abhi Call Karein",
-                "mr": "तुम्ही एकटे नाही आहात",
-                "bn": "আপনি একা নন",
-                "ta": "நீங்கள் தனியாக இல்லை",
-            }
+            if analysis.urgency_level != UrgencyLevel.EMERGENCY:
+                # Gentle check-in for negated self-harm mentions (always keep 14416 and 112 visible)
+                msg = {
+                    "en": "I hear that you mentioned you won't hurt yourself, and I still want to gently check in because carrying heavy stress is hard. Are you safe right now? Tele-MANAS (14416) and emergency 112 are always available if you want support.",
+                    "hi": "मैं समझ रहा हूँ कि आपने कहा आप ऐसा कोई कदम नहीं उठाने वाले, फिर भी भारी तनाव सुनकर हाल पूछना ज़रूरी लगता है। क्या आप अभी सुरक्षित हैं? ज़रूरत पड़ने पर टेली-मानस 14416 और आपातकालीन 112 हमेशा उपलब्ध हैं।",
+                    "hinglish": "Main sun raha hoon — aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar gently check karna zaroori lagta hai. Kya aap abhi safe hain? Support ke liye Tele-MANAS 14416 aur 112 hamesha available hain.",
+                    "mr": "तुम्ही असं काही करणार नाही असं सांगितलंत हे ऐकलं, तरीही मनावर ताण असल्याचं जाणवतं. तुम्ही आता सुरक्षित आहात का? मदतीसाठी Tele-MANAS 14416 आणि 112 नेहमी उपलब्ध आहेत.",
+                    "bn": "আপনি এমন কিছু করবেন না বলেছেন তা শুনলাম, তবুও চাপের কথা শুনে খোঁজ নেওয়া জরুরি। আপনি কি এখন নিরাপদ আছেন? প্রয়োজনে ১৪৪১৬ এবং ১১২ সবসময় খোলা আছে।",
+                    "ta": "நீங்கள் அப்படி எதுவும் செய்யமாட்டீர்கள் என்று கூறினீர்கள், இருந்தாலும் மன அழுத்தம் காரணமாக நலம் விசாரிக்கிறேன். நீங்கள் பாதுகாப்பாக உள்ளீர்களா? உதவிக்கு 14416 மற்றும் 112 எப்போதும் உள்ளன."
+                }
+                title_map = {
+                    "en": "Gentle Check-In & Support (14416 / 112)",
+                    "hi": "थोड़ी बात करें — 14416 / 112",
+                    "hinglish": "Gentle Check-In — 14416 / 112",
+                    "mr": "शांत संवाद — 14416 / 112",
+                    "bn": "সহায়তা — 14416 / 112",
+                    "ta": "ஆதரவு — 14416 / 112",
+                }
+            else:
+                msg = {
+                    "en": "I hear how heavy things feel right now, and I care about your safety. Are you safe right now and with someone you trust? Please call Tele-MANAS at 14416 or emergency 112 right away.",
+                    "hi": "मैं समझ सकता हूँ कि अभी बहुत भारी लग रहा है। क्या आप अभी सुरक्षित हैं और किसी भरोसेमंद व्यक्ति के पास हैं? कृपया तुरंत टेली-मानस 14416 या आपातकालीन नंबर 112 पर कॉल करें।",
+                    "hinglish": "Main samajh sakta hoon ki abhi bahut bhaari lag raha hai. Kya aap abhi safe hain aur kisi apne ke paas hain? Kripya abhi Tele-MANAS 14416 ya emergency 112 par call karein.",
+                    "mr": "सध्या मन खूप जड झाल्याचे मला जाणवते. तुम्ही आता सुरक्षित आहात का आणि जवळच्या व्यक्तीसोबत आहात का? कृपया लगेच Tele-MANAS 14416 किंवा 112 वर कॉल करा.",
+                    "bn": "মন খুব ভারী লাগছে বুঝতে পারছি। আপনি কি এখন নিরাপদ আছেন এবং বিশ্বস্ত কারও সাথে আছেন? অনুগ্রহ করে এখনই 14416 বা 112 নম্বরে কল করুন।",
+                    "ta": "மனம் மிகவும் பாரமாக உள்ளது என்பதை உணர்கிறேன். நீங்கள் இப்போது பாதுகாப்பாகவும் நம்பிக்கையானவர்களுடன் உள்ளீர்களா? உடனே 14416 அல்லது 112-ஐ அழைக்கவும்."
+                }
+                title_map = {
+                    "en": "You Are Not Alone — Reach Out Now",
+                    "hi": "आप अकेले नहीं हैं — अभी बात करें",
+                    "hinglish": "Aap Akele Nahi Hain — Abhi Call Karein",
+                    "mr": "तुम्ही एकटे नाही आहात",
+                    "bn": "আপনি একা নন",
+                    "ta": "நீங்கள் தனியாக இல்லை",
+                }
         elif intent in (IntentCategory.FRUSTRATION_OR_SADNESS, IntentCategory.SARCASM_OR_IRONY):
             msg = {
                 "en": "Sounds like today has been really exhausting. Take a quiet breath — you don't have to figure everything out all at once. If you want to talk it through or sort out a specific problem calmly, I'm listening.",
@@ -510,7 +529,7 @@ class IncidentEngine:
             spoken_message=spoken,
             incident_id="",
             incident_type=IncidentType.GENERAL_GUIDANCE,
-            urgency=UrgencyLevel.EMERGENCY if intent == IntentCategory.WELLBEING_SUPPORT else UrgencyLevel.NORMAL,
+            urgency=analysis.urgency_level if intent == IntentCategory.WELLBEING_SUPPORT else UrgencyLevel.NORMAL,
             detected_language=analysis.detected_language,
             confirmed_facts=confirmed_facts,
             uncertain_facts=uncertain_facts,
@@ -521,7 +540,7 @@ class IncidentEngine:
             clarification_options_localized={},
             source_references=[],
             requires_confirmation=False,
-            requires_emergency_escalation=(intent == IntentCategory.WELLBEING_SUPPORT),
+            requires_emergency_escalation=(intent == IntentCategory.WELLBEING_SUPPORT and analysis.urgency_level == UrgencyLevel.EMERGENCY),
             self_harm_detected=(intent == IntentCategory.WELLBEING_SUPPORT),
             current_step=1,
             total_steps=1,

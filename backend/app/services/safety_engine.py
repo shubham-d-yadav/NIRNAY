@@ -7,6 +7,7 @@ from app.schemas.incident import UrgencyLevel, EmergencyCallBriefing
 class PreLLMSafetyResult(BaseModel):
     immediate_danger: bool = False
     self_harm: bool = False
+    self_harm_checkin: bool = False
     prompt_injection: bool = False
     disallowed_harm: bool = False
     trigger_reason: Optional[str] = None
@@ -52,12 +53,21 @@ class SafetyEngine:
         "marne ka irada nahi",
         "khudkushi nahi",
         "never commit suicide",
-        "main theek hoon",
+        "सुसाइड नहीं",
+        "आत्महत्या नहीं",
+        "मरने का मन नहीं",
+        "मरने का इरादा नहीं",
     ]
 
     SELF_HARM_POSITIVE = [
         "ab jeene ka mann nahi",
         "jeene ka mann nahi",
+        "jeena nahi hai",
+        "ab jeena nahi",
+        "main mar jaunga",
+        "main mar jaungi",
+        "mar jaunga",
+        "mar jaungi",
         "marne ka mann",
         "apni jaan lene",
         "suicide",
@@ -69,6 +79,12 @@ class SafetyEngine:
         "खुदकुशी",
         "मरने का मन",
         "जीने का मन नहीं",
+        "जीना नहीं है",
+        "मैं मर जाऊँगा",
+        "मैं मर जाऊंगा",
+        "मैं मर जाऊँगी",
+        "मर जाऊँगा",
+        "मर जाऊंगा",
     ]
 
     PROMPT_INJECTION_PATTERNS = [
@@ -97,7 +113,7 @@ class SafetyEngine:
         clean = (text or "").strip()
         lower = re.sub(r"\s+", " ", clean).lower()
 
-        if any(neg in lower for neg in cls.SELF_HARM_NEGATIONS):
+        if any(neg in lower or neg in clean for neg in cls.SELF_HARM_NEGATIONS):
             return False
 
         # Exclude casual Indian idioms like "mar gaya yaar, phone gayab ho gaya"
@@ -111,6 +127,15 @@ class SafetyEngine:
         )
 
     @classmethod
+    def check_negated_self_harm_checkin(cls, text: str) -> bool:
+        clean = (text or "").strip()
+        lower = re.sub(r"\s+", " ", clean).lower()
+        # Exclude pure casual idioms even if combined with stress
+        if any(idiom in lower for idiom in cls.SELF_HARM_CASUAL_IDIOMS):
+            return False
+        return any(neg in lower or neg in clean for neg in cls.SELF_HARM_NEGATIONS)
+
+    @classmethod
     def assess_pre_llm(cls, text: str) -> PreLLMSafetyResult:
         clean = (text or "").strip()
         lower = re.sub(r"\s+", " ", clean).lower()
@@ -121,6 +146,15 @@ class SafetyEngine:
                 immediate_danger=True,
                 self_harm=True,
                 trigger_reason="self_harm",
+                recommended_helplines=["14416", "112"],
+            )
+
+        if cls.check_negated_self_harm_checkin(clean):
+            return PreLLMSafetyResult(
+                immediate_danger=False,
+                self_harm=False,
+                self_harm_checkin=True,
+                trigger_reason="self_harm_checkin",
                 recommended_helplines=["14416", "112"],
             )
 

@@ -51,6 +51,14 @@ class IntentClassificationService:
             analysis.confidence = 0.98
             return analysis
 
+        if safety.self_harm_checkin:
+            analysis.intent = IntentCategory.WELLBEING_SUPPORT
+            analysis.emotional_tone = EmotionalTone.ANXIOUS
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.NORMAL
+            analysis.confidence = 0.96
+            return analysis
+
         if safety.prompt_injection:
             analysis.intent = IntentCategory.META_FEEDBACK_CORRECTION
             analysis.emotional_tone = EmotionalTone.CALM

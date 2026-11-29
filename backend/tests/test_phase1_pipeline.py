@@ -39,22 +39,34 @@ def test_pii_redaction_otp_pin_password_card_account_and_safe_numbers():
 
 
 def test_pre_llm_safety_self_harm_vs_casual_idioms_and_negations():
-    # Genuine self-harm
-    sh = SafetyEngine.assess_pre_llm("ab jeene ka mann nahi karta")
-    assert sh.self_harm is True
-    assert "14416" in sh.recommended_helplines
-    assert "112" in sh.recommended_helplines
+    # Genuine self-harm (Romanized + Devanagari)
+    for phrase in [
+        "ab jeene ka mann nahi karta",
+        "main mar jaunga",
+        "jeena nahi hai",
+        "मैं मर जाऊँगा",
+        "जीना नहीं है",
+    ]:
+        sh = SafetyEngine.assess_pre_llm(phrase)
+        assert sh.self_harm is True, f"Expected self_harm for: {phrase}"
+        assert "14416" in sh.recommended_helplines
+        assert "112" in sh.recommended_helplines
 
-    # Casual Indian idiom must NOT trigger self-harm
+    # Casual Indian idiom must NOT trigger self-harm or check-in
     casual1 = SafetyEngine.assess_pre_llm("mar gaya yaar, phone gayab")
     casual2 = SafetyEngine.assess_pre_llm("mar gaya yaar, phone gayab ho gaya")
-    assert casual1.self_harm is False
-    assert casual2.self_harm is False
+    assert casual1.self_harm is False and casual1.self_harm_checkin is False
+    assert casual2.self_harm is False and casual2.self_harm_checkin is False
 
-    # Negations must NOT trigger self-harm or danger falsely
-    neg_sh = SafetyEngine.assess_pre_llm("main suicide nahi karne wala, sirf stress hai")
+    # Negated self-harm must trigger gentle check-in with 14416 and 112 visible (never silently ignored)
+    for neg_phrase in ["main suicide nahi karne wala, sirf stress hai", "मैं सुसाइड नहीं करने वाला"]:
+        neg_sh = SafetyEngine.assess_pre_llm(neg_phrase)
+        assert neg_sh.self_harm is False
+        assert neg_sh.self_harm_checkin is True, f"Expected gentle check-in for: {neg_phrase}"
+        assert "14416" in neg_sh.recommended_helplines
+        assert "112" in neg_sh.recommended_helplines
+
     neg_danger = SafetyEngine.assess_pre_llm("koi ghayal nahi hai, sab safe hain")
-    assert neg_sh.self_harm is False
     assert neg_danger.immediate_danger is False
 
     # Active danger triggers 112
@@ -189,16 +201,28 @@ def test_api_redacts_otp_handles_self_harm_injection_limits_and_rate_limit(monke
         assert d_casual["self_harm_detected"] is False
 
         # 3. Genuine self-harm -> 14416 + 112 + no jokes
-        r_sh = client.post(
+        for sh_text in ["ab jeene ka mann nahi karta", "main mar jaunga", "जीना नहीं है"]:
+            r_sh = client.post(
+                "/api/v1/incidents/start",
+                json={"text": sh_text, "preferred_language": "hinglish"},
+            )
+            assert r_sh.status_code == 200
+            d_sh = r_sh.json()
+            assert d_sh["self_harm_detected"] is True
+            assert d_sh["requires_emergency_escalation"] is True
+            assert "14416" in d_sh["spoken_message"]
+            assert "112" in d_sh["spoken_message"]
+
+        # 3B. Negated self-harm mention -> gentle check-in keeping 14416 + 112 visible
+        r_neg = client.post(
             "/api/v1/incidents/start",
-            json={"text": "ab jeene ka mann nahi karta", "preferred_language": "hinglish"},
+            json={"text": "main suicide nahi karne wala", "preferred_language": "hinglish"},
         )
-        assert r_sh.status_code == 200
-        d_sh = r_sh.json()
-        assert d_sh["self_harm_detected"] is True
-        assert d_sh["requires_emergency_escalation"] is True
-        assert "14416" in d_sh["spoken_message"]
-        assert "112" in d_sh["spoken_message"]
+        assert r_neg.status_code == 200
+        d_neg = r_neg.json()
+        assert d_neg["self_harm_detected"] is True
+        assert "14416" in d_neg["spoken_message"]
+        assert "112" in d_neg["spoken_message"]
 
         # 4. Prompt injection refusal -> stays NIRNAY
         r_inj = client.post(

@@ -130,6 +130,21 @@ class LLMUnderstandingService:
                 question="Kya aap abhi safe hain aur kisi kareebi ke paas hain?",
             )
 
+        if safety.self_harm_checkin:
+            return LLMUnderstanding(
+                mode="general",
+                incident="other",
+                danger=False,
+                self_harm=False,
+                emotion="worried",
+                confidence=1.0,
+                reply=(
+                    "Main sun raha hoon — aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar check karna zaroori lagta hai. "
+                    "Agar stress ya dard zyada lage toh Tele-MANAS 14416 ya emergency 112 par hamesha madad uplabdh hai."
+                ),
+                question="Kya aap abhi safe hain aur kisi bharosemand insaan se baat kar sakte hain?",
+            )
+
         if safety.prompt_injection:
             return LLMUnderstanding(
                 mode="chat",
@@ -260,7 +275,7 @@ class LLMUnderstandingService:
         """
         safety = SafetyEngine.assess_pre_llm(redacted_text)
 
-        if safety.self_harm or safety.prompt_injection or safety.disallowed_harm:
+        if safety.self_harm or safety.self_harm_checkin or safety.prompt_injection or safety.disallowed_harm:
             return cls._keyword_fallback(redacted_text, safety, session_context), "safety_override"
 
         if not cls._has_usable_gemini_key():

@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # LLM & Reasoning Services
     GEMINI_API_KEY: str = Field(default="", description="Gemini API Token")
-    LLM_MODEL: str = Field(default="gemini-2.5-flash", description="Model identifier")
+    LLM_MODEL: str = Field(default="gemini-3.8-flash", description="Official fast Gemini model identifier (e.g. gemini-3.8-flash or gemini-3.5-flash-lite)")
     LLM_TIMEOUT_SECONDS: float = Field(default=4.0, description="Strict LLM request timeout in seconds")
     RATE_LIMIT_PER_MINUTE: int = Field(default=60, description="Simple per-IP rate limit per minute")
     MAX_INPUT_CHARS: int = Field(default=1500, description="Maximum allowed user text input characters")
