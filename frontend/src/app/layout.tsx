@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NIRNAY Labs | Autonomous Voice Decision & Transaction OS",
-  description: "Enterprise voice-first decision intelligence and transaction platform for Indic speech and Bharat commerce.",
+  title: "NIRNAY | From Confusion to Clarity",
+  description: "Voice-first incident guidance and response assistant for India.",
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#090D16] text-slate-100 antialiased selection:bg-emerald-500 selection:text-black">
+      <body className="min-h-screen bg-[#F0EFEB] text-neutral-900 antialiased selection:bg-blue-100">
         {children}
       </body>
     </html>

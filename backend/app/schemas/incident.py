@@ -32,18 +32,33 @@ class PlaybookStep(BaseModel):
     step_number: int
     title: str
     title_hi: str
+    title_mr: Optional[str] = None
+    title_bn: Optional[str] = None
+    title_ta: Optional[str] = None
+
     instruction: str
     instruction_hi: str
-    description: Optional[str] = None
+    instruction_mr: Optional[str] = None
+    instruction_bn: Optional[str] = None
+    instruction_ta: Optional[str] = None
+
     safety_warning: Optional[str] = None
     safety_warning_hi: Optional[str] = None
-    warning_note: Optional[str] = None
+    safety_warning_mr: Optional[str] = None
+    safety_warning_bn: Optional[str] = None
+    safety_warning_ta: Optional[str] = None
+
     source_info: str = "Verified Government & Regulatory Source"
-    stuck_alternative: str = "Contact the relevant official department in person."
+    stuck_alternative: str = "Contact relevant official department in person."
     stuck_alternative_hi: str = "संबंधित विभाग से व्यक्तिगत रूप से संपर्क करें।"
+
     action_type: str = "guidance"
+    call_label: Optional[str] = None
+    call_number: Optional[str] = None
     official_helpline: Optional[str] = None
     portal_url: Optional[str] = None
+    warning_note: Optional[str] = None
+    description: Optional[str] = None
 
 
 class SourceReference(BaseModel):
@@ -84,6 +99,10 @@ class IncidentState(BaseModel):
 class GuidanceResponse(BaseModel):
     message: str
     message_hi: str
+    message_mr: Optional[str] = None
+    message_bn: Optional[str] = None
+    message_ta: Optional[str] = None
+
     spoken_message: str
     incident_id: str
     incident_type: IncidentType
@@ -91,10 +110,12 @@ class GuidanceResponse(BaseModel):
     detected_language: str = "hi-IN"
     confirmed_facts: Dict[str, Any] = Field(default_factory=dict)
     uncertain_facts: Dict[str, Any] = Field(default_factory=dict)
+
     question: Optional[str] = None
     question_hi: Optional[str] = None
     next_action: Optional[str] = None
     next_action_hi: Optional[str] = None
+
     source_references: List[SourceReference] = Field(default_factory=list)
     requires_confirmation: bool = False
     requires_emergency_escalation: bool = False
