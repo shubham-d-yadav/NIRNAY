@@ -119,9 +119,20 @@ class GuidanceResponse(BaseModel):
     question: Optional[str] = None
     question_hi: Optional[str] = None
     question_hinglish: Optional[str] = None
+    question_mr: Optional[str] = None
+    question_bn: Optional[str] = None
+    question_ta: Optional[str] = None
+
     next_action: Optional[str] = None
     next_action_hi: Optional[str] = None
     next_action_hinglish: Optional[str] = None
+    next_action_mr: Optional[str] = None
+    next_action_bn: Optional[str] = None
+    next_action_ta: Optional[str] = None
+
+    clarification_needed: bool = False
+    clarification_options: List[str] = Field(default_factory=list)
+    clarification_options_localized: Dict[str, List[str]] = Field(default_factory=dict)
 
     source_references: List[SourceReference] = Field(default_factory=list)
     requires_confirmation: bool = False

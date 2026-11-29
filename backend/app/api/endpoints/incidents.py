@@ -30,6 +30,11 @@ class IncidentDetailRequest(BaseModel):
     detail: str = Field(..., min_length=1, description="Additional details or clarification spoken/typed by user")
 
 
+class IncidentClarifyRequest(BaseModel):
+    answer: str = Field(..., min_length=1, description="User answer to clarification question")
+    resolved_type: Optional[str] = Field(default=None, description="Optional incident type if resolved via category")
+
+
 class FactsUpdateRequest(BaseModel):
     facts: Dict[str, Any] = Field(..., description="Key-value pairs to update in confirmed facts")
 
@@ -77,6 +82,23 @@ async def next_step(incident_id: str):
         raise HTTPException(status_code=404, detail="Incident not found.")
 
     guidance = IncidentEngine.advance_to_next_step(state)
+    guidance.incident_id = incident_id
+    await IncidentStore.save_incident(state)
+
+    return guidance
+
+
+@router.post("/{incident_id}/clarify", response_model=GuidanceResponse, tags=["Incident Guidance"])
+async def clarify_incident(incident_id: str, req: IncidentClarifyRequest):
+    """
+    Called when user responds to a clarification/triage question.
+    Saves fact, updates incident type if needed, returns tailored Step 1 guidance.
+    """
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    guidance = IncidentEngine.handle_clarification(state, req.answer, req.resolved_type)
     guidance.incident_id = incident_id
     await IncidentStore.save_incident(state)
 

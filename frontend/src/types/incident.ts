@@ -52,6 +52,10 @@ export interface TimelineEvent {
 export interface GuidanceResponse {
   message: string;
   message_hi: string;
+  message_hinglish?: string;
+  message_mr?: string;
+  message_bn?: string;
+  message_ta?: string;
   spoken_message: string;
   incident_id: string;
   incident_type: "financial_fraud" | "lost_phone" | "road_accident" | "general_guidance" | "unknown";
@@ -61,8 +65,19 @@ export interface GuidanceResponse {
   uncertain_facts: Record<string, any>;
   question?: string;
   question_hi?: string;
+  question_hinglish?: string;
+  question_mr?: string;
+  question_bn?: string;
+  question_ta?: string;
   next_action?: string;
   next_action_hi?: string;
+  next_action_hinglish?: string;
+  next_action_mr?: string;
+  next_action_bn?: string;
+  next_action_ta?: string;
+  clarification_needed?: boolean;
+  clarification_options?: string[];
+  clarification_options_localized?: Record<string, string[]>;
   source_references: SourceReference[];
   requires_confirmation: boolean;
   requires_emergency_escalation: boolean;

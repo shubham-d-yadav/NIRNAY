@@ -22,7 +22,9 @@ import {
   Smartphone,
   CreditCard,
   LifeBuoy,
-  Sparkles
+  Sparkles,
+  MessageCircle,
+  CheckCircle2
 } from "lucide-react";
 import {
   GuidanceResponse,
@@ -54,6 +56,9 @@ interface TranslationBundle {
   upiDesc: string;
   otherTitle: string;
   otherDesc: string;
+  clarifyTitle: string;
+  clarifySubtitle: string;
+  clarifyVoiceHint: string;
   doneNext: string;
   repeat: string;
   cantDoThis: string;
@@ -67,6 +72,8 @@ interface TranslationBundle {
   stuckTitle: string;
   stuckPrompt: string;
   understood: string;
+  stepWord: string;
+  ofWord: string;
   incidentAccident: string;
   incidentPhone: string;
   incidentUpi: string;
@@ -94,6 +101,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "RBI Zero Liability, 1930 helpline aur chargeback",
     otherTitle: "Kuchh Aur Madad",
     otherDesc: "Situation batayein, sahi kadam jaanein",
+    clarifyTitle: "Situation Samajhna (Triage)",
+    clarifySubtitle: "Sahi aur turant madad ke liye kripya yeh confirm karein:",
+    clarifyVoiceHint: "Mic dabakar boliye ya neeche diye option par tap karein",
     doneNext: "Ho gaya, agla kadam",
     repeat: "Dobara sunein",
     cantDoThis: "Yeh mujhse nahi ho raha",
@@ -107,10 +117,12 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "Vaikalpik Sahayata",
     stuckPrompt: "Agar aap yeh step poora nahi kar pa rahe hain:",
     understood: "Samajh gaya",
+    stepWord: "Step",
+    ofWord: "of",
     incidentAccident: "Road Accident",
     incidentPhone: "Phone Stolen",
     incidentUpi: "UPI Fraud",
-    incidentOther: "Emergency"
+    incidentOther: "Emergency Guidance"
   },
   hi: {
     name: "हिन्दी",
@@ -132,6 +144,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "RBI शून्य देनदारी, 1930 हेल्पलाइन और रिफंड",
     otherTitle: "अन्य आपातकाल / समस्या",
     otherDesc: "समस्या बताएं, सही कदम तुरंत जानें",
+    clarifyTitle: "स्थिति स्पष्ट करें (जाँच)",
+    clarifySubtitle: "सटीक और तुरंत मार्गदर्शन के लिए कृपया पुष्टि करें:",
+    clarifyVoiceHint: "बोलकर बताएं या नीचे दिए विकल्प पर टैप करें",
     doneNext: "हो गया, अगला कदम",
     repeat: "दोबारा सुनें",
     cantDoThis: "यह मुझसे नहीं हो रहा",
@@ -145,6 +160,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "वैकल्पिक सहायता",
     stuckPrompt: "यदि आप यह चरण पूरा नहीं कर पा रहे हैं:",
     understood: "समझ गया",
+    stepWord: "चरण",
+    ofWord: "का",
     incidentAccident: "सड़क दुर्घटना",
     incidentPhone: "फोन चोरी",
     incidentUpi: "वित्तीय धोखाधड़ी",
@@ -170,6 +187,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "RBI Zero Liability, 1930 helpline & chargeback",
     otherTitle: "Other Emergency",
     otherDesc: "Describe situation for instant verified guidance",
+    clarifyTitle: "Clarify Situation (Triage)",
+    clarifySubtitle: "To guide you accurately, please confirm this key detail:",
+    clarifyVoiceHint: "Speak naturally or tap an answer chip below",
     doneNext: "Done, next step",
     repeat: "Listen again",
     cantDoThis: "I can't do this",
@@ -183,6 +203,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "Alternative Assistance",
     stuckPrompt: "If you cannot complete this step right now:",
     understood: "Understood",
+    stepWord: "Step",
+    ofWord: "of",
     incidentAccident: "Road Accident",
     incidentPhone: "Phone Stolen",
     incidentUpi: "UPI Fraud",
@@ -208,6 +230,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "RBI नियम, 1930 हेल्पलाइन आणि तक्रार",
     otherTitle: "इतर अडचण / समस्या",
     otherDesc: "परिस्थिती सांगा, योग्य मार्ग समजून घ्या",
+    clarifyTitle: "परिस्थिती स्पष्ट करा (तपासणी)",
+    clarifySubtitle: "योग्य आणि तात्काळ मार्गदर्शनासाठी कृपया खात्री करा:",
+    clarifyVoiceHint: "बोला किंवा खालील पर्यायावर टॅप करा",
     doneNext: "झाले, पुढचे पाऊल",
     repeat: "पुन्हा ऐका",
     cantDoThis: "हे मला जमत नाहीये",
@@ -221,6 +246,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "पर्यायी मदत",
     stuckPrompt: "जर तुम्ही हे पाऊल पूर्ण करू शकत नसाल:",
     understood: "समजले",
+    stepWord: "पाऊल",
+    ofWord: "पैकी",
     incidentAccident: "रस्ता अपघात",
     incidentPhone: "फोन चोरी",
     incidentUpi: "बँक फसवणूक",
@@ -246,6 +273,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "আরবিআই সুরক্ষা, 1930 হেল্পলাইন ও রিফান্ড",
     otherTitle: "অন্যান্য জরুরি অবস্থা",
     otherDesc: "পরিস্থিতি বলুন, সঠিক পদক্ষেপ জানুন",
+    clarifyTitle: "পরিস্থিতি স্পষ্ট করুন (তদন্ত)",
+    clarifySubtitle: "সঠিক ও দ্রুত নির্দেশনার জন্য অনুগ্রহ করে নিশ্চিত করুন:",
+    clarifyVoiceHint: "কথা বলুন অথবা নিচের বিকল্পে স্পর্শ করুন",
     doneNext: "হয়ে গেছে, পরবর্তী পদক্ষেপ",
     repeat: "আবার শুনুন",
     cantDoThis: "আমি এটা করতে পারছি না",
@@ -259,6 +289,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "বিকল্প সহায়তা",
     stuckPrompt: "আপনি যদি এই পদক্ষেপটি করতে না পারেন:",
     understood: "বুঝেছি",
+    stepWord: "পদক্ষেপ",
+    ofWord: "এর",
     incidentAccident: "সড়ক দুর্ঘটনা",
     incidentPhone: "ফোন চুরি",
     incidentUpi: "আর্থিক জালিয়াতি",
@@ -284,6 +316,9 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     upiDesc: "RBI சட்டம், 1930 உதவி எண் மற்றும் பணம் மீட்பு",
     otherTitle: "வேறு அவசர உதவி",
     otherDesc: "நிலையைக் கூறி வழிகாட்டுதலைப் பெறுங்கள்",
+    clarifyTitle: "நிலையை தெளிவுபடுத்துங்கள் (விசாரணை)",
+    clarifySubtitle: "துல்லியமான வழிகாட்டுதலுக்கு தயவுசெய்து உறுதிப்படுத்தவும்:",
+    clarifyVoiceHint: "பேசுங்கள் அல்லது கீழே உள்ள விருப்பத்தைத் தொடவும்",
     doneNext: "முடிந்தது, அடுத்த படி",
     repeat: "மீண்டும் கேளுங்கள்",
     cantDoThis: "என்னால் இதை செய்ய முடியவில்லை",
@@ -297,6 +332,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stuckTitle: "மாற்று உதவி",
     stuckPrompt: "இந்த படியை உங்களால் முடிக்க முடியாவிட்டால்:",
     understood: "புரிந்தது",
+    stepWord: "படி",
+    ofWord: "இல்",
     incidentAccident: "சாலை விபத்து",
     incidentPhone: "போன் திருடு",
     incidentUpi: "வங்கி மோசடி",
@@ -305,7 +342,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
 };
 
 export default function Home() {
-  const [screen, setScreen] = useState<"home" | "guidance" | "record">("home");
+  const [screen, setScreen] = useState<"home" | "clarify" | "guidance" | "record">("home");
   const [lang, setLang] = useState<LangKey>("hinglish");
   const [showLangMenu, setShowLangMenu] = useState<boolean>(false);
 
@@ -355,7 +392,7 @@ export default function Home() {
     }
   };
 
-  // Web Speech Recognition Setup with Auto-Silence Trigger (No Enter button needed!)
+  // Web Speech Recognition Setup with Auto-Silence Trigger
   useEffect(() => {
     if (typeof window !== "undefined") {
       const SpeechRec =
@@ -376,10 +413,9 @@ export default function Home() {
             setInputText(spoken);
             currentTranscriptRef.current = spoken;
 
-            // Reset silence timer on every spoken token
             if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
 
-            // If user paused speaking for 1.3 seconds, automatically submit!
+            // Auto-submit after 1.3s pause
             silenceTimerRef.current = setTimeout(() => {
               try {
                 recog.stop();
@@ -406,23 +442,24 @@ export default function Home() {
     }
   }, [lang, t.speechCode]);
 
-  // Comprehensive SpeechSynthesis Voice Loader
+  // Exact localized speech engine matching language
   const speak = (textToSpeak: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !textToSpeak) return;
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.lang = t.speechCode;
-    utterance.rate = 0.92; // Calm, panic-friendly pacing
+    utterance.rate = 0.90;
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
     if (voices && voices.length > 0) {
       const langPrefix = t.speechCode.split("-")[0];
       const match =
-        voices.find((v) => v.lang === t.speechCode) ||
-        voices.find((v) => v.lang.startsWith(langPrefix)) ||
-        voices.find((v) => v.lang.includes("en-IN"));
+        voices.find((v) => v.lang.toLowerCase() === t.speechCode.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+        voices.find((v) => v.name.toLowerCase().includes(langPrefix)) ||
+        voices.find((v) => v.lang.includes("hi-IN") || v.lang.includes("en-IN"));
       if (match) utterance.voice = match;
     }
 
@@ -440,52 +477,89 @@ export default function Home() {
     }
   };
 
+  // Helper to extract localized question for clarification
+  const getClarifyQuestion = (inc: GuidanceResponse | null) => {
+    if (!inc) return t.clarifySubtitle;
+    if (lang === "mr") return inc.question_mr || inc.question_hi || inc.question || t.clarifySubtitle;
+    if (lang === "hi") return inc.question_hi || inc.question || t.clarifySubtitle;
+    if (lang === "hinglish") return inc.question_hinglish || inc.question_hi || inc.question || t.clarifySubtitle;
+    if (lang === "bn") return inc.question_bn || inc.question_hi || inc.question || t.clarifySubtitle;
+    if (lang === "ta") return inc.question_ta || inc.question || t.clarifySubtitle;
+    return inc.question || t.clarifySubtitle;
+  };
+
   // Helper to extract localized text from PlaybookStep respecting current UI display language
   const getStepText = (step: PlaybookStep | undefined, fallback: string) => {
-    if (!step) return fallback;
-    if (lang === "hinglish") return step.instruction_hinglish || step.instruction_hi || step.instruction || fallback;
-    if (lang === "hi") return step.instruction_hi || step.instruction || fallback;
-    if (lang === "mr") return step.instruction_mr || step.instruction_hi || step.instruction || fallback;
-    if (lang === "bn") return step.instruction_bn || step.instruction_hi || step.instruction || fallback;
-    if (lang === "ta") return step.instruction_ta || step.instruction_hi || step.instruction || fallback;
-    return step.instruction || fallback;
+    if (lang === "mr") {
+      if (step?.instruction_mr) return step.instruction_mr;
+      if (incident?.message_mr) return incident.message_mr;
+      if (step?.instruction_hi) return step.instruction_hi;
+      return step?.instruction || incident?.message || fallback;
+    }
+    if (lang === "hi") {
+      if (step?.instruction_hi) return step.instruction_hi;
+      if (incident?.message_hi) return incident.message_hi;
+      return step?.instruction || incident?.message || fallback;
+    }
+    if (lang === "hinglish") {
+      if (step?.instruction_hinglish) return step.instruction_hinglish;
+      if (incident?.message_hinglish) return incident.message_hinglish;
+      if (step?.instruction_hi) return step.instruction_hi;
+      return step?.instruction || incident?.message || fallback;
+    }
+    if (lang === "bn") {
+      if (step?.instruction_bn) return step.instruction_bn;
+      if (incident?.message_bn) return incident.message_bn;
+      if (step?.instruction_hi) return step.instruction_hi;
+      return step?.instruction || incident?.message || fallback;
+    }
+    if (lang === "ta") {
+      if (step?.instruction_ta) return step.instruction_ta;
+      if (incident?.message_ta) return incident.message_ta;
+      return step?.instruction || incident?.message || fallback;
+    }
+    return step?.instruction || incident?.message || fallback;
   };
 
   const getStepTitle = (step: PlaybookStep | undefined, fallback: string) => {
-    if (!step) return fallback;
-    if (lang === "hinglish") return step.title_hinglish || step.title_hi || step.title || fallback;
-    if (lang === "hi") return step.title_hi || step.title || fallback;
-    if (lang === "mr") return step.title_mr || step.title_hi || step.title || fallback;
-    if (lang === "bn") return step.title_bn || step.title_hi || step.title || fallback;
-    if (lang === "ta") return step.title_ta || step.title_hi || step.title || fallback;
-    return step.title || fallback;
+    if (lang === "mr") return step?.title_mr || step?.title_hi || step?.title || fallback;
+    if (lang === "hi") return step?.title_hi || step?.title || fallback;
+    if (lang === "hinglish") return step?.title_hinglish || step?.title_hi || step?.title || fallback;
+    if (lang === "bn") return step?.title_bn || step?.title_hi || step?.title || fallback;
+    if (lang === "ta") return step?.title_ta || step?.title || fallback;
+    return step?.title || fallback;
   };
 
   const getStepWarning = (step: PlaybookStep | undefined) => {
     if (!step) return null;
-    if (lang === "hinglish") return step.safety_warning_hinglish || step.safety_warning_hi || step.safety_warning;
-    if (lang === "hi") return step.safety_warning_hi || step.safety_warning;
     if (lang === "mr") return step.safety_warning_mr || step.safety_warning_hi || step.safety_warning;
+    if (lang === "hi") return step.safety_warning_hi || step.safety_warning;
+    if (lang === "hinglish") return step.safety_warning_hinglish || step.safety_warning_hi || step.safety_warning;
     if (lang === "bn") return step.safety_warning_bn || step.safety_warning_hi || step.safety_warning;
-    if (lang === "ta") return step.safety_warning_ta || step.safety_warning_hi || step.safety_warning;
+    if (lang === "ta") return step.safety_warning_ta || step.safety_warning;
     return step.safety_warning;
   };
 
   const getStepStuckAlternative = (step: PlaybookStep | undefined) => {
     if (!step) return t.stuckPrompt;
-    if (lang === "hinglish") return step.stuck_alternative_hinglish || step.stuck_alternative_hi || step.stuck_alternative;
+    if (lang === "mr") return step.stuck_alternative_mr || step.stuck_alternative_hi || step.stuck_alternative;
     if (lang === "hi") return step.stuck_alternative_hi || step.stuck_alternative;
-    if (lang === "mr") return step.stuck_alternative_mr || step.stuck_alternative;
-    if (lang === "bn") return step.stuck_alternative_bn || step.stuck_alternative;
+    if (lang === "hinglish") return step.stuck_alternative_hinglish || step.stuck_alternative_hi || step.stuck_alternative;
+    if (lang === "bn") return step.stuck_alternative_bn || step.stuck_alternative_hi || step.stuck_alternative;
     if (lang === "ta") return step.stuck_alternative_ta || step.stuck_alternative;
     return step.stuck_alternative || step.stuck_alternative_hi;
   };
 
-  // Start Incident — Auto-submit without Enter button
+  // Start Incident — Handles auto clarification
   const triggerAutoSubmission = (phrase: string) => {
     if (!phrase || !phrase.trim() || isLoading) return;
     currentTranscriptRef.current = "";
-    handleStartIncident(phrase.trim());
+
+    if (screen === "clarify") {
+      handleAnswerClarification(phrase.trim());
+    } else {
+      handleStartIncident(phrase.trim());
+    }
   };
 
   const handleStartIncident = async (phrase: string) => {
@@ -509,13 +583,49 @@ export default function Home() {
 
       const data: GuidanceResponse = await res.json();
       setIncident(data);
+
+      // If clarifying triage question needed, show clarify screen
+      if (data.clarification_needed) {
+        setScreen("clarify");
+        const questionToRead = getClarifyQuestion(data);
+        setTimeout(() => speak(questionToRead), 200);
+      } else {
+        setScreen("guidance");
+        const textToRead = getStepText(data.current_step_data, data.message);
+        setTimeout(() => speak(textToRead), 200);
+      }
+    } catch (err) {
+      alert("Network error connecting to NIRNAY backend.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle Clarification Answer (Voice or Chip Click)
+  const handleAnswerClarification = async (answer: string) => {
+    if (!incident || !answer.trim()) return;
+    setIsLoading(true);
+    stopSpeaking();
+    try {
+      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/clarify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: answer.trim() }),
+      });
+
+      if (!res.ok) {
+        alert("Failed to confirm answer.");
+        return;
+      }
+
+      const data: GuidanceResponse = await res.json();
+      setIncident(data);
       setScreen("guidance");
 
-      // Spoken guidance with empathetic tone
       const textToRead = getStepText(data.current_step_data, data.message);
       setTimeout(() => speak(textToRead), 200);
     } catch (err) {
-      alert("Network error connecting to NIRNAY backend.");
+      console.error(err);
     } finally {
       setIsLoading(false);
     }
@@ -646,7 +756,7 @@ export default function Home() {
     }
   };
 
-  // Mic Toggle with live auto-detection
+  // Mic Toggle
   const toggleListening = () => {
     if (!speechRecognition) {
       setShowTypeInput(true);
@@ -701,6 +811,15 @@ export default function Home() {
       default:
         return t.incidentOther;
     }
+  };
+
+  // Extract localized clarification options
+  const getClarificationOptions = () => {
+    if (!incident) return [];
+    if (incident.clarification_options_localized && incident.clarification_options_localized[lang]) {
+      return incident.clarification_options_localized[lang];
+    }
+    return incident.clarification_options || [];
   };
 
   return (
@@ -858,7 +977,7 @@ export default function Home() {
               )}
             </div>
 
-            {/* Visual Media Cards (Pictorial Scenes for Immediate One-Tap Decision) */}
+            {/* Visual Media Cards */}
             <div>
               <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2 text-center">
                 {t.cardsTitle}
@@ -871,6 +990,8 @@ export default function Home() {
                     handleStartIncident(
                       lang === "en"
                         ? "Road accident emergency"
+                        : lang === "mr"
+                        ? "रस्त्यावर अपघात झाला आहे, तातडीने मदत हवी आहे"
                         : "सड़क पर एक्सीडेंट हो गया है, तुरंत मदद चाहिए"
                     )
                   }
@@ -895,6 +1016,8 @@ export default function Home() {
                     handleStartIncident(
                       lang === "en"
                         ? "My phone was stolen, block SIM and UPI"
+                        : lang === "mr"
+                        ? "माझा फोन चोरीला गेला आहे किंवा हरवला आहे"
                         : "मेरा फोन चोरी या गुम हो गया है, सिम और यूपीआई बंद करना है"
                     )
                   }
@@ -919,6 +1042,8 @@ export default function Home() {
                     handleStartIncident(
                       lang === "en"
                         ? "Unauthorized money debited from bank account"
+                        : lang === "mr"
+                        ? "माझ्या बँक खात्यातून अनधिकृतपणे पैसे कापले गेले आहेत"
                         : "मेरे खाते से पैसे कट गए हैं, बिना मेरी अनुमति के फ्रॉड हुआ है"
                     )
                   }
@@ -943,6 +1068,8 @@ export default function Home() {
                     handleStartIncident(
                       lang === "en"
                         ? "Need emergency guidance for unexpected situation"
+                        : lang === "mr"
+                        ? "मला तातडीची मदत आणि मार्गदर्शन हवे आहे"
                         : "मुझे किसी आपातकालीन स्थिति में तुरंत मार्गदर्शन चाहिए"
                     )
                   }
@@ -966,6 +1093,115 @@ export default function Home() {
         )}
 
         {/* ============================================================== */}
+        {/* SCREEN: CLARIFICATION TRIAGE (Feel the Human Touch!)           */}
+        {/* ============================================================== */}
+        {screen === "clarify" && incident && (
+          <div className="p-6 flex-1 flex flex-col justify-between animate-in fade-in">
+            <div>
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+                <button
+                  onClick={() => setScreen("home")}
+                  className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-800"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Home</span>
+                </button>
+                <span className="text-xs font-bold text-neutral-700">
+                  {t.clarifyTitle}
+                </span>
+                <div className="w-10"></div>
+              </div>
+
+              {/* Empathetic AI Reassurance */}
+              <div className="mt-5 p-3.5 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-start gap-2.5">
+                <MessageCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-blue-950 font-medium leading-relaxed">
+                  {t.greetingComfort}
+                </p>
+              </div>
+
+              {/* The Key Clarifying Question */}
+              <div className="mt-6 mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
+                    {t.clarifySubtitle}
+                  </span>
+                  {isSpeaking ? (
+                    <button
+                      onClick={stopSpeaking}
+                      className="text-[10px] text-blue-600 font-bold flex items-center gap-1 animate-pulse"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>Speaking...</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => speak(getClarifyQuestion(incident))}
+                      className="p-1 rounded-full text-neutral-400 hover:text-neutral-700"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <h2 className="text-xl md:text-2xl font-black text-neutral-900 leading-snug">
+                  {getClarifyQuestion(incident)}
+                </h2>
+              </div>
+
+              {/* One-Tap Response Chips */}
+              <div className="mt-5 space-y-2">
+                <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider block">
+                  Tap to confirm:
+                </span>
+                <div className="flex flex-col gap-2">
+                  {getClarificationOptions().map((opt, i) => (
+                    <button
+                      key={i}
+                      onClick={() => handleAnswerClarification(opt)}
+                      disabled={isLoading}
+                      className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 hover:border-blue-400 text-left text-xs font-bold text-neutral-900 shadow-2xs transition-all active:scale-[0.99] flex items-center justify-between group"
+                    >
+                      <span>{opt}</span>
+                      <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-blue-600 transition-colors" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Voice Input for Hands-free Answer */}
+            <div className="pt-6 border-t border-neutral-100 flex flex-col items-center">
+              <button
+                onClick={toggleListening}
+                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-95 ${
+                  isListening
+                    ? "bg-red-500 text-white animate-pulse ring-4 ring-red-200"
+                    : "bg-blue-600 hover:bg-blue-700 text-white"
+                }`}
+                title="Speak answer"
+              >
+                {isListening ? (
+                  <MicOff className="w-7 h-7" />
+                ) : (
+                  <Mic className="w-7 h-7" />
+                )}
+              </button>
+              <p className="text-[11px] text-neutral-500 font-medium mt-2 text-center">
+                {isListening ? t.listeningText : t.clarifyVoiceHint}
+              </p>
+
+              {inputText && (
+                <p className="text-xs font-semibold text-blue-700 mt-2 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
+                  &ldquo;{inputText}&rdquo;
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
         {/* SCREEN 2: GUIDANCE (One Screen, One Step, Minimal Text)        */}
         {/* ============================================================== */}
         {screen === "guidance" && incident && (
@@ -983,8 +1219,9 @@ export default function Home() {
 
                 <div className="text-center">
                   <span className="text-xs font-bold text-neutral-700">
-                    {getIncidentHeaderTitle()} — step {incident.current_step} of{" "}
-                    {incident.total_steps}
+                    {incident.total_steps <= 1
+                      ? getIncidentHeaderTitle()
+                      : `${getIncidentHeaderTitle()} — ${t.stepWord} ${incident.current_step} ${t.ofWord} ${incident.total_steps}`}
                   </span>
                 </div>
 
@@ -1006,7 +1243,7 @@ export default function Home() {
               <div className="mt-6 mb-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-blue-600 uppercase tracking-wide">
-                    Step {incident.current_step}
+                    {t.stepWord} {incident.current_step}
                   </span>
 
                   {/* Active Voice Playing Indicator with One-Tap Mute */}
@@ -1017,7 +1254,7 @@ export default function Home() {
                       title="Mute voice"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>Speaking... (Tap to stop)</span>
+                      <span>Speaking...</span>
                     </button>
                   ) : (
                     <button
@@ -1198,7 +1435,7 @@ export default function Home() {
                 )}
               </div>
 
-              {/* Photos Gallery (If any attached) */}
+              {/* Photos Gallery */}
               {incident.photos && incident.photos.length > 0 && (
                 <div className="mb-4">
                   <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider block mb-1.5">
@@ -1218,9 +1455,8 @@ export default function Home() {
               )}
             </div>
 
-            {/* Bottom Actions: Add Photo | Edit | Create Draft | Delete */}
+            {/* Bottom Actions */}
             <div className="space-y-2.5 pt-4">
-              {/* Row 1: Add photo | Edit */}
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="file"
@@ -1246,7 +1482,6 @@ export default function Home() {
                 </button>
               </div>
 
-              {/* Row 2: Create complaint draft */}
               <button
                 onClick={handleCreateDraft}
                 className="w-full py-3 px-4 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900 font-black text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
@@ -1255,7 +1490,6 @@ export default function Home() {
                 <span>{t.createDraft}</span>
               </button>
 
-              {/* Row 3: Delete record (Red outline button) */}
               <button
                 onClick={handleDeleteRecord}
                 className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 font-bold text-xs text-center transition-colors"
