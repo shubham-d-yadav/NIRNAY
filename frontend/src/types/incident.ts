@@ -62,7 +62,16 @@ export interface GuidanceResponse {
   message_ta?: string;
   spoken_message: string;
   incident_id: string;
-  incident_type: "financial_fraud" | "lost_phone" | "road_accident" | "general_guidance" | "unknown";
+  incident_type:
+    | "financial_fraud"
+    | "lost_phone"
+    | "road_accident"
+    | "device_lockout"
+    | "cyber_harassment"
+    | "lost_documents"
+    | "medical_emergency"
+    | "general_guidance"
+    | "unknown";
   urgency: "emergency" | "urgent" | "normal" | "unclear";
   detected_language: string;
   confirmed_facts: Record<string, any>;

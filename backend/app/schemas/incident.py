@@ -9,6 +9,10 @@ class IncidentType(str, Enum):
     FINANCIAL_FRAUD = "financial_fraud"
     LOST_PHONE = "lost_phone"
     ROAD_ACCIDENT = "road_accident"
+    DEVICE_LOCKOUT = "device_lockout"
+    CYBER_HARASSMENT = "cyber_harassment"
+    LOST_DOCUMENTS = "lost_documents"
+    MEDICAL_EMERGENCY = "medical_emergency"
     GENERAL_GUIDANCE = "general_guidance"
     UNKNOWN = "unknown"
 

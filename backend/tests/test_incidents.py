@@ -149,3 +149,60 @@ def test_unclear_clarification_never_returns_zero_steps():
     assert clarified.current_step_data is not None
     assert clarified.current_step_data.instruction_mr is not None
 
+
+def test_forgot_phone_password_with_nukta_accuracy():
+    # Exact voice transcript from user screenshot (with Devanagari nukta फ़ोन)
+    text = "मैं अपना फ़ोन नंबर भूल मतलब फ़ोन का पासवर्ड भूल गया हूँ"
+    res = IncidentEngine.process_initial_statement(text, preferred_language="hinglish")
+
+    assert res.incident_type == IncidentType.DEVICE_LOCKOUT
+    assert res.urgency == UrgencyLevel.NORMAL
+    assert res.clarification_needed is False
+    assert res.total_steps == 3
+    assert "screen lock" in res.message.lower() or "upi pin" in res.message.lower()
+    assert "crowded" not in res.message.lower()
+    assert "bheed" not in (res.message_hinglish or "").lower()
+
+
+def test_extended_domain_accuracy_and_detail_upgrade():
+    cyber = IncidentEngine.process_initial_statement(
+        "Mera Instagram account hack ho gaya aur koi blackmail kar raha hai",
+        preferred_language="hinglish"
+    )
+    assert cyber.incident_type == IncidentType.CYBER_HARASSMENT
+    assert cyber.urgency == UrgencyLevel.URGENT
+    assert cyber.clarification_needed is False
+
+    docs = IncidentEngine.process_initial_statement(
+        "Mera purse aur Aadhaar card gum ho gaya",
+        preferred_language="hinglish"
+    )
+    assert docs.incident_type == IncidentType.LOST_DOCUMENTS
+    assert docs.urgency == UrgencyLevel.NORMAL
+
+    med = IncidentEngine.process_initial_statement(
+        "Papa ko chest pain aur saans lene me dikkat ho rahi hai",
+        preferred_language="hinglish"
+    )
+    assert med.incident_type == IncidentType.MEDICAL_EMERGENCY
+    assert med.urgency == UrgencyLevel.EMERGENCY
+    assert med.requires_emergency_escalation is True
+
+    # Vague initial -> add_user_detail upgrades UNKNOWN to exact playbook
+    vague = IncidentEngine.process_initial_statement("Madad chahiye", preferred_language="hinglish")
+    assert vague.incident_type == IncidentType.UNKNOWN
+    state = IncidentState(
+        incident_id="test-upgrade-1",
+        incident_type=vague.incident_type,
+        urgency=vague.urgency,
+        preferred_language="hinglish",
+        detected_language=vague.detected_language,
+        original_transcript="Madad chahiye",
+        current_step=1,
+    )
+    upgraded = IncidentEngine.add_user_detail(state, "Phone ka password bhool gaya")
+    assert upgraded.incident_type == IncidentType.DEVICE_LOCKOUT
+    assert upgraded.current_step_data is not None
+    assert "UPI PIN" in (upgraded.current_step_data.instruction_hinglish or "")
+
+

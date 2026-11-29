@@ -135,9 +135,12 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
   categoryLabel,
   labels,
 }) => {
-  const initialStatement = incident.confirmed_facts?.initial_statement;
+  const initialStatement = String(incident.confirmed_facts?.initial_statement || "").trim();
   const confirmedEntries = Object.entries(incident.confirmed_facts || {}).filter(
-    ([k]) => k !== "initial_statement"
+    ([k, v]) =>
+      k !== "initial_statement" &&
+      String(v || "").trim().length > 0 &&
+      String(v || "").trim() !== initialStatement
   );
   const uncertainEntries = Object.entries(incident.uncertain_facts || {});
 

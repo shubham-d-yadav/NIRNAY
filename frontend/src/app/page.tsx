@@ -1459,6 +1459,14 @@ export default function Home() {
         return t.incidentPhone;
       case "financial_fraud":
         return t.incidentUpi;
+      case "device_lockout":
+        return "Phone Lock / Password";
+      case "cyber_harassment":
+        return "Account Security / Cyber";
+      case "lost_documents":
+        return "Lost Wallet / Documents";
+      case "medical_emergency":
+        return "Medical Emergency";
       case "general_guidance":
         return t.casualHeader;
       default:
@@ -1468,10 +1476,13 @@ export default function Home() {
 
   const getTopCallAction = () => {
     if (!incident) return null;
-    if (incident.incident_type === "road_accident") {
+    if (incident.incident_type === "road_accident" || incident.incident_type === "medical_emergency") {
       return { label: "Call 112", tel: "112" };
     }
     if (incident.incident_type === "financial_fraud" && incident.current_step === 2) {
+      return { label: "Call 1930", tel: "1930" };
+    }
+    if (incident.incident_type === "cyber_harassment" && incident.current_step === 3) {
       return { label: "Call 1930", tel: "1930" };
     }
     if (incident.incident_type === "lost_phone") {

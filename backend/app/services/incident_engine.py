@@ -25,9 +25,18 @@ class IncidentEngine:
     """
 
     @classmethod
+    def _normalize_text(cls, text: str) -> str:
+        """
+        Normalizes Devanagari nukta characters (e.g. फ़ोन -> फोन, फ़्रॉड -> फ्रॉड),
+        collapses whitespace, and lowercases ASCII text so speech transcripts match reliably.
+        """
+        no_nukta = text.replace("\u093c", "")
+        return re.sub(r"\s+", " ", no_nukta).strip().lower()
+
+    @classmethod
     def detect_language(cls, text: str) -> str:
         clean = text.strip()
-        lower = clean.lower()
+        norm = cls._normalize_text(clean)
 
         # Check Bengali script
         if re.search(r"[\u0980-\u09FF]", clean):
@@ -42,27 +51,27 @@ class IncidentEngine:
             marathi_devanagari = [
                 "आहे", "आहेस", "काय", "हरवला", "झाला", "झाली", "मदत", "अपघात",
                 "माझा", "माझी", "पैसे", "गेले", "नाही", "नाहीये", "होते", "करा", "करू",
-                "कसा", "कशी", "विचारतो", "तुला", "मला", "तुम्ही", "सांगा", "रे", "कुठे"
+                "कसा", "कशी", "विचारतो", "तुला", "मला", "तुम्ही", "सांगा", "रे", "कुठे", "विसरलो"
             ]
-            if any(w in clean for w in marathi_devanagari):
+            if any(w in norm for w in marathi_devanagari):
                 return "mr-IN"
             return "hi-IN"
 
         # Check Romanized Marathi
         marathi_roman = [
             "aahe", "aahes", "kay", "haravla", "jhala", "jhali", "madat", "apghat",
-            "maza", "mazi", "chorila", "fasavnuk", "kasa", "kashi", "tula", "mala"
+            "maza", "mazi", "chorila", "fasavnuk", "kasa", "kashi", "tula", "mala", "visarlo"
         ]
-        if any(re.search(rf"\b{re.escape(w)}\b", lower) for w in marathi_roman):
+        if any(re.search(rf"\b{re.escape(w)}\b", norm) for w in marathi_roman):
             return "mr-IN"
 
         # Check Hinglish keywords
         hinglish_words = [
             "paise", "mera", "mere", "meri", "kya", "hua", "nahi", "kat", "chori",
             "gaya", "hai", "bataiye", "boliye", "shikayat", "gaadi", "kaise", "kaisa",
-            "yaar", "bhai", "haan", "hoon", "hu", "batao", "madad", "karu"
+            "yaar", "bhai", "haan", "hoon", "hu", "batao", "madad", "karu", "bhool", "bhul"
         ]
-        if any(re.search(rf"\b{re.escape(w)}\b", lower) for w in hinglish_words):
+        if any(re.search(rf"\b{re.escape(w)}\b", norm) for w in hinglish_words):
             return "hi-IN"
 
         return "en-IN"
@@ -71,15 +80,18 @@ class IncidentEngine:
     def _classify_casual_intent(cls, text: str) -> Optional[str]:
         """Detects non-emergency casual chat, greetings, identity questions, or thanks."""
         clean = text.strip()
-        lower = clean.lower()
+        norm = cls._normalize_text(clean)
 
         emergency_cue = any(
-            w in lower or w in clean for w in [
+            w in norm for w in [
                 "accident", "chori", "fraud", "haravla", "apghat", "paise", "phone",
                 "mobile", "injured", "injury", "blood", "bleeding", "ambulance",
                 "police", "hospital", "scam", "otp", "transaction", "debit", "takkar",
+                "password", "passcode", "pin", "lock", "bhool", "bhul", "forgot", "forget",
+                "hack", "blackmail", "wallet", "aadhaar", "chest pain",
                 "दुर्घटना", "अपघात", "चोरी", "पैसे", "हरवला", "फ्रॉड", "फसवणूक",
-                "मदत हवी", "मदद चाहिए", "आपातकाल", "जखमी", "घायल",
+                "फोन", "पासवर्ड", "भूल", "पिन", "लॉक", "हैक", "ब्लैकमेल",
+                "मदत हवी", "मदद चाहिए", "आपातकाल", "जखमी", "घायल", "अस्पताल",
                 "விபத்து", "போன்", "மோசடி", "দুর্ঘটনা", "টাকা", "চুরি"
             ]
         )
@@ -95,7 +107,7 @@ class IncidentEngine:
             "কেমন আছেন", "কেমন আছো", "ভালো আছো",
             "எப்படி இருக்கீங்க", "நலமா"
         ]
-        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in how_are_you_phrases):
+        if any((re.search(rf"\b{re.escape(p)}\b", norm) if p.isascii() else p in norm) for p in how_are_you_phrases):
             return "how_are_you"
 
         who_phrases = [
@@ -104,7 +116,7 @@ class IncidentEngine:
             "तू कोण", "तुम्ही कोण", "आप कौन", "तुम कौन", "क्या कर सकते", "काय करू शकतो",
             "तुझं नाव काय", "your name"
         ]
-        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in who_phrases):
+        if any((re.search(rf"\b{re.escape(p)}\b", norm) if p.isascii() else p in norm) for p in who_phrases):
             return "who_are_you"
 
         thanks_phrases = [
@@ -112,7 +124,7 @@ class IncidentEngine:
             "ok bye", "bye", "good bye", "goodbye", "take care",
             "धन्यवाद", "शुक्रिया", "आभारी", "நன்றி", "ধন্যবাদ"
         ]
-        if any((re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean) for p in thanks_phrases):
+        if any((re.search(rf"\b{re.escape(p)}\b", norm) if p.isascii() else p in norm) for p in thanks_phrases):
             return "thanks"
 
         greeting_phrases = [
@@ -124,9 +136,9 @@ class IncidentEngine:
             "नमस्ते", "नमस्कार", "हॅलो", "हाय", "हेलो", "मजा", "मस्ती", "काय करतोस",
             "নমস্কার", "হ্যালো", "வணக்கம்"
         ]
-        word_count = len(clean.split())
+        word_count = len(norm.split())
         if word_count <= 12 and any(
-            (re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else p in clean)
+            (re.search(rf"\b{re.escape(p)}\b", norm) if p.isascii() else p in norm)
             for p in greeting_phrases
         ):
             return "banter"
@@ -136,27 +148,11 @@ class IncidentEngine:
     @classmethod
     def classify_incident(cls, text: str) -> IncidentType:
         clean = text.strip()
-        lower = clean.lower()
+        norm = cls._normalize_text(clean)
 
         if cls._classify_casual_intent(clean) is not None:
             return IncidentType.GENERAL_GUIDANCE
 
-        # 1. Road Accident Keywords
-        accident_kws = [
-            "accident", "injured", "injury", "blood", "bleeding", "chot", "ghayal",
-            "collision", "hit and run", "takkar", "takra", "gaadi accident", "apghat",
-            "khiti", "vibaththu", "casualty", "crash", "thok", "bike gir", "car crash",
-            "ambulance", "aag lag", "fire", "unconscious", "behosh",
-            "अपघात", "दुर्घटना", "घायल", "चोट", "जखमी", "रक्त", "खून", "आग",
-            "गाडी अपघात", "रस्ता अपघात", "धडक",
-            "maa ka accident", "papa ka accident", "bhai ka accident",
-            "meri maa accident", "mere papa accident",
-            "விபத்து", "காயம்", "ரத்தம்", "দুর্ঘটনা", "আহত"
-        ]
-        if any(w in lower or w in clean for w in accident_kws):
-            return IncidentType.ROAD_ACCIDENT
-
-        # 2. Lost / Stolen Phone Keywords
         phone_indicators = [
             "phone", "mobile", "handset", "device", "sim", "smartphone", "iphone",
             "android", "फोन", "मोबाईल", "मोबाइल", "போன்", "கைபேசி", "ফোন"
@@ -164,43 +160,107 @@ class IncidentEngine:
         loss_indicators = [
             "missing", "lost", "stolen", "chori", "kho gaya", "kho gayi",
             "gir gaya", "haravla", "tholaithuvittathu", "snatched", "pickpocket",
-            "हरवला", "चोरी", "खो गया", "தொலைந்து", "காணவில்லை",
+            "हरवला", "चोरी", "खो गया", "खो गई", "गुम", "தொலைந்து", "காணவில்லை",
             "चोरीला गेला", "नाही सापडत", "gum ho gaya", "gum gaya",
             "nahi mila", "nahi mil raha", "nahi sapat",
-            "চুরি", "হারিয়ে গেছে",
+            "চুরি", "হারিয়ে গেছে"
         ]
+        has_phone = any(w in norm for w in phone_indicators)
+        has_loss = any(w in norm for w in loss_indicators)
 
-        has_phone = any(w in lower or w in clean for w in phone_indicators)
-        has_loss = any(w in lower or w in clean for w in loss_indicators)
+        # 1. Device Lockout / Forgot Password / PIN / Pattern (CHECK BEFORE LOST_PHONE!)
+        lock_creds = [
+            "password", "passcode", "passward", "pin", "pattern", "lock", "unlock",
+            "screen lock", "face lock", "fingerprint", "apple id", "icloud",
+            "पासवर्ड", "पासवॉर्ड", "पिन", "पैटर्न", "लॉक", "अनलॉक", "कोड",
+            "পাসওয়ার্ড", "লক", "கடவுச்சொல்"
+        ]
+        forgot_cues = [
+            "forgot", "forget", "bhool", "bhul", "visar", "locked out", "kholna",
+            "khul nahi", "open nahi", "reset", "recover", "yaad nahi",
+            "भूल", "विसर", "खुल नहीं", "लॉक हो", "अनलॉक", "कैसे खोलें", "कसे उघडायचे",
+            "ভুলে", "মறந்து"
+        ]
+        has_cred = any(w in norm for w in lock_creds)
+        has_forgot = any(w in norm for w in forgot_cues)
+        if has_cred and (has_forgot or has_phone) and not has_loss:
+            return IncidentType.DEVICE_LOCKOUT
+        if any(w in norm for w in ["forgot password", "forgot my password", "password bhool", "password bhul", "पासवर्ड भूल", "पिन भूल", "लॉक हो गया"]):
+            return IncidentType.DEVICE_LOCKOUT
 
+        # 2. Road Accident Keywords
+        accident_kws = [
+            "accident", "injured", "injury", "blood", "bleeding", "chot", "ghayal",
+            "collision", "hit and run", "takkar", "takra", "gaadi accident", "apghat",
+            "khiti", "vibaththu", "casualty", "crash", "thok", "bike gir", "car crash",
+            "aag lag", "fire", "अपघात", "दुर्घटना", "घायल", "चोट", "जखमी", "रक्त", "खून", "आग",
+            "गाडी अपघात", "रस्ता अपघात", "धडक",
+            "maa ka accident", "papa ka accident", "bhai ka accident",
+            "meri maa accident", "mere papa accident",
+            "விபத்து", "காயம்", "ரத்தம்", "দুর্ঘটনা", "আহত"
+        ]
+        if any(w in norm for w in accident_kws):
+            return IncidentType.ROAD_ACCIDENT
+
+        # 3. Medical & Health Emergency Keywords
+        medical_kws = [
+            "medical emergency", "ambulance", "chest pain", "heart attack", "breathing",
+            "unconscious", "behosh", "seizure", "poison", "burn", "fracture", "fainted",
+            "doctor chahiye", "hospital", "tabiyat kharab", "chakkar aa",
+            "सांस", "बेहोश", "सीने में दर्द", "एम्बुलेंस", "हॉस्पिटल", "अस्पताल", "रुग्णालय",
+            "जल गया", "जहर", "दिल का दौरा", "तबीयत", "अस्वस्थ",
+            "অ্যাম্বুলেন্স", "மருத்துவமனை"
+        ]
+        if any(w in norm for w in medical_kws):
+            return IncidentType.MEDICAL_EMERGENCY
+
+        # 4. Cyber Harassment / Account Hacked / Blackmail
+        cyber_harass_kws = [
+            "blackmail", "extortion", "sextortion", "harass", "harassment", "cyberbully",
+            "account hack", "instagram hack", "whatsapp hack", "facebook hack", "gmail hack",
+            "id hack", "fake profile", "fake account", "morphed", "threat", "dhamki",
+            "ब्लैकमेल", "हैक", "धमकी", "फेक अकाउंट", "बदनाम", "হ্যাক", "হুমকি", "மிரட்டல்"
+        ]
+        if any(w in norm for w in cyber_harass_kws):
+            return IncidentType.CYBER_HARASSMENT
+
+        # 5. Lost / Stolen Phone Keywords (ONLY when loss/theft is actually indicated)
         if has_phone and has_loss:
             return IncidentType.LOST_PHONE
 
-        if any(w in lower or w in clean for w in ["haravla", "tholaithuvittathu", "हरवला", "फोन हरवला", "போன் தொலைந்து", "मोबाईल हरवला", "चोरीला गेला"]):
+        if any(w in norm for w in [
+            "haravla", "tholaithuvittathu", "हरवला", "फोन हरवला",
+            "போன் தொலைந்து", "मोबाईल हरवला", "चोरीला गेला", "फोन चोरी", "फोन गुम"
+        ]):
             return IncidentType.LOST_PHONE
 
-        # 3. Financial Fraud Keywords
+        # 6. Financial Fraud Keywords
         fraud_kws = [
             "paise", "money", "deduct", "kete", "cut", "kat gaye", "taka",
             "transaction", "unauthorized", "scam", "fraud", "cheat", "dhoka",
             "debit", "withdrawal", "khate se", "paise nikal", "cyber",
-            "upi", "gpay", "phonepe", "paytm", "otp", "kyc", "phishing", "hack",
+            "upi", "gpay", "phonepe", "paytm", "otp", "kyc", "phishing",
             "पैसे", "खाते", "रुपये", "फ्रॉड", "टाका", "काटा", "পয়সা",
             "पैसे कापले", "पैसे गेले", "फसवणूक", "अनधिकृत", "धोखाधड़ी",
             "account mein se", "account se", "online fraud", "upi fraud",
             "paisa gaya", "paisa chori", "bank fraud", "otp fraud",
             "mera account", "mere account", "bank se", "rupee", "rupaye",
-            "টাকা", "জালিয়াতি", "மோசடி", "பணம்",
+            "টাকা", "জালিয়াতি", "மோசடி", "பணம்"
         ]
-        if any(w in lower or w in clean for w in fraud_kws):
+        if any(w in norm for w in fraud_kws):
             return IncidentType.FINANCIAL_FRAUD
 
-        if ("account" in lower or "bank" in lower or "बँक" in clean or "खाते" in clean or "खाता" in clean) and not has_phone:
+        if ("account" in norm or "bank" in norm or "बँक" in norm or "खाते" in norm or "खाता" in norm) and not has_phone:
             return IncidentType.FINANCIAL_FRAUD
 
-        # 4. Phone mentioned alone
-        if has_phone:
-            return IncidentType.LOST_PHONE
+        # 7. Lost Documents / Wallet
+        doc_kws = [
+            "aadhaar", "aadhar", "pan card", "driving license", "dl", "passport",
+            "wallet", "purse", "atm card", "debit card", "credit card", "voter id",
+            "आधार", "पैन कार्ड", "पासपोर्ट", "लाइसेंस", "पर्स", "बटुआ", "वॉलेट", "एटीएम"
+        ]
+        if any(w in norm for w in doc_kws) and (has_loss or "lost" in norm or "chori" in norm or "gum" in norm or "गुम" in norm):
+            return IncidentType.LOST_DOCUMENTS
 
         return IncidentType.UNKNOWN
 
@@ -236,7 +296,14 @@ class IncidentEngine:
         active_lang = preferred_language if preferred_language else detected_lang
 
         incident_type = cls.classify_incident(clean_text)
-        urgency = SafetyEngine.assess_urgency(clean_text, is_accident=(incident_type == IncidentType.ROAD_ACCIDENT))
+        if incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY):
+            urgency = UrgencyLevel.EMERGENCY
+        elif incident_type in (IncidentType.FINANCIAL_FRAUD, IncidentType.LOST_PHONE, IncidentType.CYBER_HARASSMENT):
+            urgency = UrgencyLevel.URGENT
+        elif incident_type in (IncidentType.DEVICE_LOCKOUT, IncidentType.LOST_DOCUMENTS, IncidentType.GENERAL_GUIDANCE):
+            urgency = UrgencyLevel.NORMAL
+        else:
+            urgency = SafetyEngine.assess_urgency(clean_text, is_accident=False)
 
         playbook = get_playbook(incident_type)
         playbook_steps = playbook.ordered_steps if playbook else []
@@ -254,13 +321,21 @@ class IncidentEngine:
             IncidentType.ROAD_ACCIDENT: "an accident",
             IncidentType.FINANCIAL_FRAUD: "unauthorized transaction / fraud",
             IncidentType.LOST_PHONE: "a lost phone",
-            IncidentType.UNKNOWN: "an incident"
+            IncidentType.DEVICE_LOCKOUT: "a forgotten password / device lockout",
+            IncidentType.CYBER_HARASSMENT: "online harassment / hacked account",
+            IncidentType.LOST_DOCUMENTS: "lost wallet or official documents",
+            IncidentType.MEDICAL_EMERGENCY: "a medical emergency",
+            IncidentType.UNKNOWN: "an unclear situation"
         }.get(incident_type, "an incident")
 
         incident_label_hi = {
             IncidentType.ROAD_ACCIDENT: "सड़क दुर्घटना",
             IncidentType.FINANCIAL_FRAUD: "अनधिकृत लेनदेन / धोखाधड़ी",
             IncidentType.LOST_PHONE: "फोन गुमशुदगी",
+            IncidentType.DEVICE_LOCKOUT: "पासवर्ड भूलना / फोन लॉक",
+            IncidentType.CYBER_HARASSMENT: "अकाउंट हैक / ऑनलाइन धमकी",
+            IncidentType.LOST_DOCUMENTS: "दस्तावेज / पर्स गुम",
+            IncidentType.MEDICAL_EMERGENCY: "मेडिकल इमरजेंसी",
             IncidentType.UNKNOWN: "घटना"
         }.get(incident_type, "घटना")
 
@@ -621,73 +696,133 @@ class IncidentEngine:
             )
 
         # ==============================================================
-        # 4. UNKNOWN / UNCLEAR GENERAL PATH (Never 0 steps!)
+        # 3B. DIRECT SPECIFIC PLAYBOOKS (Device Lockout, Cyber Harassment,
+        #     Lost Documents, Medical Emergency — direct accurate guidance!)
+        # ==============================================================
+        elif incident_type in (
+            IncidentType.DEVICE_LOCKOUT,
+            IncidentType.CYBER_HARASSMENT,
+            IncidentType.LOST_DOCUMENTS,
+            IncidentType.MEDICAL_EMERGENCY,
+        ):
+            msg = {
+                "en": first_step.instruction if first_step else "Follow the recommended step.",
+                "hi": first_step.instruction_hi if first_step else "दिए गए कदम का पालन करें।",
+                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Diye gaye step ko follow karein.",
+                "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "दिलेल्या पावलांचे पालन करा.",
+                "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "নির্দেশিত পদক্ষেপ অনুসরণ করুন।",
+                "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட படியைப் பின்பற்றவும்.",
+            }
+            spoken = cls._pick_spoken_text(active_lang, msg)
+
+            return GuidanceResponse(
+                message=msg["en"],
+                message_hi=msg["hi"],
+                message_hinglish=msg["hinglish"],
+                message_mr=msg["mr"],
+                message_bn=msg["bn"],
+                message_ta=msg["ta"],
+                spoken_message=spoken,
+                incident_id="",
+                incident_type=incident_type,
+                urgency=urgency,
+                detected_language=detected_lang,
+                confirmed_facts=confirmed_facts,
+                uncertain_facts=uncertain_facts,
+                question=None,
+                next_action=first_step.title if first_step else None,
+                next_action_hi=first_step.title_hi if first_step else None,
+                next_action_hinglish=first_step.title_hinglish if first_step else None,
+                next_action_mr=first_step.title_mr if first_step else None,
+                next_action_bn=first_step.title_bn if first_step else None,
+                next_action_ta=first_step.title_ta if first_step else None,
+                clarification_needed=False,
+                source_references=sources,
+                requires_confirmation=False,
+                requires_emergency_escalation=(incident_type == IncidentType.MEDICAL_EMERGENCY),
+                current_step=1,
+                total_steps=len(playbook_steps),
+                current_step_data=first_step,
+                playbook_steps=playbook_steps,
+                timeline_events=timeline,
+                photos=[]
+            )
+
+        # ==============================================================
+        # 4. UNKNOWN / UNCLEAR GENERAL PATH (Smart options, zero panic!)
         # ==============================================================
         else:
             msg = {
-                "en": "I am right here with you. Tell me what happened so we can take immediate action.",
-                "hi": "घबराइए मत, मैं आपके साथ हूँ। मुझे बताइए क्या हुआ है ताकि हम तुरंत सही कदम उठा सकें।",
-                "hinglish": "Ghabraiye mat, main aapke saath hoon. Mujhe bataiye kya hua hai taaki hum turant sahi kadam utha sakein.",
-                "mr": "काळजी करू नका, मी सोबत आहे. नक्की काय अडचण आली आहे ते सांगा, जेणेकरून आपण योग्य पाऊल उचलू शकू.",
-                "bn": "ভয় পাবেন না, আমি আপনার পাশে আছি। কী হয়েছে বলুন যাতে আমরা দ্রুত ব্যবস্থা নিতে পারি।",
-                "ta": "பயப்பட வேண்டாம், நான் உங்களுடன் இருக்கிறேன். என்ன நடந்தது என்று கூறுங்கள், உடனே நடவடிக்கை எடுப்போம்."
+                "en": first_step.instruction if first_step else "Tell us specifically what happened so we can guide you accurately.",
+                "hi": first_step.instruction_hi if first_step else "कृपया स्पष्ट बताएं कि क्या हुआ है ताकि हम सटीक मार्गदर्शन दे सकें।",
+                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Clearly batayein ki exact kya hua hai taaki bilkul sahi madad mile.",
+                "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "नक्की काय घडले ते स्पष्ट सांगा.",
+                "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "সঠিক সাহায্যের জন্য স্পষ্ট করে বলুন কী হয়েছে।",
+                "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்."
             }
             qst = {
-                "en": "What type of emergency or situation are you facing?",
-                "hi": "आपको किस प्रकार की आपातकालीन समस्या का सामना करना पड़ रहा है?",
-                "hinglish": "Aapko kis prakaar ki emergency ya samasya aayi hai?",
-                "mr": "तुम्हाला नेमकी कोणत्या प्रकारची अडचण किंवा आणीबाणी आली आहे?",
-                "bn": "আপনি কোন ধরনের জরুরি পরিস্থিতির সম্মুখীন হচ্ছেন?",
-                "ta": "நீங்கள் எந்த வகையான அவசர நிலையை எதிர்கொள்கிறீர்கள்?"
+                "en": "Which situation matches what you need help with?",
+                "hi": "आपको इनमें से किस समस्या के लिए मदद चाहिए?",
+                "hinglish": "Aapko inme se kis problem ke liye madad chahiye?",
+                "mr": "तुम्हाला यापैकी नेमक्या कोणत्या समस्येसाठी मदत हवी आहे?",
+                "bn": "নিচের কোন বিষয়টি আপনার সমস্যার সাথে মিলে যায়?",
+                "ta": "இவற்றில் எந்தச் சூழ்நிலைக்கு உங்களுக்கு உதவி தேவை?"
             }
             nxt = {
-                "en": "Tap and speak or select an incident type below.",
-                "hi": "माइक दबाकर बोलें या नीचे दिए गए विकल्पों में से चुनें।",
-                "hinglish": "Mic dabakar bolein ya neeche diye options me se chunein.",
-                "mr": "माइक दाबून बोला किंवा खालील पर्यायांपैकी एक निवडा.",
-                "bn": "মাইক চেপে কথা বলুন বা নিচের বিকল্প থেকে বেছে নিন।",
-                "ta": "மைக் அழுத்தி பேசவும் அல்லது கீழே உள்ளவற்றை தேர்ந்தெடுக்கவும்."
+                "en": "Speak clearly or choose an option below.",
+                "hi": "बोलकर बताएं या नीचे से विकल्प चुनें।",
+                "hinglish": "Bolkar batayein ya neeche diye options me se chunein.",
+                "mr": "बोलून सांगा किंवा खालील पर्यायांपैकी निवडा.",
+                "bn": "কথা বলে জানান বা নিচের বিকল্প বেছে নিন।",
+                "ta": "பேசித் தெரிவிக்கவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்."
             }
 
-            options_en = ["Road Accident", "Lost or Stolen Phone", "Bank / UPI Fraud", "Civic / Other Emergency"]
+            options_en = [
+                "Forgot Password / Phone Locked",
+                "Phone Lost or Stolen",
+                "Bank / UPI Fraud",
+                "Road / Medical Emergency",
+                "Account Hacked / Lost Document"
+            ]
             options_loc = {
-                "mr": ["रस्ता अपघात", "फोन चोरी किंवा गहाळ", "बँक किंवा UPI फ्रॉड", "इतर आणीबाणी"],
-                "hi": ["सड़क दुर्घटना", "फोन चोरी या गुम", "बैंक या UPI फ्रॉड", "अन्य आपातकाल"],
-                "hinglish": ["Road Accident", "Phone Chori ya Gum", "Bank ya UPI Fraud", "Kuchh Aur Emergency"],
-                "bn": ["সড়ক দুর্ঘটনা", "ফোন চুরি বা হারানো", "ব্যাংক বা UPI জালিয়াতি", "অন্যান্য জরুরি"],
-                "ta": ["சாலை விபத்து", "போன் திருடு", "வங்கி மோசடி", "பிற அவசர உதவி"]
+                "hinglish": [
+                    "Password Bhool Gaya / Phone Locked",
+                    "Phone Chori ya Gum",
+                    "Bank ya UPI Fraud",
+                    "Road Accident / Medical Emergency",
+                    "Account Hack / Document Gum"
+                ],
+                "hi": [
+                    "पासवर्ड भूल गया / फोन लॉक है",
+                    "फोन चोरी या गुम हुआ",
+                    "बैंक या UPI धोखाधड़ी",
+                    "सड़क दुर्घटना / मेडिकल इमरजेंसी",
+                    "अकाउंट हैक / दस्तावेज गुम"
+                ],
+                "mr": [
+                    "पासवर्ड विसरलो / फोन लॉक",
+                    "फोन चोरी किंवा गहाळ",
+                    "बँक किंवा UPI फ्रॉड",
+                    "रस्ता अपघात / वैद्यकीय मदत",
+                    "अकाउंट हॅक / कागदपत्रे हरवली"
+                ],
+                "bn": [
+                    "পাসওয়ার্ড ভুলে গেছি / ফোন লক",
+                    "ফোন চুরি বা হারানো",
+                    "ব্যাংক বা UPI জালিয়াতি",
+                    "সড়ক দুর্ঘটনা / মেডিকেল জরুরি",
+                    "অ্যাকাউন্ট হ্যাক / নথি হারানো"
+                ],
+                "ta": [
+                    "கடவுச்சொல் மறந்துவிட்டது / போன் லாக்",
+                    "போன் திருடு / தொலைந்தது",
+                    "வங்கி / UPI மோசடி",
+                    "சாலை விபத்து / மருத்துவ அவசரம்",
+                    "கணக்கு ஹேக் / ஆவணம் தொலைவு"
+                ]
             }
 
             spoken = cls._pick_spoken_text(active_lang, msg)
-
-            default_step = PlaybookStep(
-                step_number=1,
-                title="Identify Your Emergency",
-                title_hi="समस्या स्पष्ट करें",
-                title_hinglish="Problem Clear Karein",
-                title_mr="परिस्थिती स्पष्ट करा",
-                title_bn="পরিস্থিতি স্পষ্ট করুন",
-                title_ta="நிலையை தெளிவுபடுத்தவும்",
-                instruction=msg["en"],
-                instruction_hi=msg["hi"],
-                instruction_hinglish=msg["hinglish"],
-                instruction_mr=msg["mr"],
-                instruction_bn=msg["bn"],
-                instruction_ta=msg["ta"],
-                safety_warning="Take a deep breath. We will guide you step by step.",
-                safety_warning_hi="घबराएं नहीं। हम आपको चरणबद्ध मार्गदर्शन देंगे।",
-                safety_warning_hinglish="Ghabraiye mat. Hum aapko step-by-step guide karenge.",
-                safety_warning_mr="काळजी करू नका. आम्ही तुम्हाला टप्प्याटप्प्याने मार्गदर्शन करू.",
-                safety_warning_bn="ভয় পাবেন না। আমরা আপনাকে ধাপে ধাপে সাহায্য করব।",
-                safety_warning_ta="பயப்பட வேண்டாம். நாங்கள் படிப்படியாக வழிகாட்டுவோம்.",
-                source_info="Source: NIRNAY AI Triage Protocol",
-                stuck_alternative="Tap one of the four categories on the screen.",
-                stuck_alternative_hi="स्क्रीन पर दिए गए चार विकल्पों में से एक चुनें।",
-                stuck_alternative_hinglish="Screen par diye gaye chaar options me se ek chunein.",
-                stuck_alternative_mr="स्क्रीनवरील चार पर्यायांपैकी एक निवडा.",
-                stuck_alternative_bn="পর্দার চারটি বিকল্পের একটি বেছে নিন।",
-                stuck_alternative_ta="திரையில் உள்ள நான்கு விருப்பங்களில் ஒன்றைத் தேர்ந்தெடுக்கவும்."
-            )
 
             return GuidanceResponse(
                 message=msg["en"],
@@ -718,13 +853,13 @@ class IncidentEngine:
                 clarification_needed=True,
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
-                source_references=[],
+                source_references=sources,
                 requires_confirmation=False,
                 requires_emergency_escalation=False,
                 current_step=1,
-                total_steps=3,
-                current_step_data=default_step,
-                playbook_steps=[default_step],
+                total_steps=len(playbook_steps),
+                current_step_data=first_step,
+                playbook_steps=playbook_steps,
                 timeline_events=timeline,
                 photos=[]
             )
@@ -737,33 +872,56 @@ class IncidentEngine:
         resolved_type: Optional[str] = None
     ) -> GuidanceResponse:
         clean_answer = answer.strip()
-        lower_ans = clean_answer.lower()
+        norm_ans = cls._normalize_text(clean_answer)
         time_now = cls.get_time_string()
 
         # Update facts
         state.confirmed_facts["clarification_answer"] = clean_answer
 
-        # If incident was UNKNOWN, or user specified a type, update it
+        # If incident was UNKNOWN, or user specified a type, resolve using combined context!
         if resolved_type:
             try:
                 state.incident_type = IncidentType(resolved_type)
             except ValueError:
                 pass
         elif state.incident_type == IncidentType.UNKNOWN:
-            # Handle localized category chips across all 6 languages as well as free speech
-            if any(k in lower_ans or k in clean_answer for k in ["अपघात", "दुर्घटना", "দুর্ঘটনা", "விபத்து", "accident"]):
-                state.incident_type = IncidentType.ROAD_ACCIDENT
-                state.urgency = UrgencyLevel.EMERGENCY
-            elif any(k in lower_ans or k in clean_answer for k in ["फोन", "ফোন", "போன்", "phone", "मोबाईल"]):
-                state.incident_type = IncidentType.LOST_PHONE
-                state.urgency = UrgencyLevel.URGENT
-            elif any(k in lower_ans or k in clean_answer for k in ["बँक", "बैंक", "ব্যাংক", "வங்கி", "फ्रॉड", "फसवणूक", "upi", "bank", "fraud"]):
-                state.incident_type = IncidentType.FINANCIAL_FRAUD
-                state.urgency = UrgencyLevel.URGENT
+            # 1) Try full semantic classifier on combined statement + clarification (handles nukta, password, etc.)
+            combined_text = f"{state.original_transcript} {clean_answer}".strip()
+            detected_combined = cls.classify_incident(combined_text)
+            if detected_combined not in (IncidentType.UNKNOWN, IncidentType.GENERAL_GUIDANCE):
+                state.incident_type = detected_combined
             else:
-                detected = cls.classify_incident(clean_answer)
-                if detected not in (IncidentType.UNKNOWN, IncidentType.GENERAL_GUIDANCE):
-                    state.incident_type = detected
+                # 2) Explicit localized option chips
+                if any(k in norm_ans for k in ["पासवर्ड", "लॉक", "password", "locked", "pin"]):
+                    state.incident_type = IncidentType.DEVICE_LOCKOUT
+                    state.urgency = UrgencyLevel.NORMAL
+                elif any(k in norm_ans for k in ["मेडिकल", "वैद्यकीय", "medical", "மருத்துவ"]):
+                    state.incident_type = IncidentType.MEDICAL_EMERGENCY
+                    state.urgency = UrgencyLevel.EMERGENCY
+                elif any(k in norm_ans for k in ["अपघात", "दुर्घटना", "দুর্ঘটনা", "விபத்து", "accident"]):
+                    state.incident_type = IncidentType.ROAD_ACCIDENT
+                    state.urgency = UrgencyLevel.EMERGENCY
+                elif any(k in norm_ans for k in ["हैक", "hack", "दस्तावेज", "कागदपत्रे", "document", "নথি", "ஆவணம்"]):
+                    state.incident_type = (
+                        IncidentType.LOST_DOCUMENTS
+                        if any(d in norm_ans for d in ["दस्तावेज", "कागदपत्रे", "document", "নথি", "ஆவணம்"]) and "hack" not in norm_ans and "हैक" not in norm_ans
+                        else IncidentType.CYBER_HARASSMENT
+                    )
+                    state.urgency = UrgencyLevel.URGENT
+                elif any(k in norm_ans for k in ["चोरी", "गुम", "गहाळ", "हरवला", "lost", "stolen", "चুরি", "হারানো", "திருடு", "தொலைந்தது"]):
+                    state.incident_type = IncidentType.LOST_PHONE
+                    state.urgency = UrgencyLevel.URGENT
+                elif any(k in norm_ans for k in ["बँक", "बैंक", "ব্যাংক", "வங்கி", "फ्रॉड", "फसवणूक", "upi", "bank", "fraud", "धोखाधड़ी"]):
+                    state.incident_type = IncidentType.FINANCIAL_FRAUD
+                    state.urgency = UrgencyLevel.URGENT
+
+        # Ensure urgency matches resolved incident type
+        if state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY):
+            state.urgency = UrgencyLevel.EMERGENCY
+        elif state.incident_type in (IncidentType.FINANCIAL_FRAUD, IncidentType.LOST_PHONE, IncidentType.CYBER_HARASSMENT):
+            state.urgency = UrgencyLevel.URGENT
+        elif state.incident_type in (IncidentType.DEVICE_LOCKOUT, IncidentType.LOST_DOCUMENTS):
+            state.urgency = UrgencyLevel.NORMAL
 
         playbook = get_playbook(state.incident_type)
         playbook_steps = playbook.ordered_steps if playbook else []
@@ -817,7 +975,7 @@ class IncidentEngine:
             clarification_needed=False,
             source_references=sources,
             requires_confirmation=False,
-            requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
+            requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
             current_step=1,
             total_steps=len(playbook_steps),
             current_step_data=first_step,
@@ -952,7 +1110,7 @@ class IncidentEngine:
                 next_action_ta=step_obj.title_ta,
                 source_references=sources,
                 requires_confirmation=False,
-                requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
+                requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
                 current_step=state.current_step,
                 total_steps=len(playbook_steps),
                 current_step_data=step_obj,
@@ -1023,6 +1181,19 @@ class IncidentEngine:
         time_now = cls.get_time_string()
         clean = detail_text.strip()
         state.confirmed_facts[f"detail_step_{state.current_step}_{uuid.uuid4().hex[:8]}"] = clean
+
+        # If currently on UNKNOWN triage, re-classify with combined details so user gets exact guidance!
+        if state.incident_type == IncidentType.UNKNOWN:
+            detected = cls.classify_incident(f"{state.original_transcript} {clean}".strip())
+            if detected not in (IncidentType.UNKNOWN, IncidentType.GENERAL_GUIDANCE):
+                state.incident_type = detected
+                state.current_step = 1
+                if detected in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY):
+                    state.urgency = UrgencyLevel.EMERGENCY
+                elif detected in (IncidentType.FINANCIAL_FRAUD, IncidentType.LOST_PHONE, IncidentType.CYBER_HARASSMENT):
+                    state.urgency = UrgencyLevel.URGENT
+                else:
+                    state.urgency = UrgencyLevel.NORMAL
 
         snippet = f"{clean[:40]}..." if len(clean) > 40 else clean
         state.timeline_events.append(
@@ -1100,7 +1271,7 @@ class IncidentEngine:
             next_action_ta=current_step_obj.title_ta if current_step_obj else None,
             source_references=playbook.sources if playbook else [],
             requires_confirmation=False,
-            requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
+            requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
             current_step=state.current_step,
             total_steps=len(playbook_steps),
             current_step_data=current_step_obj,
