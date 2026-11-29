@@ -118,19 +118,19 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
   // Rim tint adapts respectfully to error / completed / active states
   const rimStartColor =
     state === "error"
-      ? "#E86B6B"
+      ? "#F87171"
       : state === "completed"
-      ? "#4CC38A"
+      ? "#34D399"
       : state === "speaking"
-      ? "#F39A63"
-      : "#6AE3D6";
+      ? "#FFB37B"
+      : "#7FF7EA";
 
   const rimEndColor =
     state === "error"
       ? "#C83E3E"
       : state === "completed"
       ? "#27845A"
-      : "#E6783E";
+      : "#FF7426";
 
   return (
     <div className="relative inline-flex items-center justify-center">
@@ -139,17 +139,17 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
         aria-hidden="true"
         className="absolute rounded-full pointer-events-none transition-opacity duration-300"
         style={{
-          width: orbPx * 0.9,
-          height: orbPx * 0.9,
+          width: orbPx * 0.88,
+          height: orbPx * 0.88,
           background:
             state === "error"
               ? "radial-gradient(circle, rgba(200,62,62,0.22) 0%, transparent 72%)"
               : state === "speaking"
-              ? "radial-gradient(circle, rgba(217,119,69,0.28) 0%, rgba(20,91,87,0.16) 55%, transparent 76%)"
-              : "radial-gradient(circle, rgba(20,91,87,0.26) 0%, rgba(217,119,69,0.16) 58%, transparent 78%)",
+              ? "radial-gradient(circle, rgba(255,116,38,0.28) 0%, rgba(15,118,110,0.14) 58%, transparent 76%)"
+              : "radial-gradient(circle, rgba(15,118,110,0.24) 0%, rgba(255,116,38,0.16) 58%, transparent 78%)",
           filter: "blur(14px)",
           transform: `translateY(8px) scale(${1 + energyGlow * 0.14})`,
-          opacity: 0.75 + energyGlow * 0.25,
+          opacity: 0.72 + energyGlow * 0.28,
         }}
       />
 
@@ -157,7 +157,7 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
       {state === "listening" && isListening && (
         <span
           aria-hidden="true"
-          className="absolute rounded-full border border-[#145B57]/45 nirnay-ring-listening pointer-events-none"
+          className="absolute rounded-full border border-[#0F766E]/50 nirnay-ring-listening pointer-events-none"
           style={{ width: orbPx + 14, height: orbPx + 14 }}
         />
       )}
@@ -166,7 +166,7 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
       {state === "listening" && isListening && clampedLevel > 0.03 && (
         <span
           aria-hidden="true"
-          className="absolute rounded-full border border-[#D97745]/65 pointer-events-none transition-transform duration-100"
+          className="absolute rounded-full border border-[#FF7426]/70 pointer-events-none transition-transform duration-100"
           style={{
             width: orbPx + 4,
             height: orbPx + 4,
@@ -180,7 +180,7 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
       {state === "processing" && (
         <span
           aria-hidden="true"
-          className="absolute rounded-full border border-[#145B57]/50 nirnay-ring-processing pointer-events-none"
+          className="absolute rounded-full border border-[#0F766E]/50 nirnay-ring-processing pointer-events-none"
           style={{ width: orbPx + 14, height: orbPx + 14 }}
         />
       )}
@@ -189,7 +189,7 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
       {state === "clarification" && (
         <span
           aria-hidden="true"
-          className="absolute rounded-full border border-[#D97745]/55 nirnay-ring-clarify pointer-events-none"
+          className="absolute rounded-full border border-[#FF7426]/60 nirnay-ring-clarify pointer-events-none"
           style={{ width: orbPx + 12, height: orbPx + 12 }}
         />
       )}
@@ -221,137 +221,140 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
-          className="block w-full h-full drop-shadow-[0_12px_24px_rgba(12,48,45,0.22)]"
+          className="block w-full h-full drop-shadow-[0_14px_26px_rgba(6,22,22,0.24)]"
         >
           <defs>
             <clipPath id={clipSphere}>
               <circle cx="110" cy="110" r="98" />
             </clipPath>
 
-            {/* Deep obsidian-teal interior core */}
-            <radialGradient id={bgGrad} cx="35%" cy="28%" r="74%">
-              <stop offset="0%" stopColor="#0E3835" />
-              <stop offset="48%" stopColor="#051817" />
-              <stop offset="100%" stopColor="#020707" />
+            {/* Clean dark obsidian core so glowing folds never look muddy */}
+            <radialGradient id={bgGrad} cx="52%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#091C1D" />
+              <stop offset="52%" stopColor="#040D0E" />
+              <stop offset="100%" stopColor="#020506" />
             </radialGradient>
 
-            {/* Luminous aqua-teal crest sweep (upper-left of diagonal N-fold) */}
-            <linearGradient id={tealFoldGrad} x1="18" y1="66" x2="150" y2="146" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#D7FFF9" stopOpacity="0.98" />
-              <stop offset="35%" stopColor="#45D9CA" stopOpacity="0.9" />
-              <stop offset="75%" stopColor="#145B57" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#082422" stopOpacity="0.05" />
+            {/* Pure Jewel Aqua-Teal upper-left fold (matching NIRNAY's crisp teal + bright core highlight) */}
+            <linearGradient id={tealFoldGrad} x1="18" y1="86" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#E6FFFC" stopOpacity="0.98" />
+              <stop offset="28%" stopColor="#5FF2E1" stopOpacity="0.95" />
+              <stop offset="68%" stopColor="#0D9488" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#041E1E" stopOpacity="0" />
             </linearGradient>
 
-            {/* Warm burnt-orange volumetric wave (lower-right of diagonal N-fold) */}
-            <linearGradient id={orangeGlowGrad} x1="56" y1="92" x2="196" y2="182" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#FF9757" stopOpacity="0.96" />
-              <stop offset="45%" stopColor="#D97745" stopOpacity="0.9" />
-              <stop offset="100%" stopColor="#4A1708" stopOpacity="0.2" />
+            {/* Pure Vibrant Saffron / Burnt-Orange lower-right fold (cleanly separated from teal) */}
+            <linearGradient id={orangeGlowGrad} x1="88" y1="114" x2="188" y2="186" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FF914D" stopOpacity="0.95" />
+              <stop offset="42%" stopColor="#FF5E1A" stopOpacity="0.92" />
+              <stop offset="78%" stopColor="#B8320B" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#140604" stopOpacity="0" />
             </linearGradient>
 
-            {/* Indirect 'N' sculptural light ribbon gradient */}
-            <linearGradient id={pillarGrad} x1="48" y1="30" x2="174" y2="184" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#5BE8D9" stopOpacity="0.46" />
-              <stop offset="50%" stopColor="#1D7D77" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#F58642" stopOpacity="0.44" />
+            {/* Indirect 'N' sculptural light silhouette (pure cool teal -> crisp dark gap -> pure warm orange) */}
+            <linearGradient id={pillarGrad} x1="48" y1="34" x2="174" y2="178" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.44" />
+              <stop offset="44%" stopColor="#0D9488" stopOpacity="0.28" />
+              <stop offset="58%" stopColor="#091E20" stopOpacity="0.06" />
+              <stop offset="100%" stopColor="#FF7426" stopOpacity="0.42" />
             </linearGradient>
 
             {/* Fresnel luminous outer rim */}
-            <linearGradient id={rimGrad} x1="28" y1="28" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+            <linearGradient id={rimGrad} x1="26" y1="26" x2="194" y2="194" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={rimStartColor} stopOpacity="0.96" />
-              <stop offset="46%" stopColor="#26918A" stopOpacity="0.42" />
-              <stop offset="100%" stopColor={rimEndColor} stopOpacity="0.96" />
+              <stop offset="45%" stopColor="#0D9488" stopOpacity="0.32" />
+              <stop offset="58%" stopColor="#0A181A" stopOpacity="0.22" />
+              <stop offset="100%" stopColor={rimEndColor} stopOpacity="0.98" />
             </linearGradient>
 
             <filter id={blurSoft} x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="14" />
+              <feGaussianBlur stdDeviation="12" />
             </filter>
             <filter id={blurMed} x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="6.5" />
+              <feGaussianBlur stdDeviation="5.5" />
             </filter>
             <filter id={blurFine} x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2" />
+              <feGaussianBlur stdDeviation="1.8" />
             </filter>
           </defs>
 
           {/* Clipped 3D Luminous Sphere Interior */}
           <g clipPath={`url(#${clipSphere})`}>
-            {/* 1. Deep obsidian-teal sphere base */}
+            {/* 1. Pure dark obsidian sphere base */}
             <circle cx="110" cy="110" r="98" fill={`url(#${bgGrad})`} />
 
             {/* 2. Indirect 'N' Continuous Light Ribbon Sculpt (left stem -> diagonal -> right stem) */}
             <path
               d="M54 166 C50 112, 52 54, 66 44 C82 34, 134 128, 152 162 C164 180, 168 106, 164 46"
               stroke={`url(#${pillarGrad})`}
-              strokeWidth="26"
+              strokeWidth="24"
               strokeLinecap="round"
               strokeLinejoin="round"
               filter={`url(#${blurMed})`}
-              opacity={0.72 + energyGlow * 0.28}
-            />
-
-            {/* 3. Volumetric Burnt-Orange Wave Pool beneath diagonal crest */}
-            <path
-              d="M32 94 C78 122, 130 142, 200 124 C208 168, 166 206, 112 206 C64 206, 38 168, 32 94 Z"
-              fill={`url(#${orangeGlowGrad})`}
-              filter={`url(#${blurSoft})`}
               opacity={0.78 + energyGlow * 0.22}
             />
 
-            {/* 4. Luminous Aqua-Teal Fluid Light Crest sweeping along upper-left of diagonal N-fold */}
+            {/* 3. Pure Burnt-Orange / Saffron Wave sweeping cleanly BELOW the diagonal crease */}
             <path
-              d="M12 94 C44 68, 92 102, 152 135 C118 152, 64 134, 22 114 Z"
+              d="M72 118 C110 132, 148 134, 198 118 C206 164, 166 204, 118 202 C92 200, 76 164, 72 118 Z"
+              fill={`url(#${orangeGlowGrad})`}
+              filter={`url(#${blurSoft})`}
+              opacity={0.85 + energyGlow * 0.15}
+            />
+
+            {/* 4. Pure Jewel Aqua-Teal Light Crest sweeping cleanly ABOVE-LEFT of the diagonal crease */}
+            <path
+              d="M12 88 C36 68, 74 96, 116 122 C86 144, 42 146, 16 118 Z"
               fill={`url(#${tealFoldGrad})`}
               filter={`url(#${blurMed})`}
-              opacity={0.82 + energyGlow * 0.18}
+              opacity={0.86 + energyGlow * 0.14}
             />
 
-            {/* 5. Sculpted Diagonal Ribbon Crease + Specular Ridge (forms the crisp 3D fold) */}
+            {/* 5. Crisp Dark Fold Shadow & Bright Specular Crest separating teal & orange cleanly */}
             <path
-              d="M34 75 C74 107, 122 135, 186 141"
-              stroke="#020B0A"
-              strokeWidth="5.5"
+              d="M32 76 C74 108, 124 134, 186 138"
+              stroke="#03090A"
+              strokeWidth="4.5"
               strokeLinecap="round"
               filter={`url(#${blurFine})`}
-              opacity="0.78"
+              opacity="0.88"
             />
             <path
-              d="M28 71 C72 103, 122 131, 184 137"
-              stroke={state === "speaking" ? "#FFE0CA" : "#D6FFF9"}
-              strokeWidth="3.2"
+              d="M28 72 C72 104, 124 130, 184 134"
+              stroke={state === "speaking" ? "#FFD8BE" : "#D6FFF9"}
+              strokeWidth="2.8"
               strokeLinecap="round"
               filter={`url(#${blurFine})`}
-              opacity={0.68 + energyGlow * 0.32}
+              opacity={0.75 + energyGlow * 0.25}
             />
 
-            {/* 6. Sweeping Inner Edge Rim Glow (glass curvature highlight) */}
+            {/* 6. Luminous Glass Edge Rim Glow */}
             <circle
               cx="110"
               cy="110"
               r="95"
               stroke={`url(#${rimGrad})`}
-              strokeWidth="6.5"
+              strokeWidth="5.5"
               filter={`url(#${blurMed})`}
-              opacity={0.68 + energyGlow * 0.3}
+              opacity={0.72 + energyGlow * 0.28}
             />
 
-            {/* 7. Delicate Upper-Left & Lower-Right Glass Specular Arcs */}
+            {/* 7. Crisp Glass Specular Arcs */}
             <path
-              d="M40 62 C56 32, 96 18, 136 25"
-              stroke="#FFFFFF"
-              strokeWidth="4"
-              strokeLinecap="round"
-              filter={`url(#${blurMed})`}
-              opacity="0.38"
-            />
-            <path
-              d="M178 158 C162 186, 124 200, 86 194"
-              stroke="#FFB68A"
+              d="M34 72 C46 38, 84 18, 126 22"
+              stroke="#D6FFF9"
               strokeWidth="3.5"
               strokeLinecap="round"
-              filter={`url(#${blurMed})`}
-              opacity="0.34"
+              filter={`url(#${blurFine})`}
+              opacity="0.45"
+            />
+            <path
+              d="M180 156 C164 186, 126 200, 88 194"
+              stroke="#FFA366"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              filter={`url(#${blurFine})`}
+              opacity="0.45"
             />
 
             {/* 8. Subtle Indirect 5-Bar Waveform nestled inside the diagonal N-fold */}
