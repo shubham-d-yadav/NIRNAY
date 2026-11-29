@@ -140,6 +140,40 @@ def test_scenario_18_multiturn_answer_correction_and_resolution():
         assert d4["urgency"] == "normal"
 
 
+def test_scenario_19b_user_screenshot_venting_and_meta_feedback():
+    with TestClient(app) as client:
+        # 1. Frustrated Hindi venting ("कभी कभी तो ऐसा विचार आता है की सब बेचबा का।") should NOT enter Safety Guidance Step 1 of 3
+        r1 = client.post(
+            "/api/v1/incidents/start",
+            json={
+                "text": "कभी कभी तो ऐसा विचार आता है की सब बेचबा का।",
+                "preferred_language": "hi-IN",
+            },
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["incident_type"] == "general_guidance"
+        assert d1["urgency"] == "normal"
+        assert d1["requires_emergency_escalation"] is False
+
+        # 2. If a user is on ANY active incident (e.g. UNKNOWN) and expresses misunderstanding feedback,
+        # NIRNAY must apologize and break out instead of storing their complaint in confirmed_facts!
+        r2 = client.post(
+            "/api/v1/incidents/start",
+            json={"text": "Kuch ajeeb scene ho gaya", "preferred_language": "hi-IN"},
+        )
+        inc_id = r2.json()["incident_id"]
+        r3 = client.post(
+            f"/api/v1/incidents/{inc_id}/detail",
+            json={"detail": "अरे मैं क्या बोल रहा हूँ तू क्या बोल रहा है?"},
+        )
+        assert r3.status_code == 200
+        d3 = r3.json()
+        assert d3["incident_type"] == "general_guidance"
+        assert d3["intent_category"] == "meta_feedback_correction"
+        assert "अरे मैं क्या बोल रहा हूँ तू क्या बोल रहा है?" not in d3["confirmed_facts"].values()
+
+
 def test_scenario_20_neural_tts_speech_sanitization_and_fallback(monkeypatch):
     # 1. Verify natural speech sanitization strips raw URLs and "Step 1:" while keeping 112/1930
     spoken = ResponseValidationService.sanitize_for_speech(

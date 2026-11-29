@@ -60,6 +60,8 @@ class IntentCategory(str, Enum):
     JOKE_OR_PLAYFUL = "joke_or_playful"
     SARCASM_OR_IRONY = "sarcasm_or_irony"
     FRUSTRATION_OR_SADNESS = "frustration_or_sadness"
+    META_FEEDBACK_CORRECTION = "meta_feedback_correction"
+    WELLBEING_SUPPORT = "wellbeing_support"
     PAST_INCIDENT_DISCUSSION = "past_incident_discussion"
     RESOLVED_ISSUE = "resolved_issue"
     GENERAL_INFORMATION_QUERY = "general_information_query"

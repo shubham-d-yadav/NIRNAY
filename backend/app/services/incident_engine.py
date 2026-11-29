@@ -369,6 +369,40 @@ class IncidentEngine:
                 "bn": "এখন সব স্বাভাবিক",
                 "ta": "இப்போது பாதுகாப்பானது",
             }
+        elif intent == IntentCategory.META_FEEDBACK_CORRECTION:
+            msg = {
+                "en": "I'm sorry — I misunderstood what you meant. Please tell me in plain words what's going on, and I'll listen carefully before jumping to any steps.",
+                "hi": "माफ़ कीजिए — लगता है मैं आपकी बात सही से समझ नहीं पाया। कृपया आराम से सीधे शब्दों में फिर बताएं, मैं पहले ध्यान से सुनूँगा।",
+                "hinglish": "Sorry yaar — lagta hai maine aapki baat galat samajh li. Aaram se seedha batayein kya baat hai, main bina jump kiye dhyaan se sun raha hoon.",
+                "mr": "माफ करा — मी तुमचं म्हणणं नीट समजू शकलो नाही. कृपया पुन्हा साध्या शब्दांत सांगा, मी शांतपणे ऐकतोय.",
+                "bn": "দুঃখিত — আমি সম্ভবত আপনার কথা ঠিকমতো বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন, আমি মনোযোগ দিয়ে শুনছি।",
+                "ta": "மன்னிக்கவும் — நீங்கள் கூறியதை நான் சரியாகப் புரிந்துகொள்ளவில்லை. தயவுசெய்து மீண்டும் தெளிவாகச் சொல்லுங்கள்."
+            }
+            title_map = {
+                "en": "Let's Reset & Listen",
+                "hi": "माफ़ कीजिए, फिर से सुनते हैं",
+                "hinglish": "Sorry, Phir Se Sunte Hain",
+                "mr": "क्षमस्व, पुन्हा ऐकतो",
+                "bn": "দুঃখিত, আবার বলুন",
+                "ta": "மன்னிக்கவும், மீண்டும் சொல்லுங்கள்",
+            }
+        elif intent == IntentCategory.WELLBEING_SUPPORT:
+            msg = {
+                "en": "I hear how heavy things feel right now, and you don't have to carry this alone. Please consider speaking right away with someone you trust or calling Tele-MANAS at 14416 (free, 24x7 in India).",
+                "hi": "मैं समझ सकता हूँ कि मन बहुत भारी लग रहा है। आप अकेले नहीं हैं — कृपया किसी भरोसेमंद व्यक्ति से बात करें या भारत की 24x7 मुफ्त टेली-मानस हेल्पलाइन 14416 पर कॉल करें।",
+                "hinglish": "Main samajh sakta hoon ki abhi bahut bhaari lag raha hai. Aap akele nahi hain — kisi kareebi se baat karein ya free 24x7 Tele-MANAS helpline 14416 par call karein.",
+                "mr": "मन खूप जड झाल्याचे मला जाणवते. कृपया जवळच्या व्यक्तीशी बोला किंवा 24x7 मोफत Tele-MANAS हेल्पलाइन 14416 वर कॉल करा.",
+                "bn": "মন খুব ভারী লাগছে বুঝতে পারছি। অনুগ্রহ করে বিশ্বস্ত কারও সাথে কথা বলুন বা 14416 (টেলি-মানস) হেল্পলাইনে কল করুন।",
+                "ta": "மனம் மிகவும் பாரமாக உள்ளது என்பதை உணர்கிறேன். தயவுசெய்து நம்பிக்கையானவரிடம் பேசுங்கள் அல்லது 14416 (Tele-MANAS) எண்ணை அழைக்கவும்."
+            }
+            title_map = {
+                "en": "You Are Not Alone",
+                "hi": "आप अकेले नहीं हैं",
+                "hinglish": "Aap Akele Nahi Hain",
+                "mr": "तुम्ही एकटे नाही आहात",
+                "bn": "আপনি একা নন",
+                "ta": "நீங்கள் தனியாக இல்லை",
+            }
         elif intent in (IntentCategory.FRUSTRATION_OR_SADNESS, IntentCategory.SARCASM_OR_IRONY):
             msg = {
                 "en": "Sounds like today has been really exhausting. Take a quiet breath — you don't have to figure everything out all at once. If you want to talk it through or sort out a specific problem calmly, I'm listening.",
@@ -1009,6 +1043,28 @@ class IncidentEngine:
         norm_ans = cls._normalize_text(clean_answer)
         time_now = cls.get_time_string()
 
+        ans_analysis = IntentClassificationService.classify(clean_answer)
+        if ans_analysis.intent in (
+            IntentCategory.META_FEEDBACK_CORRECTION,
+            IntentCategory.WELLBEING_SUPPORT,
+        ) or (
+            state.incident_type == IncidentType.UNKNOWN
+            and ans_analysis.incident_type == IncidentType.GENERAL_GUIDANCE
+        ):
+            state.incident_type = IncidentType.GENERAL_GUIDANCE
+            state.urgency = UrgencyLevel.NORMAL
+            active_lang = state.preferred_language or state.detected_language
+            resp = cls._build_general_guidance_payload(
+                analysis=ans_analysis,
+                clean_text=clean_answer,
+                active_lang=active_lang,
+                confirmed_facts=state.confirmed_facts,
+                uncertain_facts=state.uncertain_facts,
+                timeline=state.timeline_events,
+            )
+            resp.incident_id = state.incident_id
+            return cls._finalize_response(resp, ans_analysis, active_lang, state=state)
+
         # Record answer against previous question and resolve short/correction replies
         resolution_kind, status_changed = ConversationContextService.resolve_follow_up(state, clean_answer)
 
@@ -1366,6 +1422,31 @@ class IncidentEngine:
     ) -> GuidanceResponse:
         time_now = cls.get_time_string()
         clean = detail_text.strip()
+        detail_analysis = IntentClassificationService.classify(clean)
+
+        # Break out immediately if user expresses misunderstanding/meta-feedback, wellbeing support,
+        # or casual conversation while sitting on an UNKNOWN triage record (never trap in Confirmed details!)
+        if detail_analysis.intent in (
+            IntentCategory.META_FEEDBACK_CORRECTION,
+            IntentCategory.WELLBEING_SUPPORT,
+        ) or (
+            state.incident_type == IncidentType.UNKNOWN
+            and detail_analysis.incident_type == IncidentType.GENERAL_GUIDANCE
+        ):
+            state.incident_type = IncidentType.GENERAL_GUIDANCE
+            state.urgency = UrgencyLevel.NORMAL
+            active_lang = state.preferred_language or state.detected_language
+            resp = cls._build_general_guidance_payload(
+                analysis=detail_analysis,
+                clean_text=clean,
+                active_lang=active_lang,
+                confirmed_facts=state.confirmed_facts,
+                uncertain_facts=state.uncertain_facts,
+                timeline=state.timeline_events,
+            )
+            resp.incident_id = state.incident_id
+            return cls._finalize_response(resp, detail_analysis, active_lang, state=state)
+
         resolution_kind, status_changed = ConversationContextService.resolve_follow_up(state, clean)
 
         if resolution_kind != "fact_corrected":

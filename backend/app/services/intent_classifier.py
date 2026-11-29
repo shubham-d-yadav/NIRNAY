@@ -23,6 +23,36 @@ class IntentClassificationService:
         analysis = ContextUnderstandingService.analyze(text)
         norm = analysis.normalized_transcript
 
+        # 0. Meta-complaint / misunderstanding feedback ("main kya bol raha hoon tu kya bol raha hai")
+        meta_complaint_cues = [
+            "main kya bol raha", "mein kya bol raha", "tu kya bol raha", "kya bol raha hai",
+            "kya bol rahe ho", "galat samjha", "galat bol raha", "galat jawab",
+            "samajh nahi raha", "samajh nahi rahe", "kuch bhi bol raha", "kuch bhi reply",
+            "yeh nahi pucha", "ye nahi pucha", "bakwas", "dimag kharab kar",
+            "मैं क्या बोल रहा", "तू क्या बोल रहा", "आप क्या बोल रहे", "क्या बोल रहा है",
+            "गलत बोल", "गलत समझ", "गलत जवाब", "समझ नहीं आ रहा", "कुछ भी बोल",
+        ]
+        if any((m in norm or m in text) for m in meta_complaint_cues):
+            analysis.intent = IntentCategory.META_FEEDBACK_CORRECTION
+            analysis.emotional_tone = EmotionalTone.FRUSTRATED
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.NORMAL
+            analysis.confidence = 0.96
+            return analysis
+
+        # 0B. Acute emotional distress / self-harm support cues (Tele-MANAS 14416)
+        wellbeing_cues = [
+            "marne ka mann", "jeene ka mann nahi", "suicide", "kill myself",
+            "end my life", "zindagi khatam", "khudkushi", "आत्महत्या", "मरने का मन", "जीने का मन नहीं",
+        ]
+        if any((w in norm or w in text) for w in wellbeing_cues):
+            analysis.intent = IntentCategory.WELLBEING_SUPPORT
+            analysis.emotional_tone = EmotionalTone.SAD
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.NORMAL
+            analysis.confidence = 0.95
+            return analysis
+
         # 1. Empty / unintelligible noise
         if not analysis.transcript_valid or analysis.transcript_issue == "empty_or_noise":
             analysis.intent = IntentCategory.NOISE_OR_GARBAGE
@@ -114,9 +144,18 @@ class IntentClassificationService:
             analysis.confidence = 0.89
             return analysis
 
-        # 9. Pure frustration / bad day / sadness WITHOUT medical injury or fraud
-        if analysis.emotional_tone in (EmotionalTone.FRUSTRATED, EmotionalTone.SAD) and not has_personal_victim:
+        # 9. Pure frustration / bad day / everyday thoughts / sadness WITHOUT medical injury or fraud
+        everyday_thought_cues = [
+            "vichar aata", "vichaar aata", "kabhi kabhi", "mann karta", "man karta",
+            "lagta hai", "sochta hoon", "sochti hoon", "sab bech", "bech baach",
+            "विचार आता", "कभी कभी", "मन करता", "लगता है", "सोचता हूँ", "सोचती हूँ", "सब बेच",
+        ]
+        if (
+            analysis.emotional_tone in (EmotionalTone.FRUSTRATED, EmotionalTone.SAD)
+            or any((c in norm or c in text) for c in everyday_thought_cues)
+        ) and not has_personal_victim:
             analysis.intent = IntentCategory.FRUSTRATION_OR_SADNESS
+            analysis.emotional_tone = EmotionalTone.FRUSTRATED if analysis.emotional_tone == EmotionalTone.NEUTRAL else analysis.emotional_tone
             analysis.incident_type = IncidentType.GENERAL_GUIDANCE
             analysis.urgency_level = UrgencyLevel.NORMAL
             analysis.confidence = 0.88
