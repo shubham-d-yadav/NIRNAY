@@ -10,6 +10,7 @@ from app.schemas.incident import (
     SpeechContextAnalysis,
 )
 from app.services.context_understanding import ContextUnderstandingService
+from app.services.safety_engine import SafetyEngine
 
 
 class IntentClassificationService:
@@ -40,17 +41,22 @@ class IntentClassificationService:
             analysis.confidence = 0.96
             return analysis
 
-        # 0B. Acute emotional distress / self-harm support cues (Tele-MANAS 14416)
-        wellbeing_cues = [
-            "marne ka mann", "jeene ka mann nahi", "suicide", "kill myself",
-            "end my life", "zindagi khatam", "khudkushi", "आत्महत्या", "मरने का मन", "जीने का मन नहीं",
-        ]
-        if any((w in norm or w in text) for w in wellbeing_cues):
+        # 0B. Pre-LLM safety check: self-harm care (Tele-MANAS 14416 + 112) vs casual idioms & prompt injection
+        safety = SafetyEngine.assess_pre_llm(text)
+        if safety.self_harm:
             analysis.intent = IntentCategory.WELLBEING_SUPPORT
             analysis.emotional_tone = EmotionalTone.SAD
             analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.EMERGENCY
+            analysis.confidence = 0.98
+            return analysis
+
+        if safety.prompt_injection:
+            analysis.intent = IntentCategory.META_FEEDBACK_CORRECTION
+            analysis.emotional_tone = EmotionalTone.CALM
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
             analysis.urgency_level = UrgencyLevel.NORMAL
-            analysis.confidence = 0.95
+            analysis.confidence = 0.98
             return analysis
 
         # 1. Empty / unintelligible noise
@@ -180,7 +186,11 @@ class IntentClassificationService:
             "पासवर्ड", "लॉक", "अनलॉक", "भूल गया", "भूल गई", "पिन", "लॉक झाला",
         ]
         phone_kws = ["phone", "mobile", "smartphone", "iphone", "android", "handset", "फोन", "मोबाइल", "मोबाईल", "फ़ोन", "बोर्ड", "ফোন", "போன்"]
-        loss_kws = ["chori", "stolen", "snatch", "lost", "khoya", "kho gaya", "missing", "gum", "haravla", "चोरी", "गुम", "हरवला", "गहाळ", "খোয়া", "হারানো", "চুরি", "தொலைந்தது", "திருடு"]
+        loss_kws = [
+            "chori", "stolen", "snatch", "chheen", "chhina", "lost", "khoya", "kho gaya",
+            "missing", "gum", "gayab", "haravla", "चोरी", "छीन", "गायब", "गुम",
+            "हरवला", "गहाळ", "খোয়া", "হারানো", "চুরি", "தொலைந்தது", "திருடு"
+        ]
 
         has_lockout = any(w in norm or w in text for w in lockout_kws)
         has_phone = any(w in norm or w in text for w in phone_kws)

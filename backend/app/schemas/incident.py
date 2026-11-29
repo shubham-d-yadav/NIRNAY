@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Literal
 from datetime import datetime, timezone
 import uuid
 from pydantic import BaseModel, Field
@@ -99,6 +99,25 @@ class ResponseValidationResult(BaseModel):
     speech_style: SpeechStyle = SpeechStyle.CALM
     speech_rate: str = "-4%"
     spoken_text_sanitized: str = ""
+
+
+class LLMFacts(BaseModel):
+    injured: Optional[bool] = None
+    money_lost: Optional[bool] = None
+    phone_os: Optional[str] = None
+
+
+class LLMUnderstanding(BaseModel):
+    mode: Literal["playbook", "general", "chat"] = "general"
+    incident: Literal["road_accident", "phone_theft", "upi_fraud", "other", "none"] = "none"
+    danger: bool = False
+    self_harm: bool = False
+    emotion: Literal["panic", "worried", "angry", "calm", "joking"] = "calm"
+    facts: LLMFacts = Field(default_factory=LLMFacts)
+    intent: Literal["new_problem", "answer", "next", "repeat", "cant_do", "correction", "stop"] = "new_problem"
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    reply: str = ""
+    question: str = ""
 
 
 class SupportedLanguage(str, Enum):
@@ -221,6 +240,12 @@ class GuidanceResponse(BaseModel):
     previous_questions: List[str] = Field(default_factory=list)
     corrections: List[Dict[str, str]] = Field(default_factory=list)
     validation_passed: bool = True
+    answer_mode: str = "playbook"
+    mode_label: Optional[str] = None
+    self_harm_detected: bool = False
+    pii_redacted: bool = False
+    redacted_types: List[str] = Field(default_factory=list)
+    understanding_source: str = "fallback"
 
     question: Optional[str] = None
     question_hi: Optional[str] = None

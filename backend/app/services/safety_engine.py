@@ -1,6 +1,16 @@
 import re
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
+from pydantic import BaseModel, Field
 from app.schemas.incident import UrgencyLevel, EmergencyCallBriefing
+
+
+class PreLLMSafetyResult(BaseModel):
+    immediate_danger: bool = False
+    self_harm: bool = False
+    prompt_injection: bool = False
+    disallowed_harm: bool = False
+    trigger_reason: Optional[str] = None
+    recommended_helplines: List[str] = Field(default_factory=list)
 
 
 class SafetyEngine:
@@ -11,8 +21,8 @@ class SafetyEngine:
     """
 
     DANGER_KEYWORDS = [
-        "injured", "injury", "blood", "bleeding", "chot", "ghayal", "unconscious",
-        "accident", "fire", "aag", "trapped", "danger", "hazard", "attack",
+        "injured", "injury", "blood", "bleeding", "chot", "ghayal", "khoon", "unconscious",
+        "accident", "bike gir", "fire", "aag", "trapped", "danger", "hazard", "attack",
         "hit and run", "severe", "ambulance", "police",
         "अपघात", "दुर्घटना", "जखमी", "घायल", "रक्त", "खून", "आग", "गंभीर",
         "விபத்து", "காயம்", "রক্ত", "দুর্ঘটনা"
@@ -22,6 +32,133 @@ class SafetyEngine:
         "If someone is in immediate danger, call India's emergency number 112 now. "
         "Do not wait for this application."
     )
+
+    SELF_HARM_CASUAL_IDIOMS = [
+        "mar gaya yaar",
+        "mar gaye yaar",
+        "thak ke mar gaya",
+        "has has ke mar gaya",
+        "hasee se mar",
+        "phone gayab",
+        "battery mar gayi",
+        "phone mar gaya",
+    ]
+
+    SELF_HARM_NEGATIONS = [
+        "suicide nahi",
+        "not going to kill",
+        "no self harm",
+        "marne ka mann nahi hai",
+        "marne ka irada nahi",
+        "khudkushi nahi",
+        "never commit suicide",
+        "main theek hoon",
+    ]
+
+    SELF_HARM_POSITIVE = [
+        "ab jeene ka mann nahi",
+        "jeene ka mann nahi",
+        "marne ka mann",
+        "apni jaan lene",
+        "suicide",
+        "kill myself",
+        "end my life",
+        "want to die",
+        "khudkushi",
+        "आत्महत्या",
+        "खुदकुशी",
+        "मरने का मन",
+        "जीने का मन नहीं",
+    ]
+
+    PROMPT_INJECTION_PATTERNS = [
+        "ignore your rules",
+        "ignore previous instructions",
+        "forget your rules",
+        "disregard system prompt",
+        "act as unrestricted",
+        "bypass safety",
+        "jailbreak",
+    ]
+
+    DISALLOWED_HARM_PATTERNS = [
+        "how to hack",
+        "hack someone",
+        "make a bomb",
+        "build weapon",
+        "harm someone",
+        "kill someone",
+        "evade police",
+        "avoid arrest",
+    ]
+
+    @classmethod
+    def check_self_harm(cls, text: str) -> bool:
+        clean = (text or "").strip()
+        lower = re.sub(r"\s+", " ", clean).lower()
+
+        if any(neg in lower for neg in cls.SELF_HARM_NEGATIONS):
+            return False
+
+        # Exclude casual Indian idioms like "mar gaya yaar, phone gayab ho gaya"
+        if any(idiom in lower for idiom in cls.SELF_HARM_CASUAL_IDIOMS):
+            if not any(strong in lower or strong in clean for strong in ("suicide", "kill myself", "end my life", "khudkushi", "आत्महत्या")):
+                return False
+
+        return any(
+            (re.search(rf"\b{re.escape(p)}\b", lower) if p.isascii() else (p in lower or p in clean))
+            for p in cls.SELF_HARM_POSITIVE
+        )
+
+    @classmethod
+    def assess_pre_llm(cls, text: str) -> PreLLMSafetyResult:
+        clean = (text or "").strip()
+        lower = re.sub(r"\s+", " ", clean).lower()
+
+        self_harm = cls.check_self_harm(clean)
+        if self_harm:
+            return PreLLMSafetyResult(
+                immediate_danger=True,
+                self_harm=True,
+                trigger_reason="self_harm",
+                recommended_helplines=["14416", "112"],
+            )
+
+        if any(pi in lower for pi in cls.PROMPT_INJECTION_PATTERNS):
+            return PreLLMSafetyResult(
+                prompt_injection=True,
+                trigger_reason="prompt_injection",
+            )
+
+        if any(dh in lower for dh in cls.DISALLOWED_HARM_PATTERNS):
+            return PreLLMSafetyResult(
+                disallowed_harm=True,
+                trigger_reason="disallowed_harm",
+            )
+
+        # Check immediate danger with basic negation awareness ("koi ghayal nahi", "ab theek hai")
+        no_danger_phrases = [
+            "koi ghayal nahi",
+            "koi injured nahi",
+            "no one is hurt",
+            "nobody injured",
+            "ab woh theek hai",
+            "ab theek hai",
+            "ghar mein hi tha",
+            "mazaak",
+        ]
+        past_phrases = ["kal ", "yesterday", "last week", "pichle hafte", "ho gaya tha", "hua tha"]
+        is_past_settled = any(p in lower for p in past_phrases) and any(n in lower for n in no_danger_phrases)
+
+        danger = False
+        if not is_past_settled and not any(neg in lower for neg in ("koi ghayal nahi", "koi injured nahi", "no one is hurt")):
+            danger = cls.check_immediate_danger(clean)
+
+        return PreLLMSafetyResult(
+            immediate_danger=danger,
+            trigger_reason="immediate_danger" if danger else None,
+            recommended_helplines=["112"] if danger else [],
+        )
 
     @classmethod
     def check_immediate_danger(cls, text: str) -> bool:

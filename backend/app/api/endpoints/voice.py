@@ -11,6 +11,7 @@ from app.db.repository import NirnayRepository
 from app.domain.models import DecisionState, DecisionStatus, IntentType
 from app.services.speech_parser import IndicSpeechParser
 from app.engine.rules import NirnayDecisionEngine
+from app.core.rate_limit import check_rate_limit
 from app.services.speech_providers import (
     EdgeNeuralTTSProvider,
     VoiceSelectionRegistry,
@@ -41,7 +42,7 @@ async def list_neural_voices():
     }
 
 
-@router.post("/tts", tags=["Voice Synthesis"])
+@router.post("/tts", dependencies=[Depends(check_rate_limit)], tags=["Voice Synthesis"])
 async def synthesize_neural_speech(req: VoiceTTSRequest):
     """
     Synthesizes natural Indian neural MP3 speech for NIRNAY responses.
