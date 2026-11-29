@@ -12,6 +12,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+!frontend/src/lib/
+!frontend/src/lib/**
 lib64/
 parts/
 sdist/
@@ -55,6 +57,8 @@ pnpm-debug.log*
 *.db
 nirnay.db
 data/
+!frontend/src/data/
+!frontend/src/data/**
 uploads/
 recordings/
 temp/

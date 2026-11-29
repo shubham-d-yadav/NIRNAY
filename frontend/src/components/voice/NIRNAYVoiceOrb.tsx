@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, Mic, Square, Volume2 } from "lucide-react";
 import { NIRNAYMark } from "@/components/brand/NIRNAYMark";
 
 export type VoiceOrbState =
@@ -44,8 +44,8 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
   onClick,
 }) => {
   const clampedLevel = Math.max(0, Math.min(1, audioLevel));
-  const orbPx = size === "lg" ? 156 : 112;
-  const markPx = size === "lg" ? 116 : 84;
+  const orbPx = size === "lg" ? 136 : 96;
+  const markPx = size === "lg" ? 100 : 70;
 
   // Drive the N symbol's 5 central waveform bars strictly from real mic/speech state
   const activeBands: [number, number, number, number, number] | undefined =
@@ -187,21 +187,41 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
           processingPulse={state === "processing"}
         />
 
-        {/* Non-color status indicator badges */}
-        {state === "error" && (
+        {/* Non-color status & mic indicator badges */}
+        {state === "error" ? (
           <span
             aria-hidden="true"
             className="absolute bottom-0.5 right-0.5 w-7 h-7 rounded-full bg-[#C83E3E] text-white flex items-center justify-center border-2 border-[#F7F5F0]"
           >
             <AlertCircle className="w-4 h-4" />
           </span>
-        )}
-        {state === "completed" && (
+        ) : state === "completed" ? (
           <span
             aria-hidden="true"
             className="absolute bottom-0.5 right-0.5 w-7 h-7 rounded-full bg-[#27845A] text-white flex items-center justify-center border-2 border-[#F7F5F0]"
           >
             <Check className="w-4 h-4" />
+          </span>
+        ) : state === "listening" ? (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#D97745] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+          >
+            <Square className="w-3.5 h-3.5 fill-current" />
+          </span>
+        ) : state === "speaking" ? (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#D97745] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+          >
+            <Volume2 className="w-4 h-4" />
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#145B57] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+          >
+            <Mic className="w-4 h-4" />
           </span>
         )}
       </button>

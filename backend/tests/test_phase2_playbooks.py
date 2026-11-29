@@ -43,6 +43,7 @@ def test_removed_claims_absent_across_backend_and_frontend():
     combined_regex = re.compile("|".join(REMOVED_CLAIM_PATTERNS), re.IGNORECASE)
     files = list(BACKEND_APP_DIR.rglob("*.py")) + list(BACKEND_APP_DIR.rglob("*.json"))
     files += list(FRONTEND_SRC_DIR.rglob("*.ts")) + list(FRONTEND_SRC_DIR.rglob("*.tsx"))
+    files += list(FRONTEND_SRC_DIR.rglob("*.json"))
 
     offenders = []
     for path in files:
@@ -203,3 +204,17 @@ def test_hidden_languages_in_frontend_but_strings_preserved():
     assert "\n  mr: {" in page_ts
     assert "\n  bn: {" in page_ts
     assert "\n  ta: {" in page_ts
+
+
+def test_frontend_offline_playbooks_synced_with_backend_json():
+    src = json.loads(_JSON_PATH.read_text(encoding="utf-8"))
+    offline_path = FRONTEND_SRC_DIR / "data" / "offlinePlaybooks.json"
+    assert offline_path.exists()
+    offline = json.loads(offline_path.read_text(encoding="utf-8"))
+
+    assert offline["reviewed_by"] is None
+    assert offline["unknown_reply"] == src["unknown_reply"]
+    assert set(offline["playbooks"].keys()) == {"road_accident", "upi_fraud", "phone_theft"}
+    for key in ("road_accident", "upi_fraud", "phone_theft"):
+        assert offline["playbooks"][key] == src["playbooks"][key]
+

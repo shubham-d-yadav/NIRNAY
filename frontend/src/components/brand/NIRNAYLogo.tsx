@@ -18,7 +18,7 @@ export const NIRNAYLogo: React.FC<NIRNAYLogoProps> = ({
   const sizeClass =
     variant === "full"
       ? "h-20 sm:h-24 w-auto"
-      : "h-10 sm:h-12 md:h-14 w-auto";
+      : "h-8 sm:h-11 w-auto";
 
   return (
     <div
@@ -27,7 +27,7 @@ export const NIRNAYLogo: React.FC<NIRNAYLogoProps> = ({
       <img
         src="/brand/nirnay-logo.png"
         alt="NIRNAY — From Confusion to Clarity."
-        className={`${sizeClass} max-w-[160px] sm:max-w-none object-contain object-left`}
+        className={`${sizeClass} max-w-[100px] sm:max-w-[180px] object-contain object-left`}
         draggable={false}
       />
     </div>

@@ -38,6 +38,7 @@ export interface GuidanceStepProps {
   onNextStep: () => void;
   onOpenStuckModal: () => void;
   onAddDetail: (detail: string) => Promise<void>;
+  onEditStatement?: (edited: string) => void;
   onOpenRecord: () => void;
   onOpenBriefing?: () => void;
   labels: {
@@ -95,6 +96,7 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
   onNextStep,
   onOpenStuckModal,
   onAddDetail,
+  onEditStatement,
   onOpenRecord,
   onOpenBriefing,
   labels,
@@ -169,6 +171,7 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
       <IncidentAssessmentCard
         incident={incident}
         categoryLabel={categoryLabel}
+        onEditStatement={onEditStatement}
         labels={{
           understoodLabel: labels.understoodLabel,
           confirmedLabel: labels.confirmedLabel,

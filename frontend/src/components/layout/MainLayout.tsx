@@ -28,7 +28,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       {header}
       <main
         id="main-content"
-        className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col"
+        className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col"
       >
         {children}
       </main>

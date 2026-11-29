@@ -1,17 +1,17 @@
 "use client";
 
 import React from "react";
-import { X, Volume2, ShieldCheck, Globe, Mic, Trash2 } from "lucide-react";
+import { X, Volume2, ShieldCheck, Globe, Trash2 } from "lucide-react";
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   interfaceLang: string;
-  onSelectInterfaceLang: (langKey: string) => void;
-  speechLang: string;
-  onSelectSpeechLang: (code: string) => void;
-  responseLang: string;
-  onSelectResponseLang: (langKey: string) => void;
+  onSelectInterfaceLang?: (langKey: string) => void;
+  speechLang?: string;
+  onSelectSpeechLang?: (code: string) => void;
+  responseLang?: string;
+  onSelectResponseLang?: (langKey: string) => void;
   voiceGender: "female" | "male";
   onSelectVoiceGender: (gender: "female" | "male") => void;
   enableTTS: boolean;
@@ -20,18 +20,13 @@ interface SettingsModalProps {
 }
 
 /**
- * SettingsModal — Separately manages Interface Language, Speech Recognition Language,
- * Response/Voice Language, Neural Voice Profile, with an accurate privacy explanation.
+ * SettingsModal — Manages Neural Voice Persona, Spoken Audio toggle,
+ * and local privacy controls (language uses the single top selector).
  */
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
   interfaceLang,
-  onSelectInterfaceLang,
-  speechLang,
-  onSelectSpeechLang,
-  responseLang,
-  onSelectResponseLang,
   voiceGender,
   onSelectVoiceGender,
   enableTTS,
@@ -39,20 +34,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearHistory,
 }) => {
   if (!isOpen) return null;
-
-  const uiOptions = [
-    { key: "hinglish", label: "Hinglish" },
-    { key: "en", label: "English" },
-    { key: "hi", label: "हिन्दी (Hindi)" },
-  ];
-
-  const speechOptions = [
-    { code: "hi-IN", label: "Hindi (hi-IN — also handles common Hinglish)" },
-    { code: "en-IN", label: "English (India — en-IN)" },
-  ];
-
-  // Preserved regional UI & speech options (hidden until synced & reviewed):
-  // mr (Marathi), bn (Bengali), ta (Tamil)
 
   return (
     <div
@@ -77,79 +58,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 text-sm">
-          {/* 1. Interface Language */}
-          <div>
-            <label
-              htmlFor="nirnay-ui-lang"
-              className="font-semibold text-xs text-[#202522] mb-1.5 flex items-center gap-1.5"
-            >
-              <Globe className="w-4 h-4 text-[#145B57]" aria-hidden="true" />
-              <span>Interface Language</span>
-            </label>
-            <select
-              id="nirnay-ui-lang"
-              value={interfaceLang}
-              onChange={(e) => onSelectInterfaceLang(e.target.value)}
-              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
-            >
-              {uiOptions.map((l) => (
-                <option key={l.key} value={l.key}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+          {/* 1. Single Language Selector note */}
+          <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E4DED3] text-xs text-[#737B78] flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[#145B57] shrink-0" aria-hidden="true" />
+            <span>Language ({interfaceLang === "en" ? "English" : interfaceLang === "hi" ? "हिन्दी" : "Hinglish"}) is selected from the header bar.</span>
           </div>
 
-          {/* 2. Speech Recognition Language */}
-          <div>
-            <label
-              htmlFor="nirnay-speech-lang"
-              className="font-semibold text-xs text-[#202522] mb-1.5 flex items-center gap-1.5"
-            >
-              <Mic className="w-4 h-4 text-[#D97745]" aria-hidden="true" />
-              <span>Speech Recognition Language (Microphone)</span>
-            </label>
-            <select
-              id="nirnay-speech-lang"
-              value={speechLang}
-              onChange={(e) => onSelectSpeechLang(e.target.value)}
-              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
-            >
-              {speechOptions.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-[#737B78] mt-1.5 leading-snug">
-              Note: Browser speech engines do not provide a dedicated Hinglish recognizer. Hindi (`hi-IN`) works best for mixed speech, and you can always edit transcripts or type instead.
-            </p>
-          </div>
-
-          {/* 3. Guidance / Response Language */}
-          <div>
-            <label
-              htmlFor="nirnay-resp-lang"
-              className="font-semibold text-xs text-[#202522] mb-1.5 flex items-center gap-1.5"
-            >
-              <Volume2 className="w-4 h-4 text-[#145B57]" aria-hidden="true" />
-              <span>Guidance & Spoken Response Language</span>
-            </label>
-            <select
-              id="nirnay-resp-lang"
-              value={responseLang}
-              onChange={(e) => onSelectResponseLang(e.target.value)}
-              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
-            >
-              {uiOptions.map((l) => (
-                <option key={l.key} value={l.key}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 3B. Neural Voice Profile */}
+          {/* 2. Neural Voice Profile */}
           <div>
             <label
               htmlFor="nirnay-voice-profile"

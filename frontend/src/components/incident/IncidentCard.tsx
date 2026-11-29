@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Car,
   Smartphone,
@@ -11,6 +11,7 @@ import {
   Clock,
   ShieldAlert,
   ChevronRight,
+  Edit3,
 } from "lucide-react";
 import type { GuidanceResponse } from "@/types/incident";
 
@@ -116,6 +117,8 @@ export const QuickIncidentGrid: React.FC<QuickIncidentGridProps> = ({
 export interface IncidentAssessmentCardProps {
   incident: GuidanceResponse;
   categoryLabel: string;
+  onEditStatement?: (edited: string) => void;
+  editLabel?: string;
   labels: {
     understoodLabel: string;
     confirmedLabel: string;
@@ -128,14 +131,18 @@ export interface IncidentAssessmentCardProps {
 
 /**
  * IncidentAssessmentCard — Displays Incident category, non-color-only Urgency level,
- * What NIRNAY understood, Confirmed details, and Details requiring confirmation.
+ * What NIRNAY understood (with inline Edit), Confirmed details, and Details requiring confirmation.
  */
 export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
   incident,
   categoryLabel,
+  onEditStatement,
+  editLabel = "Edit",
   labels,
 }) => {
   const initialStatement = String(incident.confirmed_facts?.initial_statement || "").trim();
+  const [editing, setEditing] = useState(false);
+  const [draftStatement, setDraftStatement] = useState(initialStatement);
   const confirmedEntries = Object.entries(incident.confirmed_facts || {}).filter(
     ([k, v]) =>
       k !== "initial_statement" &&
@@ -181,11 +188,60 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
       </div>
 
       {initialStatement && (
-        <div className="text-sm text-[#202522] bg-[#F7F5F0] px-3.5 py-2.5 rounded-xl border border-[#E4DED3]">
-          <span className="text-xs font-medium text-[#737B78] block">
-            {labels.understoodLabel}
-          </span>
-          <p className="font-medium mt-0.5">&ldquo;{String(initialStatement)}&rdquo;</p>
+        <div className="text-sm text-[#202522] bg-[#F7F5F0] px-3 py-2 rounded-xl border border-[#E4DED3] space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#737B78]">
+              {labels.understoodLabel}
+            </span>
+            {onEditStatement && !editing && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftStatement(initialStatement);
+                  setEditing(true);
+                }}
+                className="text-xs font-semibold text-[#145B57] hover:underline inline-flex items-center gap-1"
+              >
+                <Edit3 className="w-3 h-3" aria-hidden="true" />
+                <span>{editLabel}</span>
+              </button>
+            )}
+          </div>
+          {editing && onEditStatement ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!draftStatement.trim()) return;
+                onEditStatement(draftStatement.trim());
+                setEditing(false);
+              }}
+              className="flex items-center gap-2 pt-0.5"
+            >
+              <input
+                type="text"
+                value={draftStatement}
+                onChange={(e) => setDraftStatement(e.target.value)}
+                aria-label={labels.understoodLabel}
+                className="flex-1 min-w-0 text-sm px-2.5 py-1.5 rounded-lg border border-[#E4DED3] bg-white text-[#202522]"
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="min-h-[34px] px-3 py-1 rounded-lg bg-[#145B57] text-white text-xs font-semibold shrink-0"
+              >
+                Update
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="text-xs text-[#737B78] hover:text-[#202522]"
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <p className="font-medium break-words">&ldquo;{String(initialStatement)}&rdquo;</p>
+          )}
         </div>
       )}
 
