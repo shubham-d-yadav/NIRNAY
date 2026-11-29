@@ -1,0 +1,38 @@
+/* NIRNAY Design Tokens — Calm, Trustworthy Guidance Identity */
+
+:root {
+  /* Core Brand Palette */
+  --color-primary: #145B57;
+  --color-primary-hover: #0F4744;
+  --color-primary-dark: #0A312F;
+  --color-background: #F7F5F0;
+  --color-text: #202522;
+  --color-accent: #D97745;
+  --color-accent-hover: #C26334;
+  --color-surface: #E6F0ED;
+  --color-surface-card: #FFFFFF;
+  --color-surface-subtle: #F0EDE6;
+  --color-muted: #737B78;
+  --color-border: #DDD8CE;
+  --color-border-strong: #C5BFB3;
+
+  /* Semantic Status Palette */
+  --color-success: #27845A;
+  --color-success-bg: #EBF6F0;
+  --color-warning: #D99A2B;
+  --color-warning-bg: #FDF6E7;
+  --color-emergency: #C83E3E;
+  --color-emergency-bg: #FDF0F0;
+
+  /* Spacing & Radii */
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-pill: 9999px;
+
+  /* Restrained Shadows */
+  --shadow-card: 0 1px 2px rgba(32, 37, 34, 0.04), 0 4px 12px rgba(32, 37, 34, 0.03);
+  --shadow-elevated: 0 4px 16px rgba(20, 91, 87, 0.08), 0 1px 3px rgba(32, 37, 34, 0.05);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(20, 91, 87, 0.35);
+}

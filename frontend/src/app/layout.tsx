@@ -1,24 +1,47 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import {
+  Noto_Sans,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Bengali,
+  Noto_Sans_Tamil,
+} from "next/font/google";
+import "../styles/tokens.css";
+import "../styles/typography.css";
+import "../styles/animations.css";
 import "./globals.css";
 
-const inter = Inter({
+const notoSans = Noto_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-noto-sans",
   display: "swap",
   weight: ["400", "500", "600", "700"],
 });
 
 const notoDevanagari = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
-  variable: "--font-noto-dev",
+  variable: "--font-noto-devanagari",
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoBengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  variable: "--font-noto-bengali",
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  variable: "--font-noto-tamil",
   display: "swap",
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "NIRNAY | From Confusion to Clarity",
-  description: "Voice-first incident guidance and response assistant for India.",
+  title: "NIRNAY | From Confusion to Clarity.",
+  description:
+    "Calm, voice-first incident guidance platform for India. Understand your next step clearly.",
 };
 
 export default function RootLayout({
@@ -27,10 +50,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`min-h-screen bg-[#F0EFEB] text-neutral-900 antialiased selection:bg-blue-100 ${inter.variable} ${notoDevanagari.variable} font-sans`}
-      >
+    <html
+      lang="en"
+      className={`${notoSans.variable} ${notoDevanagari.variable} ${notoBengali.variable} ${notoTamil.variable}`}
+    >
+      <body className="min-h-screen bg-[#F7F5F0] text-[#202522] antialiased selection:bg-[#E6F0ED] selection:text-[#145B57]">
         {children}
       </body>
     </html>

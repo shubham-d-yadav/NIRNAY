@@ -1,12 +1,18 @@
 "use client";
 
 import React from "react";
-import { X, Trash2, Clock, ArrowRight, Shield } from "lucide-react";
+import { X, Trash2, Clock, ArrowRight } from "lucide-react";
 
 interface HistoryDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  incidents: any[];
+  incidents: Array<{
+    incident_id: string;
+    incident_type: string;
+    created_at: string;
+    original_transcript: string;
+    completed_steps?: number[];
+  }>;
   onSelectIncident: (id: string) => void;
   onDeleteIncident: (id: string) => void;
   onClearAll: () => void;
@@ -23,73 +29,81 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-charcoal-950/60 backdrop-blur-xs flex justify-end">
-      <div className="bg-white border-l border-[#E6E4DF] w-full max-w-md h-full flex flex-col p-6 shadow-2xl animate-in slide-in-from-right duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-gray-200">
-          <div className="flex items-center gap-2 text-charcoal-950">
-            <Clock className="w-5 h-5 text-gray-600" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Incident History"
+      className="fixed inset-0 z-50 bg-[#202522]/55 flex justify-end"
+    >
+      <div className="bg-white border-l border-[#DDD8CE] w-full max-w-md h-full flex flex-col p-5 sm:p-6 shadow-xl">
+        <div className="flex items-center justify-between pb-4 border-b border-[#DDD8CE]">
+          <div className="flex items-center gap-2 text-[#145B57]">
+            <Clock className="w-5 h-5" aria-hidden="true" />
             <h3 className="font-bold text-base">Incident History</h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-charcoal-900 hover:bg-gray-100 transition-colors"
+            aria-label="Close history"
+            className="p-1.5 rounded-lg text-[#737B78] hover:text-[#202522] hover:bg-[#F7F5F0]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* List of Incidents */}
         <div className="flex-1 overflow-y-auto py-4 space-y-3">
           {incidents.length === 0 ? (
-            <div className="text-center py-12 text-gray-500 text-xs">
-              <Clock className="w-8 h-8 mx-auto mb-2 text-gray-400 stroke-[1.5]" />
-              <p className="font-medium">No previous incidents recorded.</p>
-              <p className="text-[11px] text-gray-400 mt-1">
-                Your incident timelines are securely stored in your local session.
+            <div className="text-center py-12 text-[#737B78] text-sm">
+              <Clock className="w-8 h-8 mx-auto mb-2 text-[#737B78]/60" />
+              <p className="font-medium text-[#202522]">No previous incidents recorded.</p>
+              <p className="text-xs text-[#737B78] mt-1">
+                Your saved records appear here during this session.
               </p>
             </div>
           ) : (
             incidents.map((inc) => (
               <div
                 key={inc.incident_id}
-                className="p-3.5 rounded-xl border border-gray-200 bg-[#FAF9F6] hover:border-burnt-500/30 transition-all text-xs"
+                className="p-3.5 rounded-xl border border-[#DDD8CE] bg-[#F7F5F0]/70 hover:border-[#145B57]/40 transition-colors text-xs"
               >
                 <div className="flex items-start justify-between gap-2 mb-1.5">
-                  <span className="font-bold uppercase tracking-wider text-[10px] text-burnt-600">
+                  <span className="font-semibold uppercase tracking-wide text-[11px] text-[#145B57]">
                     {inc.incident_type?.replace("_", " ")}
                   </span>
-                  <span className="text-[10px] text-gray-400 font-mono">
-                    {new Date(inc.created_at).toLocaleDateString()}
+                  <span className="text-[11px] text-[#737B78]">
+                    {inc.created_at ? new Date(inc.created_at).toLocaleDateString() : ""}
                   </span>
                 </div>
 
-                <p className="font-medium text-charcoal-900 line-clamp-2 mb-2">
-                  "{inc.original_transcript}"
+                <p className="font-medium text-[#202522] line-clamp-2 mb-2 text-sm">
+                  &ldquo;{inc.original_transcript}&rdquo;
                 </p>
 
-                <div className="flex items-center justify-between pt-2 border-t border-gray-200">
-                  <span className="text-[11px] text-gray-500 font-medium">
+                <div className="flex items-center justify-between pt-2 border-t border-[#DDD8CE]">
+                  <span className="text-xs text-[#737B78]">
                     {inc.completed_steps?.length || 0} steps completed
                   </span>
 
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => onDeleteIncident(inc.incident_id)}
-                      className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                      className="p-1.5 text-[#737B78] hover:text-[#C83E3E]"
                       title="Delete record"
+                      aria-label="Delete record"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         onSelectIncident(inc.incident_id);
                         onClose();
                       }}
-                      className="text-burnt-600 hover:text-burnt-700 font-bold text-[11px] flex items-center gap-0.5"
+                      className="text-[#D97745] hover:text-[#C26334] font-semibold text-xs inline-flex items-center gap-0.5"
                     >
                       <span>Resume</span>
-                      <ArrowRight className="w-3 h-3" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -98,12 +112,12 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           )}
         </div>
 
-        {/* Clear All Footer */}
         {incidents.length > 0 && (
-          <div className="pt-4 border-t border-gray-200">
+          <div className="pt-4 border-t border-[#DDD8CE]">
             <button
+              type="button"
               onClick={onClearAll}
-              className="w-full py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[42px] py-2.5 rounded-xl border border-[#C83E3E]/30 bg-[#FDF0F0] hover:bg-[#FCE2E2] text-[#C83E3E] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear All Incident History</span>

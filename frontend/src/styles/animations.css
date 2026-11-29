@@ -1,0 +1,97 @@
+/* NIRNAY Voice Orb & State Transitions — Calm, Lightweight, Motion-Safe */
+
+@keyframes nirnay-idle-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.024);
+  }
+}
+
+@keyframes nirnay-listening-ring {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.45;
+  }
+  80% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+@keyframes nirnay-processing-inward {
+  0% {
+    transform: scale(1.16);
+    opacity: 0.15;
+  }
+  65% {
+    transform: scale(0.95);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes nirnay-clarify-single-pulse {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes nirnay-bar-inward {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleY(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.05);
+  }
+}
+
+.nirnay-orb-idle {
+  animation: nirnay-idle-breathe 4.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.nirnay-ring-listening {
+  animation: nirnay-listening-ring 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nirnay-ring-processing {
+  animation: nirnay-processing-inward 1.6s ease-in-out infinite;
+}
+
+.nirnay-ring-clarify {
+  animation: nirnay-clarify-single-pulse 1.1s ease-out 1 forwards;
+}
+
+.nirnay-bar-processing {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nirnay-bar-inward 1.2s ease-in-out infinite;
+}
+
+/* Respect user reduced-motion preferences strictly */
+@media (prefers-reduced-motion: reduce) {
+  .nirnay-orb-idle,
+  .nirnay-ring-listening,
+  .nirnay-ring-processing,
+  .nirnay-ring-clarify,
+  .nirnay-bar-processing {
+    animation: none !important;
+    transition: none !important;
+  }
+}
