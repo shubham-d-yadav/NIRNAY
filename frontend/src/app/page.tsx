@@ -154,10 +154,10 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     retryMic: "Mic retry karein",
     autoProceedHint: "Rukne par aage badhega",
     transcriptPlaceholder: "Yahan apni baat likhein ya bolkar check karein...",
-    privacyShort: "Audio save nahi hota; records phone me rehte hain.",
+    privacyShort: "Raw audio save nahi hota; history is browser me aur session token se isolated rehti hai.",
     privacyDetailsLabel: "Details",
     privacySummary:
-      "NIRNAY raw audio store nahi karta. Browser speech service voice transcribe kar sakti hai; saved records local rehte hain aur kabhi bhi delete kiye ja sakte hain.",
+      "NIRNAY raw audio save nahi karta; mic ke liye browser speech engine use ho sakta hai. OTP/PIN/password hata kar session data sirf is browser ke private token se backend par save hota hai (doosra browser ise dekh ya delete nahi kar sakta), aur server par Gemini key active hone par scrubbed text classification ke liye ja sakta hai. History is browser me rehti hai aur kabhi bhi delete ho sakti hai.",
     micPermissionError:
       "Mic band/denied hai — neeche type karein.",
     micUnsupportedError:
@@ -245,10 +245,10 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     retryMic: "Retry mic",
     autoProceedHint: "Auto-proceeds on pause",
     transcriptPlaceholder: "Describe what happened...",
-    privacyShort: "Audio is not saved; records stay local.",
+    privacyShort: "Audio is not saved; history stays in this browser with a private session token.",
     privacyDetailsLabel: "Details",
     privacySummary:
-      "NIRNAY does not record or store raw audio. Your browser's speech provider may transcribe voice; saved records remain local and can be deleted anytime.",
+      "NIRNAY never records raw audio; your browser speech service may transcribe voice. OTPs, PINs, passwords, and card numbers are scrubbed first. Active session text is saved on the server tied only to this browser's private session token (other browsers cannot read or delete it), and scrubbed text may go to Gemini if configured. History stays in this browser and can be deleted anytime.",
     micPermissionError:
       "Mic access denied — type below.",
     micUnsupportedError:
@@ -336,10 +336,10 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     retryMic: "माइक फिर प्रयास करें",
     autoProceedHint: "रुकने पर आगे बढ़ेगा",
     transcriptPlaceholder: "अपनी स्थिति यहाँ लिखें...",
-    privacyShort: "ऑडियो सेव नहीं होता; रिकॉर्ड डिवाइस पर रहते हैं।",
+    privacyShort: "कच्चा ऑडियो सेव नहीं होता; हिस्ट्री इस ब्राउज़र में और सेशन निजी टोकन से सुरक्षित रहता है।",
     privacyDetailsLabel: "Details",
     privacySummary:
-      "NIRNAY कच्ची ऑडियो रिकॉर्डिंग सेव नहीं करता। ब्राउज़र स्पीच सेवा आवाज़ को टेक्स्ट में बदल सकती है; सहेजे गए रिकॉर्ड स्थानीय रहते हैं और कभी भी हटाए जा सकते हैं।",
+      "NIRNAY कच्चा ऑडियो सेव नहीं करता। माइक के लिए ब्राउज़र स्पीच सेवा का उपयोग हो सकता है। OTP, PIN, पासवर्ड और कार्ड नंबर पहले हटाए जाते हैं; सक्रिय घटना केवल इस ब्राउज़र के निजी टोकन से सर्वर पर सहेजी जाती है (कोई अन्य ब्राउज़र इसे देख या हटा नहीं सकता)। सर्वर पर Gemini सक्रिय होने पर साफ़ किया गया टेक्स्ट समझने के लिए भेजा जा सकता है। हिस्ट्री इस ब्राउज़र में रहती है और कभी भी हटाई जा सकती है।",
     micPermissionError:
       "माइक की अनुमति नहीं है — नीचे टाइप करें।",
     micUnsupportedError:
@@ -694,6 +694,82 @@ const SPEECH_HUMAN_NAME: Record<string, string> = {
 };
 
 const ZERO_BANDS: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+const SESSION_STORAGE_KEY = "nirnay_session_id";
+const HISTORY_STORAGE_KEY = "nirnay_browser_history";
+
+interface StoredHistoryItem {
+  incident_id: string;
+  incident_type: string;
+  created_at: string;
+  original_transcript: string;
+  completed_steps?: number[];
+  snapshot?: GuidanceResponse;
+}
+
+function getBrowserSessionToken(): string {
+  if (typeof window === "undefined") return "";
+  let token = localStorage.getItem(SESSION_STORAGE_KEY) || "";
+  if (token.length < 16) {
+    token =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `${crypto.randomUUID()}-${Math.random().toString(36).slice(2, 10)}`
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(SESSION_STORAGE_KEY, token);
+  }
+  return token;
+}
+
+function sessionHeaders(includeJson = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJson) headers["Content-Type"] = "application/json";
+  const token = getBrowserSessionToken();
+  if (token) headers["X-Nirnay-Session"] = token;
+  return headers;
+}
+
+function readBrowserHistory(): StoredHistoryItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function upsertBrowserHistory(inc: GuidanceResponse): StoredHistoryItem[] {
+  if (typeof window === "undefined" || !inc.incident_id) return [];
+  const item: StoredHistoryItem = {
+    incident_id: inc.incident_id,
+    incident_type: inc.incident_type,
+    created_at: new Date().toISOString(),
+    original_transcript: String(inc.confirmed_facts?.initial_statement || inc.message || ""),
+    completed_steps: inc.completed_steps || [],
+    snapshot: inc,
+  };
+  const prev = readBrowserHistory().filter((x) => x.incident_id !== inc.incident_id);
+  const next = [item, ...prev].slice(0, 30);
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+function removeFromBrowserHistory(incidentId: string): StoredHistoryItem[] {
+  if (typeof window === "undefined") return [];
+  const next = readBrowserHistory().filter((x) => x.incident_id !== incidentId);
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+function clearBrowserHistory(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(HISTORY_STORAGE_KEY);
+  } catch {}
+}
 
 export default function Home() {
   const [screen, setScreen] = useState<"home" | "clarify" | "guidance" | "record">("home");
@@ -1301,6 +1377,7 @@ export default function Home() {
       const applyStartedData = (data: GuidanceResponse, offline: boolean) => {
         setIsOfflineMode(offline);
         setIncident(data);
+        upsertBrowserHistory(data);
         setHeardDraftText(String(data.confirmed_facts?.initial_statement || clean));
 
         if (data.incident_type === "general_guidance") {
@@ -1340,7 +1417,7 @@ export default function Home() {
       try {
         const res = await fetch("/api/v1/incidents/start", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: sessionHeaders(true),
           body: JSON.stringify({
             text: clean,
             preferred_language:
@@ -1385,6 +1462,7 @@ export default function Home() {
       const applyConfirmed = (data: GuidanceResponse, offline: boolean) => {
         setIsOfflineMode(offline);
         setIncident(data);
+        upsertBrowserHistory(data);
         setScreen("guidance");
         const textToRead = data.spoken_message || getStepText(data.current_step_data, data);
         speak(
@@ -1404,7 +1482,7 @@ export default function Home() {
       try {
         const res = await fetch(`/api/v1/incidents/${activeInc.incident_id}/clarify`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: sessionHeaders(true),
           body: JSON.stringify({ answer: clean }),
         });
 
@@ -1472,12 +1550,13 @@ export default function Home() {
     try {
       const res = await fetch(`/api/v1/incidents/${activeInc.incident_id}/detail`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders(true),
         body: JSON.stringify({ detail: cleanDetail }),
       });
       if (res.ok) {
         const data: GuidanceResponse = await res.json();
         setIncident(data);
+        upsertBrowserHistory(data);
         if (data.spoken_message) {
           speak(
             data.spoken_message,
@@ -1663,6 +1742,7 @@ export default function Home() {
     const applyNext = (data: GuidanceResponse, offline: boolean) => {
       setIsOfflineMode(offline);
       setIncident(data);
+      upsertBrowserHistory(data);
       setCompletedFlash(true);
       setTimeout(() => setCompletedFlash(false), 1200);
 
@@ -1687,7 +1767,7 @@ export default function Home() {
     try {
       const res = await fetch(`/api/v1/incidents/${incident.incident_id}/next`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders(true),
         body: JSON.stringify({ confirmed_step: incident.current_step }),
       });
       if (!res.ok) {
@@ -1705,15 +1785,31 @@ export default function Home() {
   };
 
   const fetchIncident = async (id: string) => {
+    const localMatch = readBrowserHistory().find((item) => item.incident_id === id);
+    if (id.startsWith("offline-") && localMatch?.snapshot) {
+      setIsOfflineMode(true);
+      setIncident(localMatch.snapshot);
+      setScreen("guidance");
+      return;
+    }
     try {
-      const res = await fetch(`/api/v1/incidents/${id}`);
+      const res = await fetch(`/api/v1/incidents/${id}`, {
+        headers: sessionHeaders(false),
+      });
       if (res.ok) {
         const data: GuidanceResponse = await res.json();
+        setIsOfflineMode(false);
         setIncident(data);
+        upsertBrowserHistory(data);
         setScreen("guidance");
+        return;
       }
     } catch (err) {
       console.error(err);
+    }
+    if (localMatch?.snapshot) {
+      setIncident(localMatch.snapshot);
+      setScreen("guidance");
     }
   };
 
@@ -1725,6 +1821,7 @@ export default function Home() {
     try {
       const res = await fetch(`/api/v1/incidents/${incident.incident_id}/photo`, {
         method: "POST",
+        headers: sessionHeaders(false),
         body: formData,
       });
       if (res.ok) {
@@ -1740,7 +1837,9 @@ export default function Home() {
     try {
       const draftType =
         incident.incident_type === "lost_phone" ? "police_report" : "bank_dispute";
-      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/draft/${draftType}`);
+      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/draft/${draftType}`, {
+        headers: sessionHeaders(false),
+      });
       if (res.ok) {
         const data: DocumentDraft = await res.json();
         setDraftData(data);
@@ -1754,7 +1853,9 @@ export default function Home() {
   const handleOpenBriefing = async () => {
     if (!incident) return;
     try {
-      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/briefing`);
+      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/briefing`, {
+        headers: sessionHeaders(false),
+      });
       if (res.ok) {
         const data: EmergencyCallBriefing = await res.json();
         setBriefingData(data);
@@ -1768,35 +1869,39 @@ export default function Home() {
   const handleDeleteRecord = async () => {
     if (!incident) return;
     if (confirm("Delete this record permanently?")) {
+      const deletedId = incident.incident_id;
+      removeFromBrowserHistory(deletedId);
+      setHistoryList(readBrowserHistory());
       try {
-        await fetch(`/api/v1/incidents/${incident.incident_id}`, {
-          method: "DELETE",
-        });
-        setIncident(null);
-        setScreen("home");
+        if (!deletedId.startsWith("offline-")) {
+          await fetch(`/api/v1/incidents/${deletedId}`, {
+            method: "DELETE",
+            headers: sessionHeaders(false),
+          });
+        }
       } catch (err) {
         console.error(err);
+      } finally {
+        setIncident(null);
+        setScreen("home");
       }
     }
   };
 
   const loadHistory = async () => {
-    try {
-      const res = await fetch("/api/v1/incidents/history/all");
-      if (res.ok) {
-        const list = await res.json();
-        setHistoryList(list);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    // History stays in this browser; never fetch a shared server history list.
+    setHistoryList(readBrowserHistory());
     setShowHistory(true);
   };
 
   const handleClearAllHistory = async () => {
+    clearBrowserHistory();
+    setHistoryList([]);
     try {
-      await fetch("/api/v1/incidents/history/clear", { method: "DELETE" });
-      setHistoryList([]);
+      await fetch("/api/v1/incidents/history/clear", {
+        method: "DELETE",
+        headers: sessionHeaders(false),
+      });
     } catch (err) {
       console.error(err);
     }
@@ -2548,8 +2653,14 @@ export default function Home() {
         incidents={historyList}
         onSelectIncident={fetchIncident}
         onDeleteIncident={async (id) => {
-          await fetch(`/api/v1/incidents/${id}`, { method: "DELETE" });
-          setHistoryList((prev) => prev.filter((item) => item.incident_id !== id));
+          const next = removeFromBrowserHistory(id);
+          setHistoryList(next);
+          if (!id.startsWith("offline-")) {
+            await fetch(`/api/v1/incidents/${id}`, {
+              method: "DELETE",
+              headers: sessionHeaders(false),
+            }).catch(() => {});
+          }
         }}
         onClearAll={handleClearAllHistory}
       />
@@ -2698,7 +2809,7 @@ export default function Home() {
                   if (!editFactText.trim()) return;
                   await fetch(`/api/v1/incidents/${incident.incident_id}/facts`, {
                     method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
+                    headers: sessionHeaders(true),
                     body: JSON.stringify({
                       facts: { user_correction: editFactText.trim() },
                     }),

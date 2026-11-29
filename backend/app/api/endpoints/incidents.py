@@ -1,6 +1,9 @@
+import hashlib
+import hmac
 import os
+import secrets
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
@@ -62,8 +65,52 @@ def _apply_redaction_warning(guidance: GuidanceResponse, redacted_types: List[st
             guidance.spoken_message = warn_hinglish + (guidance.spoken_message or "")
 
 
+def _hash_session_token(token: str) -> str:
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        token.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _valid_session_token(token: Optional[str]) -> Optional[str]:
+    clean = (token or "").strip()
+    return clean if len(clean) >= 16 else None
+
+
+def _pick_session_token(
+    x_nirnay_session: Optional[str],
+    nirnay_session: Optional[str],
+) -> Optional[str]:
+    # Explicit per-browser header takes precedence over cookie
+    return _valid_session_token(x_nirnay_session) or _valid_session_token(nirnay_session)
+
+
+async def _require_owned_incident(
+    incident_id: str,
+    x_nirnay_session: Optional[str],
+    nirnay_session: Optional[str] = None,
+) -> IncidentState:
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    token = _pick_session_token(x_nirnay_session, nirnay_session)
+    if (
+        not token
+        or not state.owner_session_hash
+        or not hmac.compare_digest(_hash_session_token(token), state.owner_session_hash)
+    ):
+        raise HTTPException(status_code=403, detail="Not authorized for this incident session.")
+    return state
+
+
 @router.post("/start", response_model=GuidanceResponse, dependencies=[Depends(check_rate_limit)], tags=["Incident Guidance"])
-async def start_incident(req: IncidentStartRequest):
+async def start_incident(
+    req: IncidentStartRequest,
+    response: Response,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
     Phase 1 Pipeline:
     1. Redact OTP, PIN, passwords, card/account numbers before LLM/DB/logs.
@@ -93,6 +140,17 @@ async def start_incident(req: IncidentStartRequest):
     )
 
     # Create persistent state using REDACTED text (never store raw OTP/PIN/password/card)
+    token = _pick_session_token(x_nirnay_session, nirnay_session)
+    if not token:
+        token = secrets.token_urlsafe(24)
+        response.set_cookie(
+            key="nirnay_session",
+            value=token,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+    owner_hash = _hash_session_token(token)
     state = IncidentState(
         incident_id=incident_id,
         incident_type=guidance.incident_type,
@@ -112,6 +170,7 @@ async def start_incident(req: IncidentStartRequest):
         temporal_state=guidance.temporal_state or "general",
         intent_category=guidance.intent_category or "unknown",
         previous_questions=guidance.previous_questions or [],
+        owner_session_hash=owner_hash,
     )
     await IncidentStore.save_incident(state)
 
@@ -119,14 +178,16 @@ async def start_incident(req: IncidentStartRequest):
 
 
 @router.post("/{incident_id}/next", response_model=GuidanceResponse, dependencies=[Depends(check_rate_limit)], tags=["Incident Guidance"])
-async def next_step(incident_id: str):
+async def next_step(
+    incident_id: str,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
     Called when user taps 'हो गया, अगला' (Done, Next).
     Marks current step completed, logs timeline timestamp, advances to next step.
     """
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     guidance = IncidentEngine.advance_to_next_step(state)
     guidance.incident_id = incident_id
@@ -136,14 +197,17 @@ async def next_step(incident_id: str):
 
 
 @router.post("/{incident_id}/clarify", response_model=GuidanceResponse, dependencies=[Depends(check_rate_limit)], tags=["Incident Guidance"])
-async def clarify_incident(incident_id: str, req: IncidentClarifyRequest):
+async def clarify_incident(
+    incident_id: str,
+    req: IncidentClarifyRequest,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
     Called when user responds to a clarification/triage question.
     Redacts secrets first, saves fact, updates incident type if needed, returns tailored guidance.
     """
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     redaction = PIIRedactor.redact(req.answer)
     guidance = IncidentEngine.handle_clarification(state, redaction.redacted_text, req.resolved_type)
@@ -155,14 +219,17 @@ async def clarify_incident(incident_id: str, req: IncidentClarifyRequest):
 
 
 @router.post("/{incident_id}/detail", response_model=GuidanceResponse, dependencies=[Depends(check_rate_limit)], tags=["Incident Guidance"])
-async def add_incident_detail(incident_id: str, req: IncidentDetailRequest):
+async def add_incident_detail(
+    incident_id: str,
+    req: IncidentDetailRequest,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
     Called when user taps '🎤 Ask or add details' and speaks or types extra information.
     Redacts secrets first, records confirmed facts, appends to timeline, returns updated guidance.
     """
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     redaction = PIIRedactor.redact(req.detail)
     guidance = IncidentEngine.add_user_detail(state, redaction.redacted_text)
@@ -174,11 +241,14 @@ async def add_incident_detail(incident_id: str, req: IncidentDetailRequest):
 
 
 @router.post("/{incident_id}/correct", response_model=GuidanceResponse, dependencies=[Depends(check_rate_limit)], tags=["Incident Guidance"])
-async def correct_incident_transcript(incident_id: str, req: TranscriptCorrectRequest):
+async def correct_incident_transcript(
+    incident_id: str,
+    req: TranscriptCorrectRequest,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """Updates transcript or corrected fact cleanly after redacting PII while preserving conversation continuity."""
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     redaction = PIIRedactor.redact(req.corrected_text)
     guidance = IncidentEngine.correct_transcript(state, redaction.redacted_text)
@@ -189,17 +259,21 @@ async def correct_incident_transcript(incident_id: str, req: TranscriptCorrectRe
 
 
 @router.post("/{incident_id}/photo", tags=["Incident Record"])
-async def upload_photo(incident_id: str, file: UploadFile = File(...)):
+async def upload_photo(
+    incident_id: str,
+    file: UploadFile = File(...),
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
     Uploads evidence photograph (damage, document, screenshot, bill) to the incident record.
     """
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     upload_dir = "data/uploads"
     os.makedirs(upload_dir, exist_ok=True)
-    filename = f"{uuid.uuid4().hex[:8]}_{file.filename}"
+    safe_name = os.path.basename(file.filename or "evidence.bin").replace("..", "")
+    filename = f"{uuid.uuid4().hex[:8]}_{safe_name}"
     file_path = os.path.join(upload_dir, filename)
 
     contents = await file.read()
@@ -212,32 +286,46 @@ async def upload_photo(incident_id: str, file: UploadFile = File(...)):
 
 
 @router.patch("/{incident_id}/facts", tags=["Incident Record"])
-async def update_incident_facts(incident_id: str, req: FactsUpdateRequest):
+async def update_incident_facts(
+    incident_id: str,
+    req: FactsUpdateRequest,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
-    Edits confirmed facts on the incident record.
+    Edits confirmed facts on the incident record (PII redacted before storage).
     """
-    updated = await IncidentStore.update_facts(incident_id, req.facts)
+    await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
+    sanitized_facts = {
+        k: (PIIRedactor.redact(v).redacted_text if isinstance(v, str) else v)
+        for k, v in req.facts.items()
+    }
+    updated = await IncidentStore.update_facts(incident_id, sanitized_facts)
     return {"message": "Facts updated successfully", "confirmed_facts": updated}
 
 
 @router.get("/{incident_id}", response_model=GuidanceResponse, tags=["Incident Guidance"])
-async def get_incident_status(incident_id: str):
+async def get_incident_status(
+    incident_id: str,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """
-    Fetches live state, current step, timeline events, and photos for an incident.
+    Fetches live state, current step, timeline events, and photos for an owned incident.
     """
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     return IncidentEngine.get_incident_response(state)
 
 
 @router.get("/{incident_id}/briefing", response_model=EmergencyCallBriefing, tags=["Safety"])
-async def get_emergency_briefing(incident_id: str):
+async def get_emergency_briefing(
+    incident_id: str,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """Generates an emergency 112 calling script using confirmed facts."""
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     return SafetyEngine.generate_emergency_briefing(
         state.confirmed_facts,
@@ -246,11 +334,14 @@ async def get_emergency_briefing(incident_id: str):
 
 
 @router.get("/{incident_id}/draft/{draft_type}", response_model=DocumentDraft, tags=["Documents"])
-async def get_document_draft(incident_id: str, draft_type: str):
+async def get_document_draft(
+    incident_id: str,
+    draft_type: str,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
     """Generates an official complaint / dispute draft letter with placeholders."""
-    state = await IncidentStore.get_incident(incident_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Incident not found.")
+    state = await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
 
     if draft_type in ["bank_dispute", "bank"] or state.incident_type == IncidentType.FINANCIAL_FRAUD:
         return DocumentDraftGenerator.generate_bank_dispute_letter(state.confirmed_facts)
@@ -259,21 +350,38 @@ async def get_document_draft(incident_id: str, draft_type: str):
 
 
 @router.get("/history/all", tags=["History"])
-async def get_history():
-    """Lists all saved incident history records."""
-    return await IncidentStore.list_all_incidents()
+async def get_history(
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
+    """Session-scoped history only; never exposes another browser's incidents."""
+    token = _pick_session_token(x_nirnay_session, nirnay_session)
+    if not token:
+        raise HTTPException(status_code=403, detail="Session token required; history is kept per browser.")
+    return await IncidentStore.list_incidents_for_session(_hash_session_token(token))
 
 
 @router.delete("/history/clear", tags=["History"])
-async def clear_all_history():
-    """Clears all stored incident records."""
-    count = await IncidentStore.clear_all_incidents()
-    return {"message": f"Cleared {count} incidents successfully."}
+async def clear_all_history(
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
+    """Clears stored incident records for the calling browser session only."""
+    token = _pick_session_token(x_nirnay_session, nirnay_session)
+    if not token:
+        raise HTTPException(status_code=403, detail="Session token required to clear session history.")
+    count = await IncidentStore.clear_incidents_for_session(_hash_session_token(token))
+    return {"message": f"Cleared {count} session incidents successfully."}
 
 
 @router.delete("/{incident_id}", tags=["History"])
-async def delete_incident_record(incident_id: str):
-    """Deletes a specific incident history record."""
+async def delete_incident_record(
+    incident_id: str,
+    x_nirnay_session: Optional[str] = Header(default=None, alias="X-Nirnay-Session"),
+    nirnay_session: Optional[str] = Cookie(default=None),
+):
+    """Deletes a specific incident history record owned by the calling browser session."""
+    await _require_owned_incident(incident_id, x_nirnay_session, nirnay_session)
     success = await IncidentStore.delete_incident(incident_id)
     if not success:
         raise HTTPException(status_code=404, detail="Incident not found.")

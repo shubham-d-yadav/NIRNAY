@@ -1,3 +1,4 @@
+import hmac
 import json
 from typing import Dict, List, Optional, Any
 from datetime import datetime, timezone
@@ -58,6 +59,7 @@ class IncidentStore:
                 "previous_questions": state.previous_questions,
                 "user_answers": state.user_answers,
                 "corrections": state.corrections,
+                "owner_session_hash": state.owner_session_hash,
             })
             missing_with_ctx = [m for m in state.missing_details if not m.startswith("__ctx__:")] + [ctx_envelope]
 
@@ -154,6 +156,7 @@ class IncidentStore:
                 previous_questions=ctx_meta.get("previous_questions", []),
                 user_answers=ctx_meta.get("user_answers", []),
                 corrections=ctx_meta.get("corrections", []),
+                owner_session_hash=ctx_meta.get("owner_session_hash"),
                 created_at=rec.created_at.isoformat() if rec.created_at else "",
                 updated_at=rec.updated_at.isoformat() if rec.updated_at else ""
             )
@@ -195,26 +198,43 @@ class IncidentStore:
         return state.confirmed_facts
 
     @staticmethod
-    async def list_all_incidents() -> List[Dict]:
+    def _extract_owner_hash(rec: IncidentRecord) -> Optional[str]:
+        raw_missing = json.loads(rec.missing_details_json or "[]")
+        for item in raw_missing:
+            if isinstance(item, str) and item.startswith("__ctx__:"):
+                try:
+                    return json.loads(item[len("__ctx__:"):]).get("owner_session_hash")
+                except Exception:
+                    return None
+        return None
+
+    @staticmethod
+    async def list_incidents_for_session(owner_session_hash: str) -> List[Dict]:
+        if not owner_session_hash:
+            return []
         async with AsyncSessionLocal() as session:
             stmt = select(IncidentRecord).order_by(IncidentRecord.created_at.desc())
             res = await session.execute(stmt)
             records = res.scalars().all()
-            return [
-                {
-                    "incident_id": r.incident_id,
-                    "incident_type": r.incident_type,
-                    "urgency": r.urgency,
-                    "original_transcript": r.original_transcript,
-                    "current_step": r.current_step,
-                    "completed_steps": json.loads(r.completed_steps_json or "[]"),
-                    "timeline_events": json.loads(r.timeline_events_json or "[]"),
-                    "photos": json.loads(r.photos_json or "[]"),
-                    "created_at": r.created_at.isoformat() if r.created_at else "",
-                    "updated_at": r.updated_at.isoformat() if r.updated_at else ""
-                }
-                for r in records
-            ]
+            out: List[Dict] = []
+            for r in records:
+                rec_hash = IncidentStore._extract_owner_hash(r)
+                if rec_hash and hmac.compare_digest(rec_hash, owner_session_hash):
+                    out.append(
+                        {
+                            "incident_id": r.incident_id,
+                            "incident_type": r.incident_type,
+                            "urgency": r.urgency,
+                            "original_transcript": r.original_transcript,
+                            "current_step": r.current_step,
+                            "completed_steps": json.loads(r.completed_steps_json or "[]"),
+                            "timeline_events": json.loads(r.timeline_events_json or "[]"),
+                            "photos": json.loads(r.photos_json or "[]"),
+                            "created_at": r.created_at.isoformat() if r.created_at else "",
+                            "updated_at": r.updated_at.isoformat() if r.updated_at else "",
+                        }
+                    )
+            return out
 
     @staticmethod
     async def delete_incident(incident_id: str) -> bool:
@@ -229,13 +249,18 @@ class IncidentStore:
             return False
 
     @staticmethod
-    async def clear_all_incidents() -> int:
+    async def clear_incidents_for_session(owner_session_hash: str) -> int:
+        if not owner_session_hash:
+            return 0
         async with AsyncSessionLocal() as session:
             stmt = select(IncidentRecord)
             res = await session.execute(stmt)
             records = res.scalars().all()
-            count = len(records)
+            count = 0
             for r in records:
-                await session.delete(r)
+                rec_hash = IncidentStore._extract_owner_hash(r)
+                if rec_hash and hmac.compare_digest(rec_hash, owner_session_hash):
+                    await session.delete(r)
+                    count += 1
             await session.commit()
             return count

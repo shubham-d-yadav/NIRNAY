@@ -113,17 +113,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="p-3.5 rounded-xl bg-[#E6F0ED]/65 border border-[#145B57]/20 space-y-1.5">
             <div className="flex items-center gap-1.5 font-semibold text-xs text-[#145B57]">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>How Audio & Data Are Handled</span>
+              <span>How Audio &amp; Words Are Handled</span>
             </div>
             <ul className="text-xs text-[#202522] leading-relaxed space-y-1 list-disc pl-4">
               <li>
-                <strong>Voice &amp; Synthesis:</strong> Mic volume levels are analysed locally in your browser. Speech-to-text uses your browser&apos;s speech engine, and spoken guidance is generated via NIRNAY&apos;s neural TTS endpoint (falling back to device speech if offline).
+                <strong>Audio Storage:</strong> NIRNAY never records or saves raw audio. Browser speech recognition may transcribe mic voice, and voice responses use neural TTS (or device speech offline).
               </li>
               <li>
-                <strong>Audio Storage:</strong> NIRNAY never records or saves raw audio files.
+                <strong>Session-Isolated Records:</strong> OTPs, PINs, passwords, and card/account numbers are scrubbed first. Active incident text is saved on our server bound only to this browser&apos;s private session token (other browsers cannot view or delete it). If Gemini AI is enabled on the server, scrubbed text may be sent for classification.
               </li>
               <li>
-                <strong>Retained Records:</strong> Written transcripts, confirmed facts, timeline steps, and uploaded photos are stored in your local backend session and can be deleted anytime.
+                <strong>Browser-Only History:</strong> Your saved history list is kept in this browser and can be deleted anytime.
               </li>
             </ul>
           </div>
@@ -131,7 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (confirm("Delete all stored local incident history?")) {
+              if (confirm("Delete your saved history in this browser and clear this session?")) {
                 onClearHistory();
                 onClose();
               }
@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className="w-full min-h-[44px] py-2.5 rounded-xl border border-[#C83E3E]/30 bg-[#FDF0F0] hover:bg-[#FCE2E2] text-[#C83E3E] text-sm font-semibold inline-flex items-center justify-center gap-1.5"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
-            <span>Delete All Local Incident Data</span>
+            <span>Delete My Browser &amp; Session Data</span>
           </button>
         </div>
       </div>

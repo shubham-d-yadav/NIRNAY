@@ -213,6 +213,7 @@ class IncidentState(BaseModel):
     previous_questions: List[str] = Field(default_factory=list)
     user_answers: List[Dict[str, str]] = Field(default_factory=list)
     corrections: List[Dict[str, str]] = Field(default_factory=list)
+    owner_session_hash: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
