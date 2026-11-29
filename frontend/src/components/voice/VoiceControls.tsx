@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Keyboard, VolumeX, Mic, ShieldCheck } from "lucide-react";
+import { Keyboard, VolumeX, Mic, Square, ShieldCheck } from "lucide-react";
 import type { VoiceOrbState } from "./NIRNAYVoiceOrb";
 
 export interface VoiceControlsProps {
@@ -9,52 +9,47 @@ export interface VoiceControlsProps {
   onPrimaryAction: () => void;
   onToggleTypeInstead: () => void;
   onInterruptSpeaking?: () => void;
+  onOpenLanguageSettings?: () => void;
   isTypeOpen: boolean;
-  selectedUiLangName: string;
-  speechLangLabel: string;
-  micSupported: boolean;
+  languageLine: string;
   labels: {
     tapToSpeak: string;
     tapToStop: string;
     tapToInterrupt: string;
     typeInstead: string;
-    privacyNote: string;
-    langSummaryPrefix: string;
-    speechSummaryPrefix: string;
-    micReadyLabel: string;
-    micUnavailableLabel: string;
+    privacySummary: string;
   };
 }
 
 /**
- * VoiceControls — Clear primary & secondary actions plus transparent
- * language, microphone, and privacy reassurance indicators.
+ * VoiceControls — Single crisp primary CTA ("Bolne ke liye tap karein") in Deep Teal,
+ * neutral outlined secondary CTA ("Type karke batayein"), compact human-friendly language
+ * indicator, and an honest, concise privacy note.
  */
 export const VoiceControls: React.FC<VoiceControlsProps> = ({
   orbState,
   onPrimaryAction,
   onToggleTypeInstead,
   onInterruptSpeaking,
+  onOpenLanguageSettings,
   isTypeOpen,
-  selectedUiLangName,
-  speechLangLabel,
-  micSupported,
+  languageLine,
   labels,
 }) => {
   const isListening = orbState === "listening";
   const isSpeaking = orbState === "speaking";
 
   return (
-    <div className="w-full flex flex-col items-center space-y-3">
-      {/* Primary & Secondary Action Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5 w-full">
+    <div className="w-full max-w-xl mx-auto flex flex-col items-center space-y-3.5">
+      {/* Primary + Secondary CTAs */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full">
         {isSpeaking && onInterruptSpeaking ? (
           <button
             type="button"
             onClick={onInterruptSpeaking}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#D97745] hover:bg-[#C26334] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-xs"
+            className="min-h-[48px] px-6 py-3 rounded-xl bg-[#D97745] hover:bg-[#C26334] text-white text-base font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
           >
-            <VolumeX className="w-4 h-4" />
+            <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{labels.tapToInterrupt}</span>
           </button>
         ) : (
@@ -62,13 +57,17 @@ export const VoiceControls: React.FC<VoiceControlsProps> = ({
             type="button"
             onClick={onPrimaryAction}
             disabled={orbState === "processing"}
-            className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-xs disabled:opacity-60 ${
+            className={`min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors disabled:opacity-60 ${
               isListening
                 ? "bg-[#D97745] hover:bg-[#C26334] text-white"
                 : "bg-[#145B57] hover:bg-[#0F4744] text-white"
             }`}
           >
-            <Mic className="w-4 h-4" />
+            {isListening ? (
+              <Square className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            ) : (
+              <Mic className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
             <span>{isListening ? labels.tapToStop : labels.tapToSpeak}</span>
           </button>
         )}
@@ -77,39 +76,30 @@ export const VoiceControls: React.FC<VoiceControlsProps> = ({
           type="button"
           onClick={onToggleTypeInstead}
           aria-expanded={isTypeOpen}
-          className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#DDD8CE] bg-white hover:bg-[#E6F0ED]/50 text-[#202522] text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+          className="min-h-[48px] px-6 py-3 rounded-xl border border-[#E4DED3] bg-white hover:bg-[#E6F0ED]/50 text-[#202522] text-base font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
         >
-          <Keyboard className="w-4 h-4 text-[#145B57]" />
+          <Keyboard className="w-4 h-4 text-[#145B57] shrink-0" aria-hidden="true" />
           <span>{labels.typeInstead}</span>
         </button>
       </div>
 
-      {/* Supporting Status Metadata (Language, Mic Status, Privacy) */}
-      <div className="w-full pt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-[#737B78]">
-        <span>
-          {labels.langSummaryPrefix}:{" "}
-          <strong className="font-semibold text-[#202522]">{selectedUiLangName}</strong>
-        </span>
-        <span>
-          {labels.speechSummaryPrefix}:{" "}
-          <strong className="font-semibold text-[#202522]">{speechLangLabel}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span
-            aria-hidden="true"
-            className={`w-2 h-2 rounded-full ${
-              micSupported ? "bg-[#27845A]" : "bg-[#D99A2B]"
-            }`}
-          />
-          <span>
-            {micSupported ? labels.micReadyLabel : labels.micUnavailableLabel}
-          </span>
-        </span>
-      </div>
+      {/* Compact Human-Friendly Language Indicator (not developer debug fields) */}
+      {onOpenLanguageSettings ? (
+        <button
+          type="button"
+          onClick={onOpenLanguageSettings}
+          className="text-sm text-[#737B78] hover:text-[#145B57] underline decoration-[#E4DED3] underline-offset-4 transition-colors"
+        >
+          {languageLine}
+        </button>
+      ) : (
+        <p className="text-sm text-[#737B78] text-center">{languageLine}</p>
+      )}
 
-      <p className="inline-flex items-center gap-1.5 text-xs text-[#737B78] text-center">
-        <ShieldCheck className="w-3.5 h-3.5 text-[#145B57] shrink-0" aria-hidden="true" />
-        <span>{labels.privacyNote}</span>
+      {/* Honest, Concise Privacy Note */}
+      <p className="inline-flex items-start sm:items-center justify-center gap-1.5 text-[13px] text-[#737B78] text-center leading-snug max-w-md px-2">
+        <ShieldCheck className="w-4 h-4 text-[#145B57] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+        <span>{labels.privacySummary}</span>
       </p>
     </div>
   );

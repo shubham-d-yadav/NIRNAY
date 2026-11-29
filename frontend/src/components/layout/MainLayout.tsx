@@ -10,8 +10,8 @@ export interface MainLayoutProps {
 }
 
 /**
- * MainLayout — Responsive mobile-first container on Warm Ivory (#F7F5F0),
- * scaling cleanly to tablet and desktop without unnecessary decoration.
+ * MainLayout — Full-canvas Warm Ivory (#F7F5F0) layout with clean responsive spacing
+ * across 360px, 390px, 430px, 662px, 768px, 1024px, and 1440px viewports.
  */
 export const MainLayout: React.FC<MainLayoutProps> = ({
   header,
@@ -23,12 +23,15 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     <div
       lang={htmlLang}
       data-script={scriptAttr}
-      className="min-h-screen bg-[#F7F5F0] text-[#202522] md:py-6 md:px-4 flex justify-center items-start"
+      className="min-h-screen bg-[#F7F5F0] text-[#202522] flex flex-col overflow-x-hidden"
     >
-      <div className="w-full max-w-[540px] min-h-screen md:min-h-[780px] bg-white md:rounded-2xl border border-[#DDD8CE] shadow-sm flex flex-col overflow-hidden relative">
-        {header}
-        <main className="flex-1 flex flex-col justify-between">{children}</main>
-      </div>
+      {header}
+      <main
+        id="main-content"
+        className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col"
+      >
+        {children}
+      </main>
     </div>
   );
 };

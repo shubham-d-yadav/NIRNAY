@@ -18,9 +18,8 @@ interface SettingsModalProps {
 }
 
 /**
- * SettingsModal — Provides separate handling for Interface Language,
- * Speech Recognition Language, and Response/Voice Output Language, plus
- * audio playback toggle and privacy controls.
+ * SettingsModal — Separately manages Interface Language, Speech Recognition Language,
+ * and Response/Voice Language, with an accurate privacy explanation matching actual behavior.
  */
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
@@ -38,16 +37,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const uiOptions = [
+    { key: "hinglish", label: "Hinglish" },
     { key: "en", label: "English" },
     { key: "hi", label: "हिन्दी (Hindi)" },
-    { key: "hinglish", label: "Hinglish" },
     { key: "mr", label: "मराठी (Marathi)" },
     { key: "bn", label: "বাংলা (Bengali)" },
     { key: "ta", label: "தமிழ் (Tamil)" },
   ];
 
   const speechOptions = [
-    { code: "hi-IN", label: "Hindi / Hinglish (hi-IN)" },
+    { code: "hi-IN", label: "Hindi (hi-IN — also handles common Hinglish)" },
     { code: "en-IN", label: "English (India — en-IN)" },
     { code: "mr-IN", label: "Marathi (mr-IN)" },
     { code: "bn-IN", label: "Bengali (bn-IN)" },
@@ -61,16 +60,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-label="Language, Voice and Privacy Settings"
       className="fixed inset-0 z-50 bg-[#202522]/55 flex items-center justify-center p-4"
     >
-      <div className="bg-white border border-[#DDD8CE] rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl text-[#202522] max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-[#DDD8CE] mb-4">
-          <h3 className="font-bold text-base text-[#145B57]">
+      <div className="bg-white border border-[#E4DED3] rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl text-[#202522] max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E4DED3] mb-4">
+          <h3 className="font-semibold text-lg text-[#145B57]">
             Language, Voice & Privacy
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-1.5 rounded-lg text-[#737B78] hover:text-[#202522] hover:bg-[#F7F5F0]"
+            className="min-h-[40px] min-w-[40px] p-1.5 rounded-xl text-[#737B78] hover:text-[#202522] hover:bg-[#F7F5F0] inline-flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -90,7 +89,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               id="nirnay-ui-lang"
               value={interfaceLang}
               onChange={(e) => onSelectInterfaceLang(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-[#DDD8CE] bg-white text-[#202522] text-sm cursor-pointer"
+              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
             >
               {uiOptions.map((l) => (
                 <option key={l.key} value={l.key}>
@@ -113,7 +112,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               id="nirnay-speech-lang"
               value={speechLang}
               onChange={(e) => onSelectSpeechLang(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-[#DDD8CE] bg-white text-[#202522] text-sm cursor-pointer"
+              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
             >
               {speechOptions.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -121,8 +120,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-[#737B78] mt-1">
-              Uses browser speech recognition; noisy rooms or heavy code-switching can affect accuracy, and you can edit transcripts anytime.
+            <p className="text-xs text-[#737B78] mt-1.5 leading-snug">
+              Note: Browser speech engines do not provide a dedicated Hinglish recognizer. Hindi (`hi-IN`) works best for mixed speech, and you can always edit transcripts or type instead.
             </p>
           </div>
 
@@ -139,7 +138,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               id="nirnay-resp-lang"
               value={responseLang}
               onChange={(e) => onSelectResponseLang(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-[#DDD8CE] bg-white text-[#202522] text-sm cursor-pointer"
+              className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
             >
               {uiOptions.map((l) => (
                 <option key={l.key} value={l.key}>
@@ -150,7 +149,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Spoken TTS Toggle */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-[#F7F5F0] border border-[#DDD8CE]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E4DED3]">
             <div>
               <span className="font-semibold text-sm text-[#202522] block">
                 Spoken Audio Guidance
@@ -164,19 +163,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               checked={enableTTS}
               onChange={(e) => onToggleTTS(e.target.checked)}
               aria-label="Enable spoken audio guidance"
-              className="w-4 h-4 accent-[#145B57] cursor-pointer"
+              className="w-5 h-5 accent-[#145B57] cursor-pointer"
             />
           </div>
 
-          {/* Privacy Note */}
-          <div className="p-3.5 rounded-xl bg-[#E6F0ED]/65 border border-[#145B57]/15">
-            <div className="flex items-center gap-1.5 font-semibold text-xs text-[#145B57] mb-1">
+          {/* Accurate Privacy Architecture Disclosure */}
+          <div className="p-3.5 rounded-xl bg-[#E6F0ED]/65 border border-[#145B57]/20 space-y-1.5">
+            <div className="flex items-center gap-1.5 font-semibold text-xs text-[#145B57]">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Privacy & Control</span>
+              <span>How Audio & Data Are Handled</span>
             </div>
-            <p className="text-xs text-[#202522] leading-relaxed">
-              Raw microphone audio is processed live in your browser and never stored remotely. You always initiate emergency calls and control your saved records.
-            </p>
+            <ul className="text-xs text-[#202522] leading-relaxed space-y-1 list-disc pl-4">
+              <li>
+                <strong>Voice Processing:</strong> Mic volume levels are analysed locally in your browser. Speech-to-text uses your browser&apos;s built-in speech service (which may send audio to your browser vendor for transcription).
+              </li>
+              <li>
+                <strong>Audio Storage:</strong> NIRNAY never records or saves raw audio files.
+              </li>
+              <li>
+                <strong>Retained Records:</strong> Written transcripts, confirmed facts, timeline steps, and uploaded photos are stored in your local backend session and can be deleted anytime.
+              </li>
+            </ul>
           </div>
 
           <button
@@ -187,9 +194,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClose();
               }
             }}
-            className="w-full min-h-[42px] py-2.5 rounded-xl border border-[#C83E3E]/30 bg-[#FDF0F0] hover:bg-[#FCE2E2] text-[#C83E3E] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+            className="w-full min-h-[44px] py-2.5 rounded-xl border border-[#C83E3E]/30 bg-[#FDF0F0] hover:bg-[#FCE2E2] text-[#C83E3E] text-sm font-semibold inline-flex items-center justify-center gap-1.5"
           >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
             <span>Delete All Local Incident Data</span>
           </button>
         </div>

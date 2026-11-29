@@ -2,14 +2,15 @@
 
 import React from "react";
 import {
-  AlertTriangle,
+  Car,
   Smartphone,
   CreditCard,
-  LifeBuoy,
+  MessageSquareMore,
   CheckCircle2,
   HelpCircle,
   Clock,
   ShieldAlert,
+  ChevronRight,
 } from "lucide-react";
 import type { GuidanceResponse } from "@/types/incident";
 
@@ -31,93 +32,82 @@ export interface QuickIncidentGridProps {
   onSelect: (type: "accident" | "phone" | "fraud" | "other") => void;
 }
 
+/**
+ * QuickIncidentGrid — Uniform white cards with consistent borders, padding,
+ * neutral-teal icon framing, and subordinate hierarchy below the hero voice orb.
+ * Single-column on narrow mobile (<640px) and 2x2 grid on tablet/desktop.
+ */
 export const QuickIncidentGrid: React.FC<QuickIncidentGridProps> = ({
   labels,
   disabled = false,
   onSelect,
 }) => {
+  const cards: Array<{
+    key: "accident" | "phone" | "fraud" | "other";
+    title: string;
+    desc: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      key: "accident",
+      title: labels.accidentTitle,
+      desc: labels.accidentDesc,
+      Icon: Car,
+    },
+    {
+      key: "phone",
+      title: labels.phoneTitle,
+      desc: labels.phoneDesc,
+      Icon: Smartphone,
+    },
+    {
+      key: "fraud",
+      title: labels.upiTitle,
+      desc: labels.upiDesc,
+      Icon: CreditCard,
+    },
+    {
+      key: "other",
+      title: labels.otherTitle,
+      desc: labels.otherDesc,
+      Icon: MessageSquareMore,
+    },
+  ];
+
   return (
-    <section aria-label={labels.cardsTitle} className="w-full pt-2">
-      <p className="text-xs font-medium text-[#737B78] mb-2.5 text-center">
+    <section aria-label={labels.cardsTitle} className="w-full space-y-3">
+      <h2 className="text-[21px] sm:text-2xl font-semibold text-[#202522] text-center">
         {labels.cardsTitle}
-      </p>
+      </h2>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => onSelect("accident")}
-          disabled={disabled}
-          className="p-3.5 rounded-2xl border border-[#DDD8CE] bg-[#F7F5F0]/70 hover:border-[#C83E3E]/60 hover:bg-[#FDF0F0]/50 text-left transition-colors flex flex-col justify-between min-h-[104px]"
-        >
-          <div>
-            <div className="w-8 h-8 rounded-xl bg-[#FDF0F0] border border-[#C83E3E]/25 text-[#C83E3E] flex items-center justify-center mb-2">
-              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {cards.map(({ key, title, desc, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onSelect(key)}
+            disabled={disabled}
+            className="w-full h-full p-4 rounded-2xl border border-[#E4DED3] bg-white hover:border-[#145B57] hover:bg-[#E6F0ED]/25 text-left transition-colors flex items-start gap-3.5 group disabled:opacity-60"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#F7F5F0] border border-[#E4DED3] text-[#145B57] flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-[#E6F0ED] transition-colors">
+              <Icon className="w-5 h-5" aria-hidden="true" />
             </div>
-            <span className="font-semibold text-sm text-[#202522] block leading-snug">
-              {labels.accidentTitle}
-            </span>
-          </div>
-          <span className="text-xs text-[#737B78] mt-1 line-clamp-2 leading-snug">
-            {labels.accidentDesc}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelect("phone")}
-          disabled={disabled}
-          className="p-3.5 rounded-2xl border border-[#DDD8CE] bg-[#F7F5F0]/70 hover:border-[#145B57] hover:bg-[#E6F0ED]/60 text-left transition-colors flex flex-col justify-between min-h-[104px]"
-        >
-          <div>
-            <div className="w-8 h-8 rounded-xl bg-[#E6F0ED] border border-[#145B57]/20 text-[#145B57] flex items-center justify-center mb-2">
-              <Smartphone className="w-4 h-4" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[17px] sm:text-[18px] font-semibold text-[#202522] leading-snug">
+                  {title}
+                </h3>
+                <ChevronRight
+                  className="w-4 h-4 text-[#737B78] group-hover:text-[#145B57] shrink-0 transition-colors"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="text-[14px] sm:text-[15px] text-[#737B78] mt-1 leading-snug">
+                {desc}
+              </p>
             </div>
-            <span className="font-semibold text-sm text-[#202522] block leading-snug">
-              {labels.phoneTitle}
-            </span>
-          </div>
-          <span className="text-xs text-[#737B78] mt-1 line-clamp-2 leading-snug">
-            {labels.phoneDesc}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelect("fraud")}
-          disabled={disabled}
-          className="p-3.5 rounded-2xl border border-[#DDD8CE] bg-[#F7F5F0]/70 hover:border-[#145B57] hover:bg-[#E6F0ED]/60 text-left transition-colors flex flex-col justify-between min-h-[104px]"
-        >
-          <div>
-            <div className="w-8 h-8 rounded-xl bg-[#E6F0ED] border border-[#145B57]/20 text-[#145B57] flex items-center justify-center mb-2">
-              <CreditCard className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <span className="font-semibold text-sm text-[#202522] block leading-snug">
-              {labels.upiTitle}
-            </span>
-          </div>
-          <span className="text-xs text-[#737B78] mt-1 line-clamp-2 leading-snug">
-            {labels.upiDesc}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelect("other")}
-          disabled={disabled}
-          className="p-3.5 rounded-2xl border border-[#DDD8CE] bg-[#F7F5F0]/70 hover:border-[#D97745] hover:bg-[#FDF6F0]/60 text-left transition-colors flex flex-col justify-between min-h-[104px]"
-        >
-          <div>
-            <div className="w-8 h-8 rounded-xl bg-[#FDF6F0] border border-[#D97745]/25 text-[#D97745] flex items-center justify-center mb-2">
-              <LifeBuoy className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <span className="font-semibold text-sm text-[#202522] block leading-snug">
-              {labels.otherTitle}
-            </span>
-          </div>
-          <span className="text-xs text-[#737B78] mt-1 line-clamp-2 leading-snug">
-            {labels.otherDesc}
-          </span>
-        </button>
+          </button>
+        ))}
       </div>
     </section>
   );
@@ -138,7 +128,7 @@ export interface IncidentAssessmentCardProps {
 
 /**
  * IncidentAssessmentCard — Displays Incident category, non-color-only Urgency level,
- * What NIRNAY understood, Confirmed facts, and Uncertain info requiring confirmation.
+ * What NIRNAY understood, Confirmed details, and Details requiring confirmation.
  */
 export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
   incident,
@@ -176,11 +166,11 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
   const UrgencyIcon = urgencyDisplay.Icon;
 
   return (
-    <div className="p-3.5 rounded-2xl bg-[#F7F5F0] border border-[#DDD8CE] space-y-2.5">
+    <div className="p-4 rounded-2xl bg-white border border-[#E4DED3] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#145B57]">{categoryLabel}</span>
+        <span className="text-sm font-semibold text-[#145B57]">{categoryLabel}</span>
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${urgencyDisplay.cls}`}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${urgencyDisplay.cls}`}
         >
           <UrgencyIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{urgencyDisplay.text}</span>
@@ -188,8 +178,8 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
       </div>
 
       {initialStatement && (
-        <div className="text-xs text-[#202522] bg-white px-3 py-2 rounded-xl border border-[#DDD8CE]">
-          <span className="text-[11px] font-medium text-[#737B78] block">
+        <div className="text-sm text-[#202522] bg-[#F7F5F0] px-3.5 py-2.5 rounded-xl border border-[#E4DED3]">
+          <span className="text-xs font-medium text-[#737B78] block">
             {labels.understoodLabel}
           </span>
           <p className="font-medium mt-0.5">&ldquo;{String(initialStatement)}&rdquo;</p>
@@ -197,8 +187,8 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
       )}
 
       {confirmedEntries.length > 0 && (
-        <div className="text-xs space-y-1">
-          <span className="text-[11px] font-medium text-[#27845A] flex items-center gap-1">
+        <div className="text-xs space-y-1.5">
+          <span className="text-xs font-semibold text-[#27845A] inline-flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{labels.confirmedLabel}</span>
           </span>
@@ -206,7 +196,7 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
             {confirmedEntries.map(([key, val]) => (
               <span
                 key={key}
-                className="px-2.5 py-1 rounded-lg bg-[#EBF6F0] border border-[#27845A]/25 text-[#202522] text-[11px] font-medium"
+                className="px-2.5 py-1 rounded-lg bg-[#EBF6F0] border border-[#27845A]/25 text-[#202522] text-xs font-medium"
               >
                 {String(val)}
               </span>
@@ -216,8 +206,8 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
       )}
 
       {uncertainEntries.length > 0 && (
-        <div className="text-xs space-y-1">
-          <span className="text-[11px] font-medium text-[#9A6914] flex items-center gap-1">
+        <div className="text-xs space-y-1.5">
+          <span className="text-xs font-semibold text-[#9A6914] inline-flex items-center gap-1">
             <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{labels.uncertainLabel}</span>
           </span>
@@ -225,7 +215,7 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
             {uncertainEntries.map(([key, val]) => (
               <span
                 key={key}
-                className="px-2.5 py-1 rounded-lg bg-[#FDF6E7] border border-[#D99A2B]/35 text-[#202522] text-[11px]"
+                className="px-2.5 py-1 rounded-lg bg-[#FDF6E7] border border-[#D99A2B]/35 text-[#202522] text-xs"
               >
                 {String(val)}
               </span>

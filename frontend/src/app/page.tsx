@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { ChevronRight, HelpCircle, Volume2, VolumeX, X, AlertCircle } from "lucide-react";
+import {
+  ChevronRight,
+  HelpCircle,
+  Volume2,
+  VolumeX,
+  X,
+  AlertCircle,
+  Phone,
+} from "lucide-react";
 import {
   GuidanceResponse,
   DocumentDraft,
@@ -22,7 +30,7 @@ import { SettingsModal } from "@/components/SettingsModal";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import { EmergencyBriefingModal } from "@/components/EmergencyBriefingModal";
 
-export type LangKey = "en" | "hi" | "hinglish" | "mr" | "bn" | "ta";
+export type LangKey = "hinglish" | "en" | "hi" | "mr" | "bn" | "ta";
 
 interface TranslationBundle {
   key: LangKey;
@@ -40,7 +48,6 @@ interface TranslationBundle {
   listeningLabel: string;
   processingLabel: string;
   speakingStatusLabel: string;
-  idleLabel: string;
   clarifyStatusLabel: string;
   completedStatusLabel: string;
   errorStatusLabel: string;
@@ -48,13 +55,12 @@ interface TranslationBundle {
   sendTranscript: string;
   retryMic: string;
   autoProceedHint: string;
-  privacyNote: string;
-  langSummaryPrefix: string;
-  speechSummaryPrefix: string;
-  micReadyLabel: string;
-  micUnavailableLabel: string;
+  transcriptPlaceholder: string;
+  privacySummary: string;
   micPermissionError: string;
   micUnsupportedError: string;
+  emergencyQuickLabel: string;
+  emergencyQuickNote: string;
   cardsTitle: string;
   accidentTitle: string;
   accidentDesc: string;
@@ -94,6 +100,8 @@ interface TranslationBundle {
   voiceFallbackNote: string;
   homeBtn: string;
   stepsBtn: string;
+  historyLabel: string;
+  settingsLabel: string;
   emergencyHeading: string;
   emergencyPrompt: string;
   emergencyDisclaimer: string;
@@ -107,177 +115,10 @@ interface TranslationBundle {
   urgencyUrgent: string;
   urgencyNormal: string;
   sourcesHeading: string;
+  voiceDetailHint: string;
 }
 
 const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
-  en: {
-    key: "en",
-    name: "English",
-    badge: "EN",
-    speechCode: "en-IN",
-    scriptAttr: "latin",
-    htmlLang: "en",
-    homeHeadline: "Tell us what happened.",
-    homeSupporting: "We'll help you understand the next step.",
-    tapToSpeak: "Tap to speak",
-    tapToStop: "Stop listening",
-    tapToInterrupt: "Stop speaking",
-    typeInstead: "Type instead",
-    listeningLabel: "Listening...",
-    processingLabel: "Understanding your situation...",
-    speakingStatusLabel: "NIRNAY is speaking...",
-    idleLabel: "Tap the NIRNAY symbol to speak",
-    clarifyStatusLabel: "Please confirm this one detail",
-    completedStatusLabel: "Step marked complete",
-    errorStatusLabel: "Audio input unavailable",
-    editTranscript: "Edit what NIRNAY heard",
-    sendTranscript: "Send",
-    retryMic: "Retry mic",
-    autoProceedHint: "Auto-proceeds on pause",
-    privacyNote: "Live browser audio only — never recorded on remote servers.",
-    langSummaryPrefix: "Interface",
-    speechSummaryPrefix: "Speech",
-    micReadyLabel: "Mic ready",
-    micUnavailableLabel: "Type mode ready",
-    micPermissionError: "Microphone permission was denied or blocked. You can retry or type your situation instead.",
-    micUnsupportedError: "Voice recognition is unavailable in this browser. Please type your situation below.",
-    cardsTitle: "Or choose what fits best",
-    accidentTitle: "Road Accident",
-    accidentDesc: "Ambulance, 112 guidance & Good Samaritan protection",
-    phoneTitle: "Lost or Stolen Phone",
-    phoneDesc: "SIM deactivation, UPI freeze & CEIR IMEI lock",
-    upiTitle: "Bank / UPI Fraud",
-    upiDesc: "Freeze account, 1930 helpline & RBI rules",
-    otherTitle: "Other Situation",
-    otherDesc: "Describe what happened for calm step-by-step guidance",
-    clarifyTitle: "Quick Clarification",
-    clarifySubtitle: "To guide you accurately, please confirm:",
-    tapToConfirm: "Select an answer:",
-    doneNext: "Done, next step",
-    repeat: "Listen again",
-    speakingLabel: "Speaking",
-    cantDoThis: "I can't do this",
-    askDetails: "Add more details",
-    viewRecord: "View incident record",
-    recordTitle: "Your Incident Record",
-    addPhoto: "Add photo",
-    edit: "Edit facts",
-    createDraft: "Create complaint draft",
-    deleteRecord: "Delete record",
-    emptyTimeline: "No timeline events recorded yet.",
-    photosLabel: "Attached Evidence Photos",
-    stuckTitle: "Alternative Option",
-    stuckPrompt: "If you cannot complete this step right now:",
-    understood: "Understood",
-    stepWord: "Step",
-    ofWord: "of",
-    incidentAccident: "Road Accident",
-    incidentPhone: "Lost / Stolen Phone",
-    incidentUpi: "Bank / UPI Fraud",
-    incidentOther: "Safety Guidance",
-    casualHeader: "NIRNAY Assistant",
-    casualPrompt: "Tap the NIRNAY symbol to continue speaking or pick a topic below.",
-    voiceFallbackNote: "Using available fallback voice on this device.",
-    homeBtn: "Home",
-    stepsBtn: "Steps",
-    emergencyHeading: "Immediate Safety Priority",
-    emergencyPrompt: "If anyone is in immediate danger, dial 112 right away. Do not wait for this app.",
-    emergencyDisclaimer: "NIRNAY does not automatically contact emergency services. You stay in control and initiate calls.",
-    dial112: "Dial 112",
-    callBriefing: "Call Briefing",
-    followUpLabel: "Confirm this detail:",
-    understoodLabel: "What NIRNAY understood:",
-    confirmedLabel: "Confirmed details:",
-    uncertainLabel: "Needs confirmation:",
-    urgencyEmergency: "Emergency",
-    urgencyUrgent: "Urgent",
-    urgencyNormal: "Calm Guidance",
-    sourcesHeading: "Verified Official Sources",
-  },
-  hi: {
-    key: "hi",
-    name: "हिन्दी",
-    badge: "हिन्दी",
-    speechCode: "hi-IN",
-    scriptAttr: "devanagari",
-    htmlLang: "hi",
-    homeHeadline: "बताइए क्या हुआ है।",
-    homeSupporting: "हम आपको सही अगला कदम समझने में मदद करेंगे।",
-    tapToSpeak: "बोलने के लिए टैप करें",
-    tapToStop: "सुनना रोकें",
-    tapToInterrupt: "आवाज़ रोकें",
-    typeInstead: "लिखकर बताएं",
-    listeningLabel: "सुन रहा हूँ...",
-    processingLabel: "आपकी स्थिति समझ रहा हूँ...",
-    speakingStatusLabel: "NIRNAY बोल रहा है...",
-    idleLabel: "बोलने के लिए NIRNAY चिह्न पर टैप करें",
-    clarifyStatusLabel: "कृपया इस एक बात की पुष्टि करें",
-    completedStatusLabel: "चरण पूरा चिह्नित",
-    errorStatusLabel: "माइक उपलब्ध नहीं है",
-    editTranscript: "जो सुना गया उसे सुधारें",
-    sendTranscript: "भेजें",
-    retryMic: "माइक फिर प्रयास करें",
-    autoProceedHint: "रुकने पर आगे बढ़ेगा",
-    privacyNote: "आवाज़ केवल ब्राउज़र में प्रोसेस होती है — सर्वर पर सेव नहीं होती।",
-    langSummaryPrefix: "भाषा",
-    speechSummaryPrefix: "आवाज़",
-    micReadyLabel: "माइक तैयार",
-    micUnavailableLabel: "टाइप मोड तैयार",
-    micPermissionError: "माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया अनुमति दें या नीचे लिखकर बताएं।",
-    micUnsupportedError: "इस ब्राउज़र में वॉइस पहचान उपलब्ध नहीं है। कृपया नीचे लिखकर बताएं।",
-    cardsTitle: "या सीधे यहाँ से चुनें",
-    accidentTitle: "सड़क दुर्घटना",
-    accidentDesc: "एम्बुलेंस, 112 सहायता और कानूनी सुरक्षा",
-    phoneTitle: "फोन चोरी या गुम",
-    phoneDesc: "सिम बंद, UPI सुरक्षा व CEIR ब्लॉक",
-    upiTitle: "बैंक / UPI धोखाधड़ी",
-    upiDesc: "खाता फ्रीज, 1930 हेल्पलाइन व RBI नियम",
-    otherTitle: "अन्य स्थिति",
-    otherDesc: "स्थिति बताएं और शांत मार्गदर्शन पाएं",
-    clarifyTitle: "त्वरित पुष्टि",
-    clarifySubtitle: "सटीक मदद के लिए कृपया बताएं:",
-    tapToConfirm: "उत्तर चुनें:",
-    doneNext: "हो गया, अगला कदम",
-    repeat: "दोबारा सुनें",
-    speakingLabel: "बोल रहा है",
-    cantDoThis: "यह नहीं हो पा रहा",
-    askDetails: "और जानकारी जोड़ें",
-    viewRecord: "अपना रिकॉर्ड देखें",
-    recordTitle: "आपका घटना रिकॉर्ड",
-    addPhoto: "फोटो जोड़ें",
-    edit: "तथ्य बदलें",
-    createDraft: "शिकायत पत्र तैयार करें",
-    deleteRecord: "रिकॉर्ड हटाएं",
-    emptyTimeline: "अभी कोई गतिविधि दर्ज नहीं है।",
-    photosLabel: "संलग्न फोटो साक्ष्य",
-    stuckTitle: "वैकल्पिक सहायता",
-    stuckPrompt: "यदि आप यह चरण अभी पूरा नहीं कर पा रहे हैं:",
-    understood: "समझ गया",
-    stepWord: "चरण",
-    ofWord: "/",
-    incidentAccident: "सड़क दुर्घटना",
-    incidentPhone: "फोन चोरी / गुम",
-    incidentUpi: "बैंक / UPI धोखाधड़ी",
-    incidentOther: "सुरक्षा मार्गदर्शन",
-    casualHeader: "NIRNAY सहायक",
-    casualPrompt: "बात जारी रखने के लिए NIRNAY चिह्न दबाएं या नीचे से विषय चुनें।",
-    voiceFallbackNote: "इस डिवाइस पर उपलब्ध सहायक आवाज़ उपयोग की जा रही है।",
-    homeBtn: "होम",
-    stepsBtn: "चरण",
-    emergencyHeading: "तत्काल सुरक्षा प्राथमिकता",
-    emergencyPrompt: "यदि कोई तत्काल खतरे में है, तो तुरंत 112 पर कॉल करें। इस ऐप का इंतज़ार न करें।",
-    emergencyDisclaimer: "NIRNAY अपने आप कॉल नहीं करता। नियंत्रण आपके पास है — कॉल आप स्वयं करेंगे।",
-    dial112: "112 पर कॉल करें",
-    callBriefing: "कॉल स्क्रिप्ट",
-    followUpLabel: "पुष्टि करें:",
-    understoodLabel: "NIRNAY ने यह समझा:",
-    confirmedLabel: "पुष्ट जानकारी:",
-    uncertainLabel: "पुष्टि शेष:",
-    urgencyEmergency: "आपातकाल",
-    urgencyUrgent: "तत्काल",
-    urgencyNormal: "सामान्य मार्गदर्शन",
-    sourcesHeading: "सत्यापित आधिकारिक स्रोत",
-  },
   hinglish: {
     key: "hinglish",
     name: "Hinglish",
@@ -285,47 +126,48 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     speechCode: "hi-IN",
     scriptAttr: "latin",
     htmlLang: "en",
-    homeHeadline: "Boliye kya hua hai.",
-    homeSupporting: "Hum aapko agla sahi kadam samajhne me madad karenge.",
+    homeHeadline: "Bataiye, kya hua?",
+    homeSupporting: "Aap apni baat kahiye. Hum aapko agla sahi kadam samjhayenge.",
     tapToSpeak: "Bolne ke liye tap karein",
-    tapToStop: "Listening rokein",
+    tapToStop: "Sunna rokein",
     tapToInterrupt: "Awaaz rokein",
     typeInstead: "Type karke batayein",
-    listeningLabel: "Sun raha hoon...",
-    processingLabel: "Aapki situation samajh raha hoon...",
-    speakingStatusLabel: "NIRNAY bol raha hai...",
-    idleLabel: "Bolne ke liye NIRNAY symbol par tap karein",
-    clarifyStatusLabel: "Kripya yeh ek detail confirm karein",
-    completedStatusLabel: "Step complete mark hua",
-    errorStatusLabel: "Mic available nahi hai",
-    editTranscript: "Jo suna gaya use edit karein",
+    listeningLabel: "Suniye ja raha hai...",
+    processingLabel: "Aapki baat samajh rahe hain...",
+    speakingStatusLabel: "NIRNAY jawab de raha hai...",
+    clarifyStatusLabel: "Kripya yeh ek baat confirm karein",
+    completedStatusLabel: "Step poora mark hua",
+    errorStatusLabel: "Mic uplabdh nahi hai",
+    editTranscript: "Jo suna gaya use check ya edit karein",
     sendTranscript: "Bhejein",
     retryMic: "Mic retry karein",
-    autoProceedHint: "Rukne par khud badhega",
-    privacyNote: "Audio sirf browser me process hota hai — remote server par save nahi hota.",
-    langSummaryPrefix: "Interface",
-    speechSummaryPrefix: "Speech",
-    micReadyLabel: "Mic ready",
-    micUnavailableLabel: "Type mode ready",
-    micPermissionError: "Microphone permission nahi mili. Retry karein ya neeche type karein.",
-    micUnsupportedError: "Is browser me voice recognition support nahi hai. Neeche type karein.",
-    cardsTitle: "Ya seedhe yahan se chunein",
+    autoProceedHint: "Rukne par aage badhega",
+    transcriptPlaceholder: "Yahan apni baat likhein ya bolkar check karein...",
+    privacySummary:
+      "NIRNAY raw audio store nahi karta. Browser speech service voice transcribe kar sakti hai; saved records local rehte hain aur kabhi bhi delete kiye ja sakte hain.",
+    micPermissionError:
+      "Microphone permission nahi mili ya block hai. Retry karein ya Type karke batayein.",
+    micUnsupportedError:
+      "Is browser me voice recognition uplabdh nahi hai. Kripya neeche type karke batayein.",
+    emergencyQuickLabel: "Emergency? Call 112",
+    emergencyQuickNote: "Aap khud 112 dial karenge",
+    cardsTitle: "Ya seedhe category chunein",
     accidentTitle: "Road Accident",
-    accidentDesc: "Ambulance, 112 madad aur Good Samaritan law",
-    phoneTitle: "Phone Chori ya Gum",
-    phoneDesc: "SIM block, UPI freeze aur CEIR IMEI block",
+    accidentDesc: "Emergency help, immediate safety and next steps.",
+    phoneTitle: "Phone Lost or Stolen",
+    phoneDesc: "SIM blocking, UPI security and CEIR guidance.",
     upiTitle: "Bank / UPI Fraud",
-    upiDesc: "Account freeze, 1930 helpline aur RBI rules",
-    otherTitle: "Kuchh Aur Madad",
-    otherDesc: "Situation batayein aur step-by-step guide paayein",
-    clarifyTitle: "Ek Zaroori Sawaal",
+    upiDesc: "Secure your account and report financial fraud.",
+    otherTitle: "Something Else",
+    otherDesc: "Tell us what happened in your own words.",
+    clarifyTitle: "Quick Check",
     clarifySubtitle: "Sahi madad ke liye confirm karein:",
     tapToConfirm: "Jawab chunein:",
     doneNext: "Ho gaya, agla kadam",
     repeat: "Dobara sunein",
     speakingLabel: "Bol raha hai",
     cantDoThis: "Yeh nahi ho raha",
-    askDetails: "Aur jankari jodein",
+    askDetails: "Aur detail likhein",
     viewRecord: "Aapka record dekhein",
     recordTitle: "Aapka Incident Record",
     addPhoto: "Photo jodein",
@@ -340,18 +182,21 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stepWord: "Step",
     ofWord: "of",
     incidentAccident: "Road Accident",
-    incidentPhone: "Phone Gum / Chori",
+    incidentPhone: "Phone Lost or Stolen",
     incidentUpi: "Bank / UPI Fraud",
-    incidentOther: "Suraksha Margdarshan",
-    casualHeader: "NIRNAY Saathi",
-    casualPrompt: "Baat karne ke liye NIRNAY symbol dabaiye ya neeche se chunein.",
+    incidentOther: "Safety Guidance",
+    casualHeader: "NIRNAY Assistant",
+    casualPrompt: "Aur baat karne ke liye NIRNAY symbol dabaiye ya category chunein.",
     voiceFallbackNote: "Device par available fallback voice chal rahi hai.",
     homeBtn: "Home",
     stepsBtn: "Steps",
-    emergencyHeading: "Turant Suraksha Zaroori",
-    emergencyPrompt: "Agar koi khatre me hai toh turant 112 dial karein. App ka intezaar na karein.",
-    emergencyDisclaimer: "NIRNAY apne aap emergency services ko call nahi karta. Call aapko khud karna hoga.",
-    dial112: "112 Call Karein",
+    historyLabel: "History",
+    settingsLabel: "Settings",
+    emergencyHeading: "Immediate Safety Priority",
+    emergencyPrompt: "Turant khatra ho toh abhi 112 par call karein. App ka intezaar na karein.",
+    emergencyDisclaimer:
+      "NIRNAY apne aap emergency services ko call nahi karta. Call aapko khud initiate karna hoga.",
+    dial112: "Call 112",
     callBriefing: "Call Briefing",
     followUpLabel: "Confirm karein:",
     understoodLabel: "NIRNAY ne samjha:",
@@ -361,6 +206,185 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "Urgent",
     urgencyNormal: "Calm Guidance",
     sourcesHeading: "Verified Official Sources",
+    voiceDetailHint: "NIRNAY symbol dabakar aur details bolein",
+  },
+  en: {
+    key: "en",
+    name: "English",
+    badge: "English",
+    speechCode: "en-IN",
+    scriptAttr: "latin",
+    htmlLang: "en",
+    homeHeadline: "Tell us what happened.",
+    homeSupporting: "Speak naturally. We will help you understand the next right step.",
+    tapToSpeak: "Tap to speak",
+    tapToStop: "Stop listening",
+    tapToInterrupt: "Stop speaking",
+    typeInstead: "Type instead",
+    listeningLabel: "Listening...",
+    processingLabel: "Understanding your situation...",
+    speakingStatusLabel: "NIRNAY is speaking...",
+    clarifyStatusLabel: "Please confirm this detail",
+    completedStatusLabel: "Step marked complete",
+    errorStatusLabel: "Microphone unavailable",
+    editTranscript: "Review or edit transcript",
+    sendTranscript: "Send",
+    retryMic: "Retry mic",
+    autoProceedHint: "Auto-proceeds on pause",
+    transcriptPlaceholder: "Describe what happened...",
+    privacySummary:
+      "NIRNAY does not record or store raw audio. Your browser's speech provider may transcribe voice; saved records remain local and can be deleted anytime.",
+    micPermissionError:
+      "Microphone permission was denied or blocked. Retry or type your situation instead.",
+    micUnsupportedError:
+      "Voice recognition is unavailable in this browser. Please type your situation below.",
+    emergencyQuickLabel: "Emergency? Call 112",
+    emergencyQuickNote: "You initiate the call",
+    cardsTitle: "Or choose a situation",
+    accidentTitle: "Road Accident",
+    accidentDesc: "Emergency help, immediate safety and next steps.",
+    phoneTitle: "Phone Lost or Stolen",
+    phoneDesc: "SIM blocking, UPI security and CEIR guidance.",
+    upiTitle: "Bank / UPI Fraud",
+    upiDesc: "Secure your account and report financial fraud.",
+    otherTitle: "Something Else",
+    otherDesc: "Tell us what happened in your own words.",
+    clarifyTitle: "Quick Clarification",
+    clarifySubtitle: "To guide you accurately, please confirm:",
+    tapToConfirm: "Select an answer:",
+    doneNext: "Done, next step",
+    repeat: "Listen again",
+    speakingLabel: "Speaking",
+    cantDoThis: "I can't do this",
+    askDetails: "Add detail in text",
+    viewRecord: "View incident record",
+    recordTitle: "Your Incident Record",
+    addPhoto: "Add photo",
+    edit: "Edit facts",
+    createDraft: "Create complaint draft",
+    deleteRecord: "Delete record",
+    emptyTimeline: "No timeline events recorded yet.",
+    photosLabel: "Attached Evidence Photos",
+    stuckTitle: "Alternative Option",
+    stuckPrompt: "If you cannot complete this step right now:",
+    understood: "Understood",
+    stepWord: "Step",
+    ofWord: "of",
+    incidentAccident: "Road Accident",
+    incidentPhone: "Phone Lost or Stolen",
+    incidentUpi: "Bank / UPI Fraud",
+    incidentOther: "Safety Guidance",
+    casualHeader: "NIRNAY Assistant",
+    casualPrompt: "Tap the NIRNAY symbol to keep speaking or select a category below.",
+    voiceFallbackNote: "Using available fallback voice on this device.",
+    homeBtn: "Home",
+    stepsBtn: "Steps",
+    historyLabel: "History",
+    settingsLabel: "Settings",
+    emergencyHeading: "Immediate Safety Priority",
+    emergencyPrompt: "If anyone is in immediate danger, dial 112 now. Do not wait for this app.",
+    emergencyDisclaimer:
+      "NIRNAY never places calls automatically. You remain in control and initiate the call.",
+    dial112: "Call 112",
+    callBriefing: "Call Briefing",
+    followUpLabel: "Confirm this detail:",
+    understoodLabel: "What NIRNAY understood:",
+    confirmedLabel: "Confirmed details:",
+    uncertainLabel: "Details requiring confirmation:",
+    urgencyEmergency: "Emergency",
+    urgencyUrgent: "Urgent",
+    urgencyNormal: "Calm Guidance",
+    sourcesHeading: "Verified Official Sources",
+    voiceDetailHint: "Tap the NIRNAY symbol to speak additional details",
+  },
+  hi: {
+    key: "hi",
+    name: "हिन्दी",
+    badge: "हिन्दी",
+    speechCode: "hi-IN",
+    scriptAttr: "devanagari",
+    htmlLang: "hi",
+    homeHeadline: "बताइए, क्या हुआ?",
+    homeSupporting: "आप अपनी बात कहिए। हम आपको अगला सही कदम समझाएंगे।",
+    tapToSpeak: "बोलने के लिए टैप करें",
+    tapToStop: "सुनना रोकें",
+    tapToInterrupt: "आवाज़ रोकें",
+    typeInstead: "लिखकर बताएं",
+    listeningLabel: "सुन रहा हूँ...",
+    processingLabel: "आपकी बात समझ रहे हैं...",
+    speakingStatusLabel: "NIRNAY जवाब दे रहा है...",
+    clarifyStatusLabel: "कृपया इस एक बात की पुष्टि करें",
+    completedStatusLabel: "चरण पूरा चिह्नित",
+    errorStatusLabel: "माइक उपलब्ध नहीं है",
+    editTranscript: "जो सुना गया उसे जांचें या बदलें",
+    sendTranscript: "भेजें",
+    retryMic: "माइक फिर प्रयास करें",
+    autoProceedHint: "रुकने पर आगे बढ़ेगा",
+    transcriptPlaceholder: "अपनी स्थिति यहाँ लिखें...",
+    privacySummary:
+      "NIRNAY कच्ची ऑडियो रिकॉर्डिंग सेव नहीं करता। ब्राउज़र स्पीच सेवा आवाज़ को टेक्स्ट में बदल सकती है; सहेजे गए रिकॉर्ड स्थानीय रहते हैं और कभी भी हटाए जा सकते हैं।",
+    micPermissionError:
+      "माइक्रोफ़ोन अनुमति नहीं मिली। फिर प्रयास करें या नीचे लिखकर बताएं।",
+    micUnsupportedError:
+      "इस ब्राउज़र में वॉइस पहचान उपलब्ध नहीं है। कृपया नीचे लिखकर बताएं।",
+    emergencyQuickLabel: "आपातकाल? 112 पर कॉल करें",
+    emergencyQuickNote: "कॉल आप स्वयं करेंगे",
+    cardsTitle: "या स्थिति चुनें",
+    accidentTitle: "सड़क दुर्घटना",
+    accidentDesc: "तत्काल मदद, सुरक्षा और अगले कदम।",
+    phoneTitle: "फोन गुम या चोरी",
+    phoneDesc: "सिम बंद करना, UPI सुरक्षा और CEIR मार्गदर्शन।",
+    upiTitle: "बैंक / UPI धोखाधड़ी",
+    upiDesc: "अपना खाता सुरक्षित करें और धोखाधड़ी की रिपोर्ट करें।",
+    otherTitle: "कुछ और समस्या",
+    otherDesc: "अपने शब्दों में बताएं कि क्या हुआ।",
+    clarifyTitle: "त्वरित पुष्टि",
+    clarifySubtitle: "सटीक मदद के लिए कृपया बताएं:",
+    tapToConfirm: "उत्तर चुनें:",
+    doneNext: "हो गया, अगला कदम",
+    repeat: "दोबारा सुनें",
+    speakingLabel: "बोल रहा है",
+    cantDoThis: "यह नहीं हो पा रहा",
+    askDetails: "लिखकर विवरण जोड़ें",
+    viewRecord: "अपना रिकॉर्ड देखें",
+    recordTitle: "आपका घटना रिकॉर्ड",
+    addPhoto: "फोटो जोड़ें",
+    edit: "तथ्य बदलें",
+    createDraft: "शिकायत पत्र तैयार करें",
+    deleteRecord: "रिकॉर्ड हटाएं",
+    emptyTimeline: "अभी कोई गतिविधि दर्ज नहीं है।",
+    photosLabel: "संलग्न फोटो साक्ष्य",
+    stuckTitle: "वैकल्पिक सहायता",
+    stuckPrompt: "यदि आप यह चरण अभी पूरा नहीं कर पा रहे हैं:",
+    understood: "समझ गया",
+    stepWord: "चरण",
+    ofWord: "/",
+    incidentAccident: "सड़क दुर्घटना",
+    incidentPhone: "फोन गुम या चोरी",
+    incidentUpi: "बैंक / UPI धोखाधड़ी",
+    incidentOther: "सुरक्षा मार्गदर्शन",
+    casualHeader: "NIRNAY सहायक",
+    casualPrompt: "बात जारी रखने के लिए NIRNAY चिह्न दबाएं या नीचे से विषय चुनें।",
+    voiceFallbackNote: "इस डिवाइस पर उपलब्ध सहायक आवाज़ उपयोग की जा रही है।",
+    homeBtn: "होम",
+    stepsBtn: "चरण",
+    historyLabel: "इतिहास",
+    settingsLabel: "सेटिंग्स",
+    emergencyHeading: "तत्काल सुरक्षा प्राथमिकता",
+    emergencyPrompt: "यदि कोई तत्काल खतरे में है, तो तुरंत 112 पर कॉल करें। इस ऐप का इंतज़ार न करें।",
+    emergencyDisclaimer:
+      "NIRNAY अपने आप कॉल नहीं करता। नियंत्रण आपके पास है — कॉल आप स्वयं करेंगे।",
+    dial112: "112 पर कॉल करें",
+    callBriefing: "कॉल स्क्रिप्ट",
+    followUpLabel: "पुष्टि करें:",
+    understoodLabel: "NIRNAY ने यह समझा:",
+    confirmedLabel: "पुष्ट जानकारी:",
+    uncertainLabel: "पुष्टि शेष:",
+    urgencyEmergency: "आपातकाल",
+    urgencyUrgent: "तत्काल",
+    urgencyNormal: "सामान्य मार्गदर्शन",
+    sourcesHeading: "सत्यापित आधिकारिक स्रोत",
+    voiceDetailHint: "अधिक जानकारी बोलने के लिए NIRNAY चिह्न दबाएं",
   },
   mr: {
     key: "mr",
@@ -369,39 +393,40 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     speechCode: "mr-IN",
     scriptAttr: "devanagari",
     htmlLang: "mr",
-    homeHeadline: "काय झाले ते सांगा.",
-    homeSupporting: "पुढचे योग्य पाऊल समजून घेण्यास आम्ही मदत करू.",
+    homeHeadline: "सांगा, काय झाले?",
+    homeSupporting: "तुम्ही तुमची परिस्थिती सांगा. आम्ही पुढचे योग्य पाऊल समजावून सांगू.",
     tapToSpeak: "बोलण्यासाठी टॅप करा",
     tapToStop: "ऐकणे थांबवा",
     tapToInterrupt: "आवाज थांबवा",
     typeInstead: "लिहून सांगा",
     listeningLabel: "ऐकत आहे...",
     processingLabel: "तुमची परिस्थिती समजून घेत आहे...",
-    speakingStatusLabel: "NIRNAY बोलत आहे...",
-    idleLabel: "बोलण्यासाठी NIRNAY चिन्हावर टॅप करा",
+    speakingStatusLabel: "NIRNAY उत्तर देत आहे...",
     clarifyStatusLabel: "कृपया ही एक माहिती निश्चित करा",
     completedStatusLabel: "पाऊल पूर्ण नोंदवले",
     errorStatusLabel: "माइक उपलब्ध नाही",
-    editTranscript: "ऐकलेला मजकूर दुरुस्त करा",
+    editTranscript: "ऐकलेला मजकूर तपासा किंवा बदला",
     sendTranscript: "पाठवा",
     retryMic: "माइक पुन्हा सुरू करा",
     autoProceedHint: "थांबल्यावर पुढे जाईल",
-    privacyNote: "आवाज फक्त तुमच्या ब्राउझरमध्ये प्रोसेस होतो — सर्व्हरवर साठवला जात नाही.",
-    langSummaryPrefix: "भाषा",
-    speechSummaryPrefix: "आवाज",
-    micReadyLabel: "माइक तयार",
-    micUnavailableLabel: "टाइप मोड तयार",
-    micPermissionError: "माइकची परवानगी नाकारली गेली. पुन्हा प्रयत्न करा किंवा खाली टाइप करा.",
-    micUnsupportedError: "या ब्राउझरमध्ये व्हॉइस ओळख उपलब्ध नाही. कृपया खाली टाइप करा.",
-    cardsTitle: "किंवा यापैकी एक निवडा",
+    transcriptPlaceholder: "काय झाले ते येथे लिहा...",
+    privacySummary:
+      "NIRNAY कच्चा ऑडिओ जतन करत नाही. ब्राउझरची स्पीच सेवा आवाजाचे रूपांतर करू शकते; जतन केलेल्या नोंदी स्थानिक राहतात व तुम्ही कधीही हटवू शकता.",
+    micPermissionError:
+      "माइकची परवानगी नाकारली गेली. पुन्हा प्रयत्न करा किंवा खाली टाइप करा.",
+    micUnsupportedError:
+      "या ब्राउझरमध्ये व्हॉइस ओळख उपलब्ध नाही. कृपया खाली टाइप करा.",
+    emergencyQuickLabel: "आणीबाणी? 112 वर कॉल करा",
+    emergencyQuickNote: "कॉल तुम्ही स्वतः कराल",
+    cardsTitle: "किंवा परिस्थिती निवडा",
     accidentTitle: "रस्ता अपघात",
-    accidentDesc: "रुग्णवाहिका, 112 मदत आणि कायदेशीर संरक्षण",
-    phoneTitle: "फोन चोरी किंवा गहाळ",
-    phoneDesc: "सिम ब्लॉक, UPI सुरक्षा आणि CEIR ब्लॉक",
+    accidentDesc: "तातडीची मदत, सुरक्षितता आणि पुढील पावले.",
+    phoneTitle: "फोन हरवला किंवा चोरीला",
+    phoneDesc: "सिम ब्लॉक, UPI सुरक्षा आणि CEIR मार्गदर्शन.",
     upiTitle: "बँक / UPI फसवणूक",
-    upiDesc: "खाते फ्रीज, 1930 हेल्पलाइन व RBI नियम",
-    otherTitle: "इतर परिस्थिती",
-    otherDesc: "काय घडले ते सांगा आणि शांत मार्गदर्शन मिळवा",
+    upiDesc: "खाते सुरक्षित करा आणि आर्थिक फसवणुकीची तक्रार नोंदवा.",
+    otherTitle: "इतर समस्या",
+    otherDesc: "तुमच्या स्वतःच्या शब्दांत काय झाले ते सांगा.",
     clarifyTitle: "त्वरित तपासणी",
     clarifySubtitle: "योग्य मदतीसाठी कृपया खात्री करा:",
     tapToConfirm: "पर्याय निवडा:",
@@ -409,7 +434,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     repeat: "पुन्हा ऐका",
     speakingLabel: "बोलत आहे",
     cantDoThis: "हे मला जमत नाहीये",
-    askDetails: "अधिक माहिती जोडा",
+    askDetails: "लिहून माहिती जोडा",
     viewRecord: "तुमची नोंद पहा",
     recordTitle: "तुमची घटना नोंद",
     addPhoto: "फोटो जोडा",
@@ -424,7 +449,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stepWord: "पाऊल",
     ofWord: "/",
     incidentAccident: "रस्ता अपघात",
-    incidentPhone: "फोन चोरी / गहाळ",
+    incidentPhone: "फोन हरवला किंवा चोरीला",
     incidentUpi: "बँक / UPI फसवणूक",
     incidentOther: "सुरक्षा मार्गदर्शन",
     casualHeader: "NIRNAY सोबती",
@@ -432,9 +457,12 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     voiceFallbackNote: "या डिव्हाइसवर मराठी आवाज नसल्याने सहाय्यक आवाजात ऐकवत आहे.",
     homeBtn: "होम",
     stepsBtn: "पावले",
+    historyLabel: "नोंदी",
+    settingsLabel: "सेटिंग्ज",
     emergencyHeading: "तात्काळ सुरक्षितता प्राधान्य",
     emergencyPrompt: "कोणीही तात्काळ धोक्यात असल्यास लगेच 112 वर कॉल करा. अॅपची वाट पाहू नका.",
-    emergencyDisclaimer: "NIRNAY स्वतःहून कॉल करत नाही. कॉल करण्याची जबाबदारी व नियंत्रण तुमचे आहे.",
+    emergencyDisclaimer:
+      "NIRNAY स्वतःहून कॉल करत नाही. कॉल करण्याची जबाबदारी व नियंत्रण तुमचे आहे.",
     dial112: "112 वर कॉल करा",
     callBriefing: "कॉल माहिती",
     followUpLabel: "खात्री करा:",
@@ -445,6 +473,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "तातडीचे",
     urgencyNormal: "शांत मार्गदर्शन",
     sourcesHeading: "पडताळलेले अधिकृत स्रोत",
+    voiceDetailHint: "अधिक माहिती बोलण्यासाठी NIRNAY चिन्ह दाबा",
   },
   bn: {
     key: "bn",
@@ -453,39 +482,40 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     speechCode: "bn-IN",
     scriptAttr: "bengali",
     htmlLang: "bn",
-    homeHeadline: "কী হয়েছে আমাদের বলুন।",
-    homeSupporting: "পরবর্তী সঠিক পদক্ষেপ বুঝতে আমরা আপনাকে সাহায্য করব।",
+    homeHeadline: "বলুন, কী হয়েছে?",
+    homeSupporting: "আপনার কথা বলুন। আমরা আপনাকে পরবর্তী সঠিক পদক্ষেপ বুঝিয়ে দেব।",
     tapToSpeak: "বলতে ট্যাপ করুন",
     tapToStop: "শোনা বন্ধ করুন",
     tapToInterrupt: "কথা থামান",
     typeInstead: "লিখে জানান",
     listeningLabel: "শুনছি...",
-    processingLabel: "আপনার পরিস্থিতি বুঝে নিচ্ছি...",
-    speakingStatusLabel: "NIRNAY বলছে...",
-    idleLabel: "কথা বলতে NIRNAY চিহ্নে ট্যাপ করুন",
+    processingLabel: "আপনার কথা বুঝে নিচ্ছি...",
+    speakingStatusLabel: "NIRNAY উত্তর দিচ্ছে...",
     clarifyStatusLabel: "অনুগ্রহ করে এই বিষয়টি নিশ্চিত করুন",
     completedStatusLabel: "ধাপ সম্পন্ন হয়েছে",
     errorStatusLabel: "মাইক্রোফোন পাওয়া যায়নি",
-    editTranscript: "শোনা কথাটি সম্পাদনা করুন",
+    editTranscript: "শোনা কথাটি যাচাই বা সম্পাদনা করুন",
     sendTranscript: "পাঠান",
     retryMic: "আবার চেষ্টা করুন",
     autoProceedHint: "থামলে এগিয়ে যাবে",
-    privacyNote: "অডিও শুধু ব্রাউজারেই থাকে — কোনো সার্ভারে সংরক্ষিত হয় না।",
-    langSummaryPrefix: "ভাষা",
-    speechSummaryPrefix: "কণ্ঠস্বর",
-    micReadyLabel: "মাইক প্রস্তুত",
-    micUnavailableLabel: "টাইপ মোড প্রস্তুত",
-    micPermissionError: "মাইক্রোফোন অনুমতি পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা নিচে লিখুন।",
-    micUnsupportedError: "এই ব্রাউজারে ভয়েস সাপোর্ট নেই। অনুগ্রহ করে নিচে লিখে জানান।",
-    cardsTitle: "অথবা এখান থেকে বেছে নিন",
+    transcriptPlaceholder: "কী ঘটেছে তা লিখুন...",
+    privacySummary:
+      "NIRNAY কোনো কাঁচা অডিও সংরক্ষণ করে না। ব্রাউজার স্পিচ সার্ভিস কথা লিখতে সাহায্য করতে পারে; সংরক্ষিত রেকর্ড স্থানীয় থাকে এবং যেকোনো সময় মুছে ফেলা যায়।",
+    micPermissionError:
+      "মাইক্রোফোন অনুমতি পাওয়া যায়নি। আবার চেষ্টা করুন বা নিচে লিখুন।",
+    micUnsupportedError:
+      "এই ব্রাউজারে ভয়েস সাপোর্ট নেই। অনুগ্রহ করে নিচে লিখে জানান।",
+    emergencyQuickLabel: "জরুরি অবস্থা? 112 কল করুন",
+    emergencyQuickNote: "আপনি নিজেই কল করবেন",
+    cardsTitle: "অথবা পরিস্থিতি বেছে নিন",
     accidentTitle: "সড়ক দুর্ঘটনা",
-    accidentDesc: "অ্যাম্বুলেন্স, 112 সহায়তা ও সুরক্ষা",
-    phoneTitle: "ফোন চুরি বা হারানো",
-    phoneDesc: "সিম বন্ধ, UPI সুরক্ষা ও CEIR লক",
+    accidentDesc: "জরুরি সহায়তা, তাৎক্ষণিক নিরাপত্তা ও পরবর্তী পদক্ষেপ।",
+    phoneTitle: "ফোন হারানো বা চুরি",
+    phoneDesc: "সিম ব্লক, UPI সুরক্ষা এবং CEIR নির্দেশনা।",
     upiTitle: "ব্যাংক / UPI জালিয়াতি",
-    upiDesc: "অ্যাকাউন্ট ব্লক, 1930 হেল্পলাইন ও RBI নিয়ম",
-    otherTitle: "অন্যান্য পরিস্থিতি",
-    otherDesc: "পরিস্থিতি বলুন ও ধাপে ধাপে সহায়তা পান",
+    upiDesc: "আপনার অ্যাকাউন্ট সুরক্ষিত করুন ও প্রতারণার অভিযোগ জানান।",
+    otherTitle: "অন্য কিছু",
+    otherDesc: "আপনার নিজের ভাষায় কী ঘটেছে বলুন।",
     clarifyTitle: "দ্রুত যাচাই",
     clarifySubtitle: "সঠিক সাহায্যের জন্য অনুগ্রহ করে নিশ্চিত করুন:",
     tapToConfirm: "উত্তর বেছে নিন:",
@@ -493,7 +523,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     repeat: "আবার শুনুন",
     speakingLabel: "বলছে",
     cantDoThis: "এটা করতে পারছি না",
-    askDetails: "আরও তথ্য যোগ করুন",
+    askDetails: "লিখে তথ্য যোগ করুন",
     viewRecord: "আপনার রেকর্ড দেখুন",
     recordTitle: "আপনার ঘটনার রেকর্ড",
     addPhoto: "ছবি যুক্ত করুন",
@@ -508,7 +538,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stepWord: "ধাপ",
     ofWord: "/",
     incidentAccident: "সড়ক দুর্ঘটনা",
-    incidentPhone: "ফোন চুরি / হারানো",
+    incidentPhone: "ফোন হারানো বা চুরি",
     incidentUpi: "ব্যাংক / UPI জালিয়াতি",
     incidentOther: "নিরাপত্তা নির্দেশিকা",
     casualHeader: "NIRNAY সাথী",
@@ -516,6 +546,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     voiceFallbackNote: "এই ডিভাইসে উপলব্ধ বিকল্প ভয়েসে শোনানো হচ্ছে।",
     homeBtn: "হোম",
     stepsBtn: "ধাপসমূহ",
+    historyLabel: "ইতিহাস",
+    settingsLabel: "সেটিংস",
     emergencyHeading: "জরুরি নিরাপত্তা অগ্রাধিকার",
     emergencyPrompt: "কেউ তাৎক্ষণিক বিপদে থাকলে এখনই 112 নম্বরে কল করুন।",
     emergencyDisclaimer: "NIRNAY নিজে থেকে কল করে না। আপনি নিজে কল শুরু করবেন।",
@@ -529,6 +561,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "অবিলম্বে করণীয়",
     urgencyNormal: "স্বাভাবিক নির্দেশনা",
     sourcesHeading: "যাচাইকৃত সরকারি সূত্র",
+    voiceDetailHint: "আরও তথ্য বলতে NIRNAY চিহ্নে ট্যাপ করুন",
   },
   ta: {
     key: "ta",
@@ -537,39 +570,40 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     speechCode: "ta-IN",
     scriptAttr: "tamil",
     htmlLang: "ta",
-    homeHeadline: "என்ன நடந்தது என்று சொல்லுங்கள்.",
-    homeSupporting: "அடுத்த சரியான படியை புரிந்துகொள்ள நாங்கள் உதவுவோம்.",
+    homeHeadline: "சொல்லுங்கள், என்ன நடந்தது?",
+    homeSupporting: "உங்கள் நிலையைக் கூறுங்கள். அடுத்த சரியான படியை நாங்கள் விளக்குவோம்.",
     tapToSpeak: "பேச தட்டவும்",
     tapToStop: "கேட்பதை நிறுத்து",
     tapToInterrupt: "பேச்சை நிறுத்து",
     typeInstead: "தட்டச்சு செய்யவும்",
     listeningLabel: "கேட்கிறேன்...",
-    processingLabel: "உங்கள் நிலையைப் புரிந்துகொள்கிறேன்...",
-    speakingStatusLabel: "NIRNAY பேசுகிறது...",
-    idleLabel: "பேச NIRNAY சின்னத்தைத் தட்டவும்",
-    clarifyStatusLabel: "தயவுசெய்து இந்த ஒரு விவரத்தை உறுதிப்படுத்தவும்",
+    processingLabel: "உங்கள் நிலையைப் புரிந்துகொள்கிறோம்...",
+    speakingStatusLabel: "NIRNAY பதிலளிக்கிறது...",
+    clarifyStatusLabel: "தயவுசெய்து இந்த விவரத்தை உறுதிப்படுத்தவும்",
     completedStatusLabel: "படி முடிந்தது",
     errorStatusLabel: "மைக்ரோஃபோன் கிடைக்கவில்லை",
-    editTranscript: "கேட்டதைத் திருத்தவும்",
+    editTranscript: "கேட்டதைச் சரிபார்த்து திருத்தவும்",
     sendTranscript: "அனுப்பு",
     retryMic: "மீண்டும் முயற்சி",
     autoProceedHint: "நிறுத்தியதும் தொடரும்",
-    privacyNote: "குரல் உலாவியில் மட்டுமே செயல்படும் — சேவையகத்தில் சேமிக்கப்படாது.",
-    langSummaryPrefix: "மொழி",
-    speechSummaryPrefix: "பேச்சு",
-    micReadyLabel: "மைக் தயார்",
-    micUnavailableLabel: "தட்டச்சு தயார்",
-    micPermissionError: "மைக் அனுமதி மறுக்கப்பட்டது. மீண்டும் முயற்சிக்கவும் அல்லது கீழே தட்டச்சு செய்யவும்.",
-    micUnsupportedError: "இந்த உலாவியில் குரல் அறிதல் இல்லை. கீழே தட்டச்சு செய்யவும்.",
-    cardsTitle: "அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்",
+    transcriptPlaceholder: "என்ன நடந்தது என்று தட்டச்சு செய்யுங்கள்...",
+    privacySummary:
+      "NIRNAY நேரடி ஆடியோவைச் சேமிப்பதில்லை. உலாவியின் பேச்சு சேவை குரலை உரையாக மாற்றலாம்; சேமிக்கப்பட்ட பதிவுகள் உள்ளூரில் இருக்கும், எப்போது வேண்டுமானாலும் நீக்கலாம்.",
+    micPermissionError:
+      "மைக் அனுமதி மறுக்கப்பட்டது. மீண்டும் முயற்சிக்கவும் அல்லது கீழே தட்டச்சு செய்யவும்.",
+    micUnsupportedError:
+      "இந்த உலாவியில் குரல் அறிதல் இல்லை. கீழே தட்டச்சு செய்யவும்.",
+    emergencyQuickLabel: "அவசரமா? 112 அழைக்கவும்",
+    emergencyQuickNote: "நீங்களே அழைப்பைத் தொடங்குவீர்கள்",
+    cardsTitle: "அல்லது சூழ்நிலையைத் தேர்ந்தெடுக்கவும்",
     accidentTitle: "சாலை விபத்து",
-    accidentDesc: "ஆம்புலன்ஸ், 112 உதவி மற்றும் சட்டப் பாதுகாப்பு",
-    phoneTitle: "போன் திருடு / தொலைந்தது",
-    phoneDesc: "சிம் முடக்கம், UPI பாதுகாப்பு & CEIR",
+    accidentDesc: "அவசர உதவி, உடனடி பாதுகாப்பு மற்றும் அடுத்த படிகள்.",
+    phoneTitle: "போன் தொலைந்தது / திருடு",
+    phoneDesc: "சிம் முடக்கம், UPI பாதுகாப்பு மற்றும் CEIR வழிகாட்டல்.",
     upiTitle: "வங்கி / UPI மோசடி",
-    upiDesc: "கணக்கு முடக்கம், 1930 உதவி எண் & RBI",
-    otherTitle: "பிற சூழ்நிலை",
-    otherDesc: "நடந்ததைக் கூறி தெளிவான வழிகாட்டுதல் பெறுங்கள்",
+    upiDesc: "உங்கள் கணக்கைப் பாதுகாத்து நிதி மோசடியைப் புகாரளிக்கவும்.",
+    otherTitle: "வேறு ஏதேனும்",
+    otherDesc: "என்ன நடந்தது என்பதை உங்கள் சொந்த வார்த்தைகளில் சொல்லுங்கள்.",
     clarifyTitle: "விரைவு உறுதிப்படுத்தல்",
     clarifySubtitle: "சரியான வழிகாட்டுதலுக்கு உறுதிப்படுத்தவும்:",
     tapToConfirm: "பதிலைத் தேர்ந்தெடுக்கவும்:",
@@ -577,7 +611,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     repeat: "மீண்டும் கேளுங்கள்",
     speakingLabel: "பேசுகிறது",
     cantDoThis: "செய்ய முடியவில்லை",
-    askDetails: "கூடுதல் விவரம் சேர்க்கவும்",
+    askDetails: "எழுதி விவரம் சேர்க்கவும்",
     viewRecord: "பதிவைப் பார்க்கவும்",
     recordTitle: "உங்கள் நிகழ்வு பதிவு",
     addPhoto: "படம் சேர்க்கவும்",
@@ -592,7 +626,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     stepWord: "படி",
     ofWord: "/",
     incidentAccident: "சாலை விபத்து",
-    incidentPhone: "போன் தொலைந்தது",
+    incidentPhone: "போன் தொலைந்தது / திருடு",
     incidentUpi: "வங்கி / UPI மோசடி",
     incidentOther: "பாதுகாப்பு வழிகாட்டி",
     casualHeader: "NIRNAY துணை",
@@ -600,6 +634,8 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     voiceFallbackNote: "சாதனத்தில் உள்ள மாற்று குரல் பயன்படுத்தப்படுகிறது.",
     homeBtn: "முகப்பு",
     stepsBtn: "படிகள்",
+    historyLabel: "வரலாறு",
+    settingsLabel: "அமைப்புகள்",
     emergencyHeading: "உடனடி பாதுகாப்பு முன்னுரிமை",
     emergencyPrompt: "யாராவது உடனடி ஆபத்தில் இருந்தால் உடனே 112-ஐ அழைக்கவும்.",
     emergencyDisclaimer: "NIRNAY தானாக அழைப்புகளை மேற்கொள்ளாது. நீங்களே அழைப்பைத் தொடங்குவீர்கள்.",
@@ -613,21 +649,22 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "உடனடி",
     urgencyNormal: "அமைதி வழிகாட்டல்",
     sourcesHeading: "சரிபார்க்கப்பட்ட அரசு ஆதாரங்கள்",
+    voiceDetailHint: "கூடுதல் விவரம் பேச NIRNAY சின்னத்தைத் தட்டவும்",
   },
 };
 
 const LANG_OPTIONS: LangOption[] = [
-  { key: "en", name: "English", badge: "EN" },
-  { key: "hi", name: "हिन्दी (Hindi)", badge: "हिन्दी" },
   { key: "hinglish", name: "Hinglish", badge: "Hinglish" },
+  { key: "en", name: "English", badge: "English" },
+  { key: "hi", name: "हिन्दी (Hindi)", badge: "हिन्दी" },
   { key: "mr", name: "मराठी (Marathi)", badge: "मराठी" },
   { key: "bn", name: "বাংলা (Bengali)", badge: "বাংলা" },
   { key: "ta", name: "தமிழ் (Tamil)", badge: "தமிழ்" },
 ];
 
-const SPEECH_LABEL_MAP: Record<string, string> = {
-  "en-IN": "English (IN)",
-  "hi-IN": "Hindi / Hinglish",
+const SPEECH_HUMAN_NAME: Record<string, string> = {
+  "hi-IN": "Hindi",
+  "en-IN": "English (India)",
   "mr-IN": "Marathi",
   "bn-IN": "Bengali",
   "ta-IN": "Tamil",
@@ -639,9 +676,9 @@ export default function Home() {
   const [screen, setScreen] = useState<"home" | "clarify" | "guidance" | "record">("home");
 
   // Separate handling for Interface Language, Speech Recognition Language, and Response Language
-  const [interfaceLang, setInterfaceLang] = useState<LangKey>("en");
+  const [interfaceLang, setInterfaceLang] = useState<LangKey>("hinglish");
   const [speechLang, setSpeechLang] = useState<string>("hi-IN");
-  const [responseLang, setResponseLang] = useState<LangKey>("en");
+  const [responseLang, setResponseLang] = useState<LangKey>("hinglish");
   const [enableTTS, setEnableTTS] = useState<boolean>(true);
 
   const [incident, setIncident] = useState<GuidanceResponse | null>(null);
@@ -651,7 +688,6 @@ export default function Home() {
   const [showTypeInput, setShowTypeInput] = useState<boolean>(false);
   const [inputText, setInputText] = useState<string>("");
   const [isListening, setIsListening] = useState<boolean>(false);
-  const [micSupported, setMicSupported] = useState<boolean>(true);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [completedFlash, setCompletedFlash] = useState<boolean>(false);
   const [speechRecognition, setSpeechRecognition] = useState<any>(null);
@@ -659,7 +695,7 @@ export default function Home() {
   // Real Microphone Audio Analyser (Web Audio API)
   const { audioLevel, bandLevels } = useAudioAnalyser(isListening);
 
-  // Real TTS Speaking Playback & Boundary Pulse State
+  // Real TTS Speaking Playback State
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [speakingLevel, setSpeakingLevel] = useState<number>(0);
   const [speakingBands, setSpeakingBands] =
@@ -698,7 +734,7 @@ export default function Home() {
   responseLangRef.current = responseLang;
   enableTTSRef.current = enableTTS;
 
-  const t = TRANSLATIONS[interfaceLang] || TRANSLATIONS.en;
+  const t = TRANSLATIONS[interfaceLang] || TRANSLATIONS.hinglish;
 
   // Load saved preferences once on mount
   useEffect(() => {
@@ -711,9 +747,6 @@ export default function Home() {
       setResponseLang(savedResp && TRANSLATIONS[savedResp] ? savedResp : savedUi);
       setSpeechLang(savedSpeech || TRANSLATIONS[savedUi].speechCode);
     }
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    setMicSupported(Boolean(SpeechRec));
   }, []);
 
   // Sync browser TTS voices cleanly
@@ -731,7 +764,7 @@ export default function Home() {
   }, []);
 
   const handleSelectInterfaceLang = (langKey: string) => {
-    const key = (TRANSLATIONS[langKey as LangKey] ? langKey : "en") as LangKey;
+    const key = (TRANSLATIONS[langKey as LangKey] ? langKey : "hinglish") as LangKey;
     setInterfaceLang(key);
     setResponseLang(key);
     setSpeechLang(TRANSLATIONS[key].speechCode);
@@ -751,7 +784,7 @@ export default function Home() {
   };
 
   const handleSelectResponseLang = (langKey: string) => {
-    const key = (TRANSLATIONS[langKey as LangKey] ? langKey : "en") as LangKey;
+    const key = (TRANSLATIONS[langKey as LangKey] ? langKey : "hinglish") as LangKey;
     setResponseLang(key);
     if (typeof window !== "undefined") {
       localStorage.setItem("nirnay_resp_lang", key);
@@ -775,7 +808,7 @@ export default function Home() {
     setSpeakingBands(ZERO_BANDS);
   }, []);
 
-  // Real playback-synchronized speaking animation loop (stops immediately when audio stops)
+  // Playback-synchronized speaking waveform loop (strictly stops when playback ends)
   useEffect(() => {
     if (!isSpeaking) {
       if (decayRafRef.current !== null) {
@@ -790,7 +823,6 @@ export default function Home() {
     const tick = () => {
       const now = performance.now();
       const sinceBoundary = now - lastBoundaryRef.current;
-      // Boundary pulse peaks on real SpeechSynthesis word boundaries, with gentle cadence fallback
       const boundaryDecay = Math.max(0, 1 - sinceBoundary / 280);
       const gentleEnvelope =
         sinceBoundary < 500
@@ -1132,7 +1164,28 @@ export default function Home() {
     [speak, stopSpeaking]
   );
 
-  // Always-fresh submission router for SpeechRecognition callbacks
+  const handleAddDetail = useCallback(async (detail: string) => {
+    const activeInc = incidentRef.current;
+    if (!activeInc || !detail.trim()) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/v1/incidents/${activeInc.incident_id}/detail`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ detail: detail.trim() }),
+      });
+      if (res.ok) {
+        const data: GuidanceResponse = await res.json();
+        setIncident(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Fresh submission router for SpeechRecognition callbacks
   const submitPhraseRef = useRef<(phrase: string) => void>(() => {});
   submitPhraseRef.current = (phrase: string) => {
     const clean = phrase.trim();
@@ -1146,12 +1199,19 @@ export default function Home() {
 
     if (screenRef.current === "clarify" && incidentRef.current) {
       handleAnswerClarification(clean);
+    } else if (
+      screenRef.current === "guidance" &&
+      incidentRef.current &&
+      incidentRef.current.incident_type !== "general_guidance"
+    ) {
+      handleAddDetail(clean);
+      setInputText("");
     } else {
       handleStartIncident(clean);
     }
   };
 
-  // SpeechRecognition initialization synced to Speech Recognition Language
+  // SpeechRecognition initialization bound to Speech Recognition Language
   useEffect(() => {
     if (typeof window === "undefined") return;
     const SpeechRec =
@@ -1207,7 +1267,6 @@ export default function Home() {
         setVoiceError(t.micPermissionError);
         setShowTypeInput(true);
       } else if (errType === "no-speech") {
-        // Gentle non-fatal prompt when silence detected without speech
         setVoiceError(null);
       } else if (errType === "language-not-supported") {
         recog.lang = "hi-IN";
@@ -1285,26 +1344,6 @@ export default function Home() {
       } else {
         const nextText = getStepText(data.current_step_data, data);
         speak(nextText, getStepSpeechAlternatives(data.current_step_data, data));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleAddDetail = async (detail: string) => {
-    if (!incident || !detail.trim()) return;
-    setIsLoading(true);
-    try {
-      const res = await fetch(`/api/v1/incidents/${incident.incident_id}/detail`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ detail: detail.trim() }),
-      });
-      if (res.ok) {
-        const data: GuidanceResponse = await res.json();
-        setIncident(data);
       }
     } catch (err) {
       console.error(err);
@@ -1490,7 +1529,7 @@ export default function Home() {
     handleStartIncident(prompts[type][responseLang] || prompts[type].en);
   };
 
-  // Derive exact VoiceOrbState reflecting true application state
+  // True application-driven VoiceOrbState
   const currentOrbState: VoiceOrbState = voiceError
     ? "error"
     : isLoading
@@ -1518,10 +1557,13 @@ export default function Home() {
       ? t.completedStatusLabel
       : currentOrbState === "clarification"
       ? t.clarifyStatusLabel
-      : t.idleLabel;
+      : "";
 
   const orbAudioLevel = isListening ? audioLevel : isSpeaking ? speakingLevel : 0;
   const orbBandLevels = isListening ? bandLevels : isSpeaking ? speakingBands : ZERO_BANDS;
+
+  const speechHumanName = SPEECH_HUMAN_NAME[speechLang] || speechLang;
+  const languageSummaryLine = `${t.name} · Voice language: ${speechHumanName}`;
 
   return (
     <MainLayout
@@ -1534,6 +1576,8 @@ export default function Home() {
           onChangeUiLang={handleSelectInterfaceLang}
           onOpenSettings={() => setShowSettings(true)}
           onOpenHistory={loadHistory}
+          historyLabel={t.historyLabel}
+          settingsLabel={t.settingsLabel}
           showBack={screen !== "home"}
           onBack={() => {
             stopSpeaking();
@@ -1559,86 +1603,96 @@ export default function Home() {
       }
     >
       {/* ============================================================== */}
-      {/* SCREEN 1: HOME — Living NIRNAY Voice Experience                */}
+      {/* SCREEN 1: HOME — Calm NIRNAY Symbol Voice Experience           */}
       {/* ============================================================== */}
       {screen === "home" && (
-        <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-          {/* Headline & Supporting Copy */}
-          <div className="text-center space-y-1.5 pt-2">
-            <h1 className="text-[28px] sm:text-[32px] font-bold text-[#202522] leading-tight tracking-tight">
-              {t.homeHeadline}
-            </h1>
-            <p className="text-base text-[#737B78] leading-relaxed">
-              {t.homeSupporting}
-            </p>
-          </div>
+        <div className="flex-1 flex flex-col justify-between gap-7 sm:gap-9">
+          {/* Hero: Headline, Subtitle & Actual NIRNAY Symbol Voice Orb */}
+          <section
+            aria-label="Voice Assistant Hero"
+            className="flex flex-col items-center text-center space-y-5 pt-1 sm:pt-3"
+          >
+            <div className="space-y-2 max-w-xl">
+              <h1 className="nirnay-h1">{t.homeHeadline}</h1>
+              <p className="nirnay-subtitle">{t.homeSupporting}</p>
+            </div>
 
-          {/* Central Living NIRNAY Voice Orb */}
-          <div className="flex flex-col items-center justify-center gap-4 my-2">
-            <NIRNAYVoiceOrb
-              state={currentOrbState}
-              audioLevel={orbAudioLevel}
-              bandLevels={orbBandLevels}
-              isListening={isListening}
-              isSpeaking={isSpeaking}
-              disabled={isLoading}
-              size="lg"
-              onClick={toggleListening}
-            />
+            <div className="flex flex-col items-center gap-4 w-full">
+              <NIRNAYVoiceOrb
+                state={currentOrbState}
+                audioLevel={orbAudioLevel}
+                bandLevels={orbBandLevels}
+                isListening={isListening}
+                isSpeaking={isSpeaking}
+                disabled={isLoading}
+                size="lg"
+                onClick={toggleListening}
+              />
 
-            <AudioVisualizer
-              isListening={isListening}
-              audioLevel={audioLevel}
-              bandLevels={bandLevels}
-            />
+              <AudioVisualizer
+                isListening={isListening}
+                audioLevel={audioLevel}
+                bandLevels={bandLevels}
+              />
 
-            <VoiceStatus
-              orbState={currentOrbState}
-              statusLabel={orbStatusLabel}
-              transcript={inputText}
-              onChangeTranscript={setInputText}
-              onSubmitTranscript={handleStartIncident}
-              errorMessage={voiceError}
-              onRetryMic={toggleListening}
-              onOpenTextFallback={() => {
-                setVoiceError(null);
-                setShowTypeInput(true);
-              }}
-              showTranscriptEditor={isListening || showTypeInput || Boolean(inputText)}
-              isLoading={isLoading}
-              labels={{
-                editTranscript: t.editTranscript,
-                sendTranscript: t.sendTranscript,
-                retryMic: t.retryMic,
-                typeInstead: t.typeInstead,
-                autoProceedHint: t.autoProceedHint,
-              }}
-            />
+              <VoiceStatus
+                orbState={currentOrbState}
+                statusLabel={orbStatusLabel}
+                transcript={inputText}
+                onChangeTranscript={setInputText}
+                onSubmitTranscript={handleStartIncident}
+                errorMessage={voiceError}
+                onRetryMic={toggleListening}
+                onOpenTextFallback={() => {
+                  setVoiceError(null);
+                  setShowTypeInput(true);
+                }}
+                showTranscriptEditor={isListening || showTypeInput || Boolean(inputText)}
+                isLoading={isLoading}
+                labels={{
+                  editTranscript: t.editTranscript,
+                  sendTranscript: t.sendTranscript,
+                  retryMic: t.retryMic,
+                  typeInstead: t.typeInstead,
+                  autoProceedHint: t.autoProceedHint,
+                  transcriptPlaceholder: t.transcriptPlaceholder,
+                }}
+              />
 
-            <VoiceControls
-              orbState={currentOrbState}
-              onPrimaryAction={toggleListening}
-              onToggleTypeInstead={() => setShowTypeInput((v) => !v)}
-              onInterruptSpeaking={stopSpeaking}
-              isTypeOpen={showTypeInput}
-              selectedUiLangName={t.name}
-              speechLangLabel={SPEECH_LABEL_MAP[speechLang] || speechLang}
-              micSupported={micSupported}
-              labels={{
-                tapToSpeak: t.tapToSpeak,
-                tapToStop: t.tapToStop,
-                tapToInterrupt: t.tapToInterrupt,
-                typeInstead: t.typeInstead,
-                privacyNote: t.privacyNote,
-                langSummaryPrefix: t.langSummaryPrefix,
-                speechSummaryPrefix: t.speechSummaryPrefix,
-                micReadyLabel: t.micReadyLabel,
-                micUnavailableLabel: t.micUnavailableLabel,
-              }}
-            />
-          </div>
+              <VoiceControls
+                orbState={currentOrbState}
+                onPrimaryAction={toggleListening}
+                onToggleTypeInstead={() => setShowTypeInput((v) => !v)}
+                onInterruptSpeaking={stopSpeaking}
+                onOpenLanguageSettings={() => setShowSettings(true)}
+                isTypeOpen={showTypeInput}
+                languageLine={languageSummaryLine}
+                labels={{
+                  tapToSpeak: t.tapToSpeak,
+                  tapToStop: t.tapToStop,
+                  tapToInterrupt: t.tapToInterrupt,
+                  typeInstead: t.typeInstead,
+                  privacySummary: t.privacySummary,
+                }}
+              />
+            </div>
 
-          {/* Quick Selection Cards */}
+            {/* Compact, Discoverable Emergency Access Bar */}
+            <div className="pt-1">
+              <a
+                href="tel:112"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-white border border-[#C83E3E]/35 hover:bg-[#FDF0F0] text-[#C83E3E] text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-2xs"
+              >
+                <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.emergencyQuickLabel}</span>
+                <span className="text-xs font-normal text-[#737B78] hidden sm:inline">
+                  · {t.emergencyQuickNote}
+                </span>
+              </a>
+            </div>
+          </section>
+
+          {/* Subordinate Uniform Incident Category Cards */}
           <QuickIncidentGrid
             labels={{
               cardsTitle: t.cardsTitle,
@@ -1661,9 +1715,9 @@ export default function Home() {
       {/* SCREEN 2: CLARIFICATION TRIAGE                                 */}
       {/* ============================================================== */}
       {screen === "clarify" && incident && (
-        <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
+        <div className="flex-1 flex flex-col justify-between gap-6">
           <div className="space-y-5">
-            <div className="space-y-2">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#E4DED3] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#145B57] uppercase tracking-wide">
                   {t.clarifySubtitle}
@@ -1672,7 +1726,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={stopSpeaking}
-                    className="px-2.5 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1"
+                    className="min-h-[40px] px-3 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{t.speakingLabel}</span>
@@ -1687,7 +1741,7 @@ export default function Home() {
                         en: incident.question,
                       })
                     }
-                    className="p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors"
+                    className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors inline-flex items-center justify-center"
                     aria-label={t.repeat}
                     title={t.repeat}
                   >
@@ -1696,7 +1750,7 @@ export default function Home() {
                 )}
               </div>
 
-              <h2 className="text-2xl font-bold text-[#202522] leading-snug">
+              <h2 className="text-2xl font-semibold text-[#202522] leading-snug">
                 {getClarifyQuestion(incident)}
               </h2>
 
@@ -1705,18 +1759,18 @@ export default function Home() {
               )}
             </div>
 
-            <div className="space-y-2">
-              <span className="text-xs font-semibold text-[#737B78] block">
+            <div className="space-y-2.5">
+              <span className="text-sm font-semibold text-[#737B78] block">
                 {t.tapToConfirm}
               </span>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {getClarificationOptions().map((opt, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => handleAnswerClarification(opt)}
                     disabled={isLoading}
-                    className="w-full min-h-[48px] p-3.5 rounded-xl border border-[#DDD8CE] bg-white hover:bg-[#E6F0ED]/60 hover:border-[#145B57] text-left text-sm font-semibold text-[#202522] transition-colors flex items-center justify-between group"
+                    className="w-full min-h-[48px] p-4 rounded-2xl border border-[#E4DED3] bg-white hover:bg-[#E6F0ED]/50 hover:border-[#145B57] text-left text-base font-semibold text-[#202522] transition-colors flex items-center justify-between group"
                   >
                     <span>{opt}</span>
                     <ChevronRight
@@ -1729,7 +1783,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#DDD8CE] flex flex-col items-center gap-3">
+          <div className="pt-5 border-t border-[#E4DED3] flex flex-col items-center gap-3">
             <NIRNAYVoiceOrb
               state={currentOrbState}
               audioLevel={orbAudioLevel}
@@ -1760,6 +1814,7 @@ export default function Home() {
                 retryMic: t.retryMic,
                 typeInstead: t.typeInstead,
                 autoProceedHint: t.autoProceedHint,
+                transcriptPlaceholder: t.transcriptPlaceholder,
               }}
             />
           </div>
@@ -1767,23 +1822,23 @@ export default function Home() {
       )}
 
       {/* ============================================================== */}
-      {/* SCREEN 3A: CALM GENERAL / CASUAL RESPONSE                      */}
+      {/* SCREEN 3A: CALM GENERAL RESPONSE                               */}
       {/* ============================================================== */}
       {screen === "guidance" &&
         incident &&
         incident.incident_type === "general_guidance" && (
-          <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
+          <div className="flex-1 flex flex-col justify-between gap-6">
             <div className="space-y-5">
-              <div className="p-4 sm:p-5 rounded-2xl bg-[#E6F0ED]/60 border border-[#145B57]/20 space-y-2.5">
+              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#E4DED3] space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-lg font-bold text-[#145B57]">
+                  <h2 className="text-xl font-semibold text-[#145B57]">
                     {getStepTitle(incident.current_step_data)}
                   </h2>
                   {isSpeaking ? (
                     <button
                       type="button"
                       onClick={stopSpeaking}
-                      className="px-2.5 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                      className="min-h-[40px] px-3 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                     >
                       <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t.speakingLabel}</span>
@@ -1797,7 +1852,7 @@ export default function Home() {
                           getStepSpeechAlternatives(incident.current_step_data, incident)
                         )
                       }
-                      className="p-2 rounded-full bg-white text-[#145B57] border border-[#145B57]/20 hover:bg-[#145B57] hover:text-white transition-colors shrink-0"
+                      className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors shrink-0 inline-flex items-center justify-center"
                       aria-label={t.repeat}
                     >
                       <Volume2 className="w-4 h-4" aria-hidden="true" />
@@ -1814,7 +1869,7 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="flex flex-col items-center gap-3 pt-2">
+              <div className="flex flex-col items-center gap-3 pt-1">
                 <NIRNAYVoiceOrb
                   state={currentOrbState}
                   audioLevel={orbAudioLevel}
@@ -1825,7 +1880,7 @@ export default function Home() {
                   size="md"
                   onClick={toggleListening}
                 />
-                <p className="text-xs text-[#737B78] text-center">{t.casualPrompt}</p>
+                <p className="text-sm text-[#737B78] text-center">{t.casualPrompt}</p>
                 <VoiceStatus
                   orbState={currentOrbState}
                   statusLabel={orbStatusLabel}
@@ -1846,6 +1901,7 @@ export default function Home() {
                     retryMic: t.retryMic,
                     typeInstead: t.typeInstead,
                     autoProceedHint: t.autoProceedHint,
+                    transcriptPlaceholder: t.transcriptPlaceholder,
                   }}
                 />
               </div>
@@ -1870,7 +1926,7 @@ export default function Home() {
         )}
 
       {/* ============================================================== */}
-      {/* SCREEN 3B: ONE-STEP-AT-A-TIME INCIDENT GUIDANCE                */}
+      {/* SCREEN 3B: STRUCTURED ONE-STEP GUIDANCE VIEW                   */}
       {/* ============================================================== */}
       {screen === "guidance" &&
         incident &&
@@ -1883,9 +1939,15 @@ export default function Home() {
             stepWarning={getStepWarning(incident.current_step_data)}
             followUpQuestion={getFollowUpQuestion(incident)}
             topCallAction={getTopCallAction()}
+            orbState={currentOrbState}
+            orbAudioLevel={orbAudioLevel}
+            orbBandLevels={orbBandLevels}
+            isListening={isListening}
             isSpeaking={isSpeaking}
             isLoading={isLoading}
             voiceFallbackUsed={voiceFallbackUsed}
+            transcript={inputText}
+            onOrbClick={toggleListening}
             onSpeakStep={() =>
               speak(
                 getStepText(incident.current_step_data, incident),
@@ -1909,6 +1971,7 @@ export default function Home() {
               doneNext: t.doneNext,
               repeat: t.repeat,
               speakingLabel: t.speakingLabel,
+              listeningLabel: t.listeningLabel,
               cantDoThis: t.cantDoThis,
               askDetails: t.askDetails,
               viewRecord: t.viewRecord,
@@ -1926,6 +1989,7 @@ export default function Home() {
               urgencyUrgent: t.urgencyUrgent,
               urgencyNormal: t.urgencyNormal,
               sourcesHeading: t.sourcesHeading,
+              voiceDetailHint: t.voiceDetailHint,
             }}
           />
         )}
@@ -1934,23 +1998,25 @@ export default function Home() {
       {/* SCREEN 4: INCIDENT TIMELINE & DOCUMENT RECORD                  */}
       {/* ============================================================== */}
       {screen === "record" && incident && (
-        <IncidentTimeline
-          incident={incident}
-          getEventText={getTimelineDescription}
-          onUploadPhoto={handleUploadPhoto}
-          onOpenEditFacts={() => setShowEditFactsModal(true)}
-          onCreateDraft={handleCreateDraft}
-          onDeleteRecord={handleDeleteRecord}
-          labels={{
-            recordTitle: t.recordTitle,
-            addPhoto: t.addPhoto,
-            edit: t.edit,
-            createDraft: t.createDraft,
-            deleteRecord: t.deleteRecord,
-            emptyTimeline: t.emptyTimeline,
-            photosLabel: t.photosLabel,
-          }}
-        />
+        <div className="bg-white border border-[#E4DED3] rounded-2xl overflow-hidden">
+          <IncidentTimeline
+            incident={incident}
+            getEventText={getTimelineDescription}
+            onUploadPhoto={handleUploadPhoto}
+            onOpenEditFacts={() => setShowEditFactsModal(true)}
+            onCreateDraft={handleCreateDraft}
+            onDeleteRecord={handleDeleteRecord}
+            labels={{
+              recordTitle: t.recordTitle,
+              addPhoto: t.addPhoto,
+              edit: t.edit,
+              createDraft: t.createDraft,
+              deleteRecord: t.deleteRecord,
+              emptyTimeline: t.emptyTimeline,
+              photosLabel: t.photosLabel,
+            }}
+          />
+        </div>
       )}
 
       {/* ============================================================== */}
@@ -1999,9 +2065,9 @@ export default function Home() {
           aria-label={t.stuckTitle}
           className="fixed inset-0 z-50 bg-[#202522]/55 flex items-end sm:items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl border border-[#DDD8CE] p-5 w-full max-w-sm shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#DDD8CE]">
-              <span className="font-semibold text-sm text-[#145B57] inline-flex items-center gap-1.5">
+          <div className="bg-white rounded-2xl border border-[#E4DED3] p-5 w-full max-w-sm shadow-xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E4DED3]">
+              <span className="font-semibold text-base text-[#145B57] inline-flex items-center gap-1.5">
                 <HelpCircle className="w-4 h-4 text-[#D97745]" aria-hidden="true" />
                 <span>{t.stuckTitle}</span>
               </span>
@@ -2009,7 +2075,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setShowStuckModal(false)}
                 aria-label="Close modal"
-                className="p-1 rounded-lg text-[#737B78] hover:text-[#202522]"
+                className="min-h-[40px] min-w-[40px] p-1 rounded-lg text-[#737B78] hover:text-[#202522] inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2025,7 +2091,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setShowStuckModal(false)}
-              className="w-full min-h-[42px] py-2.5 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold"
+              className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold"
             >
               {t.understood}
             </button>
@@ -2041,8 +2107,8 @@ export default function Home() {
           aria-label={draftData.title}
           className="fixed inset-0 z-50 bg-[#202522]/55 flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl border border-[#DDD8CE] p-5 w-full max-w-md shadow-xl flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDD8CE]">
+          <div className="bg-white rounded-2xl border border-[#E4DED3] p-5 w-full max-w-md shadow-xl flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E4DED3]">
               <span className="font-semibold text-sm text-[#145B57] truncate">
                 {draftData.title}
               </span>
@@ -2050,7 +2116,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setShowDraftModal(false)}
                 aria-label="Close draft"
-                className="p-1 rounded-lg text-[#737B78] hover:text-[#202522] shrink-0"
+                className="min-h-[40px] min-w-[40px] p-1 rounded-lg text-[#737B78] hover:text-[#202522] shrink-0 inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2061,22 +2127,22 @@ export default function Home() {
               <span>{draftData.watermark}</span>
             </p>
 
-            <div className="flex-1 overflow-y-auto my-3 text-xs text-[#202522] font-mono bg-[#F7F5F0] p-3.5 rounded-xl border border-[#DDD8CE] whitespace-pre-wrap leading-relaxed select-text">
+            <div className="flex-1 overflow-y-auto my-3 text-xs text-[#202522] font-mono bg-[#F7F5F0] p-3.5 rounded-xl border border-[#E4DED3] whitespace-pre-wrap leading-relaxed select-text">
               {draftData.body}
             </div>
 
-            <div className="pt-2 border-t border-[#DDD8CE] flex items-center gap-2">
+            <div className="pt-2 border-t border-[#E4DED3] flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => navigator.clipboard.writeText(draftData.body)}
-                className="flex-1 min-h-[42px] py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-xs font-semibold"
+                className="flex-1 min-h-[44px] py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold"
               >
                 Copy Draft
               </button>
               <button
                 type="button"
                 onClick={() => setShowDraftModal(false)}
-                className="min-h-[42px] py-2 px-4 rounded-xl border border-[#DDD8CE] text-[#202522] text-xs font-semibold"
+                className="min-h-[44px] py-2 px-4 rounded-xl border border-[#E4DED3] text-[#202522] text-sm font-semibold"
               >
                 Close
               </button>
@@ -2093,22 +2159,22 @@ export default function Home() {
           aria-label="Edit Incident Details"
           className="fixed inset-0 z-50 bg-[#202522]/55 flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl border border-[#DDD8CE] p-5 w-full max-w-sm shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#DDD8CE]">
-              <span className="font-semibold text-sm text-[#145B57]">
+          <div className="bg-white rounded-2xl border border-[#E4DED3] p-5 w-full max-w-sm shadow-xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E4DED3]">
+              <span className="font-semibold text-base text-[#145B57]">
                 Edit Incident Details
               </span>
               <button
                 type="button"
                 onClick={() => setShowEditFactsModal(false)}
                 aria-label="Close modal"
-                className="p-1 rounded-lg text-[#737B78] hover:text-[#202522]"
+                className="min-h-[40px] min-w-[40px] p-1 rounded-lg text-[#737B78] hover:text-[#202522] inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="text-xs text-[#202522]">
+            <div className="text-sm text-[#202522]">
               <label htmlFor="nirnay-edit-fact" className="block font-semibold mb-1.5">
                 Add or correct any recorded detail:
               </label>
@@ -2118,7 +2184,7 @@ export default function Home() {
                 value={editFactText}
                 onChange={(e) => setEditFactText(e.target.value)}
                 placeholder="Exact time, vehicle number, bank name..."
-                className="w-full text-sm p-2.5 rounded-xl border border-[#DDD8CE] bg-white"
+                className="w-full text-base p-2.5 rounded-xl border border-[#E4DED3] bg-white"
               />
             </div>
 
@@ -2138,14 +2204,14 @@ export default function Home() {
                   setShowEditFactsModal(false);
                   fetchIncident(incident.incident_id);
                 }}
-                className="flex-1 min-h-[42px] py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-xs font-semibold"
+                className="flex-1 min-h-[44px] py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold"
               >
                 Save Corrections
               </button>
               <button
                 type="button"
                 onClick={() => setShowEditFactsModal(false)}
-                className="min-h-[42px] py-2 px-4 rounded-xl border border-[#DDD8CE] text-[#202522] text-xs font-semibold"
+                className="min-h-[44px] py-2 px-4 rounded-xl border border-[#E4DED3] text-[#202522] text-sm font-semibold"
               >
                 Cancel
               </button>
