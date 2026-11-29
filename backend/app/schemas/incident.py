@@ -32,18 +32,21 @@ class PlaybookStep(BaseModel):
     step_number: int
     title: str
     title_hi: str
+    title_hinglish: Optional[str] = None
     title_mr: Optional[str] = None
     title_bn: Optional[str] = None
     title_ta: Optional[str] = None
 
     instruction: str
     instruction_hi: str
+    instruction_hinglish: Optional[str] = None
     instruction_mr: Optional[str] = None
     instruction_bn: Optional[str] = None
     instruction_ta: Optional[str] = None
 
     safety_warning: Optional[str] = None
     safety_warning_hi: Optional[str] = None
+    safety_warning_hinglish: Optional[str] = None
     safety_warning_mr: Optional[str] = None
     safety_warning_bn: Optional[str] = None
     safety_warning_ta: Optional[str] = None
@@ -51,6 +54,7 @@ class PlaybookStep(BaseModel):
     source_info: str = "Verified Government & Regulatory Source"
     stuck_alternative: str = "Contact relevant official department in person."
     stuck_alternative_hi: str = "संबंधित विभाग से व्यक्तिगत रूप से संपर्क करें।"
+    stuck_alternative_hinglish: Optional[str] = None
 
     action_type: str = "guidance"
     call_label: Optional[str] = None
@@ -99,6 +103,7 @@ class IncidentState(BaseModel):
 class GuidanceResponse(BaseModel):
     message: str
     message_hi: str
+    message_hinglish: Optional[str] = None
     message_mr: Optional[str] = None
     message_bn: Optional[str] = None
     message_ta: Optional[str] = None
@@ -113,8 +118,10 @@ class GuidanceResponse(BaseModel):
 
     question: Optional[str] = None
     question_hi: Optional[str] = None
+    question_hinglish: Optional[str] = None
     next_action: Optional[str] = None
     next_action_hi: Optional[str] = None
+    next_action_hinglish: Optional[str] = None
 
     source_references: List[SourceReference] = Field(default_factory=list)
     requires_confirmation: bool = False

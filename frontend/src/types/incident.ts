@@ -2,17 +2,20 @@ export interface PlaybookStep {
   step_number: number;
   title: string;
   title_hi: string;
+  title_hinglish?: string;
   title_mr?: string;
   title_bn?: string;
   title_ta?: string;
   instruction: string;
   instruction_hi: string;
+  instruction_hinglish?: string;
   instruction_mr?: string;
   instruction_bn?: string;
   instruction_ta?: string;
   description?: string;
   safety_warning?: string;
   safety_warning_hi?: string;
+  safety_warning_hinglish?: string;
   safety_warning_mr?: string;
   safety_warning_bn?: string;
   safety_warning_ta?: string;
@@ -20,6 +23,7 @@ export interface PlaybookStep {
   source_info: string;
   stuck_alternative: string;
   stuck_alternative_hi: string;
+  stuck_alternative_hinglish?: string;
   stuck_alternative_mr?: string;
   stuck_alternative_bn?: string;
   stuck_alternative_ta?: string;
