@@ -89,13 +89,13 @@ export const PlaybookProgress: React.FC<PlaybookProgressProps> = ({
                       {step.title}
                     </h5>
                     <p className="text-xs text-gray-600 mt-1 leading-relaxed">
-                      {step.description}
+                      {step.description || step.instruction}
                     </p>
 
-                    {step.warning_note && (
+                    {(step.warning_note || step.safety_warning) && (
                       <p className="text-[11px] text-amber-700 mt-1.5 font-medium flex items-center gap-1">
                         <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>{step.warning_note}</span>
+                        <span>{step.warning_note || step.safety_warning}</span>
                       </p>
                     )}
 

@@ -1,5 +1,6 @@
+import os
 import uuid
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
@@ -21,21 +22,25 @@ router = APIRouter()
 
 
 class IncidentStartRequest(BaseModel):
-    text: str = Field(..., min_length=2, description="Spoken or typed incident description")
-    preferred_language: str = Field(default="hi-IN", description="Selected interface / speech language")
+    text: str = Field(..., min_length=1, description="Spoken or typed incident description")
+    preferred_language: Optional[str] = Field(default="hi-IN", description="Default language preference")
 
 
-class IncidentReplyRequest(BaseModel):
-    reply: str = Field(..., min_length=1, description="User follow-up answer or confirmation")
+class IncidentDetailRequest(BaseModel):
+    detail: str = Field(..., min_length=1, description="Additional details or clarification spoken/typed by user")
+
+
+class FactsUpdateRequest(BaseModel):
+    facts: Dict[str, Any] = Field(..., description="Key-value pairs to update in confirmed facts")
 
 
 @router.post("/start", response_model=GuidanceResponse, tags=["Incident Guidance"])
 async def start_incident(req: IncidentStartRequest):
     """
-    Ingests initial voice transcript, classifies incident, assesses urgency,
-    initializes incident state, and returns the first question or safety instruction.
+    Ingests initial voice transcript, auto-detects language, classifies incident,
+    initializes incident state with timeline, and returns Step 1 guidance.
     """
-    guidance = IncidentEngine.process_initial_statement(req.text, req.preferred_language)
+    guidance = IncidentEngine.process_initial_statement(req.text, req.preferred_language or "hi-IN")
     incident_id = str(uuid.uuid4())
     guidance.incident_id = incident_id
 
@@ -44,49 +49,125 @@ async def start_incident(req: IncidentStartRequest):
         incident_id=incident_id,
         incident_type=guidance.incident_type,
         urgency=guidance.urgency,
-        preferred_language=req.preferred_language,
+        preferred_language=req.preferred_language or "hi-IN",
+        detected_language=guidance.detected_language,
         original_transcript=req.text,
         confirmed_facts=guidance.confirmed_facts,
         uncertain_facts=guidance.uncertain_facts,
-        current_step=guidance.current_step,
+        current_step=1,
         completed_steps=[],
         next_action=guidance.next_action,
-        source_references=guidance.source_references
+        source_references=guidance.source_references,
+        timeline_events=guidance.timeline_events,
+        photos=[]
     )
     await IncidentStore.save_incident(state)
 
     return guidance
 
 
-@router.post("/{incident_id}/reply", response_model=GuidanceResponse, tags=["Incident Guidance"])
-async def reply_to_incident(incident_id: str, req: IncidentReplyRequest):
+@router.post("/{incident_id}/next", response_model=GuidanceResponse, tags=["Incident Guidance"])
+async def next_step(incident_id: str):
     """
-    Accepts user answer to the previous question, extracts confirmed facts,
-    and returns the next step-by-step guidance.
+    Called when user taps 'हो गया, अगला' (Done, Next).
+    Marks current step completed, logs timeline timestamp, advances to next step.
     """
     state = await IncidentStore.get_incident(incident_id)
     if not state:
         raise HTTPException(status_code=404, detail="Incident not found.")
 
-    guidance = IncidentEngine.advance_conversation(state, req.reply)
+    guidance = IncidentEngine.advance_to_next_step(state)
     guidance.incident_id = incident_id
-    guidance.completed_steps = state.completed_steps
-
-    # Update persisted state
-    state.current_step = guidance.current_step
-    state.confirmed_facts = guidance.confirmed_facts
-    state.uncertain_facts = guidance.uncertain_facts
-    state.next_action = guidance.next_action
     await IncidentStore.save_incident(state)
 
     return guidance
 
 
-@router.post("/{incident_id}/steps/{step_number}/toggle", tags=["Incident Guidance"])
-async def toggle_step_completion(incident_id: str, step_number: int):
-    """Marks or unmarks a playbook step as completed by the user."""
-    completed = await IncidentStore.toggle_step(incident_id, step_number)
-    return {"incident_id": incident_id, "completed_steps": completed}
+@router.post("/{incident_id}/detail", response_model=GuidanceResponse, tags=["Incident Guidance"])
+async def add_incident_detail(incident_id: str, req: IncidentDetailRequest):
+    """
+    Called when user taps '🎤 Ask or add details' and speaks or types extra information.
+    Records confirmed facts, appends to timeline, returns updated guidance.
+    """
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    guidance = IncidentEngine.add_user_detail(state, req.detail)
+    guidance.incident_id = incident_id
+    await IncidentStore.save_incident(state)
+
+    return guidance
+
+
+@router.post("/{incident_id}/photo", tags=["Incident Record"])
+async def upload_photo(incident_id: str, file: UploadFile = File(...)):
+    """
+    Uploads evidence photograph (damage, document, screenshot, bill) to the incident record.
+    """
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    upload_dir = "data/uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+    filename = f"{uuid.uuid4().hex[:8]}_{file.filename}"
+    file_path = os.path.join(upload_dir, filename)
+
+    contents = await file.read()
+    with open(file_path, "wb") as f:
+        f.write(contents)
+
+    photo_url = f"/uploads/{filename}"
+    updated_photos = await IncidentStore.add_photo(incident_id, photo_url)
+    return {"message": "Photo uploaded successfully", "photos": updated_photos}
+
+
+@router.patch("/{incident_id}/facts", tags=["Incident Record"])
+async def update_incident_facts(incident_id: str, req: FactsUpdateRequest):
+    """
+    Edits confirmed facts on the incident record.
+    """
+    updated = await IncidentStore.update_facts(incident_id, req.facts)
+    return {"message": "Facts updated successfully", "confirmed_facts": updated}
+
+
+@router.get("/{incident_id}", response_model=GuidanceResponse, tags=["Incident Guidance"])
+async def get_incident_status(incident_id: str):
+    """
+    Fetches live state, current step, timeline events, and photos for an incident.
+    """
+    state = await IncidentStore.get_incident(incident_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    playbook = get_playbook(state.incident_type)
+    playbook_steps = playbook.ordered_steps if playbook else []
+    current_step_obj = playbook_steps[state.current_step - 1] if state.current_step <= len(playbook_steps) else None
+
+    return GuidanceResponse(
+        message=current_step_obj.instruction if current_step_obj else "Review your record.",
+        message_hi=current_step_obj.instruction_hi if current_step_obj else "अपना रिकॉर्ड देखें।",
+        spoken_message=current_step_obj.instruction_hi if state.detected_language in ["hi-IN", "mr-IN"] else (current_step_obj.instruction if current_step_obj else ""),
+        incident_id=state.incident_id,
+        incident_type=state.incident_type,
+        urgency=state.urgency,
+        detected_language=state.detected_language,
+        confirmed_facts=state.confirmed_facts,
+        uncertain_facts=state.uncertain_facts,
+        next_action=current_step_obj.title if current_step_obj else None,
+        next_action_hi=current_step_obj.title_hi if current_step_obj else None,
+        source_references=playbook.sources if playbook else [],
+        requires_confirmation=False,
+        requires_emergency_escalation=(state.incident_type == IncidentType.ROAD_ACCIDENT),
+        current_step=state.current_step,
+        total_steps=len(playbook_steps),
+        current_step_data=current_step_obj,
+        completed_steps=state.completed_steps,
+        playbook_steps=playbook_steps,
+        timeline_events=state.timeline_events,
+        photos=state.photos
+    )
 
 
 @router.get("/{incident_id}/briefing", response_model=EmergencyCallBriefing, tags=["Safety"])
@@ -96,11 +177,10 @@ async def get_emergency_briefing(incident_id: str):
     if not state:
         raise HTTPException(status_code=404, detail="Incident not found.")
 
-    briefing = SafetyEngine.generate_emergency_briefing(
+    return SafetyEngine.generate_emergency_briefing(
         state.confirmed_facts,
         state.uncertain_facts
     )
-    return briefing
 
 
 @router.get("/{incident_id}/draft/{draft_type}", response_model=DocumentDraft, tags=["Documents"])
@@ -110,12 +190,10 @@ async def get_document_draft(incident_id: str, draft_type: str):
     if not state:
         raise HTTPException(status_code=404, detail="Incident not found.")
 
-    if draft_type in ["bank_dispute", "bank"]:
+    if draft_type in ["bank_dispute", "bank"] or state.incident_type == IncidentType.FINANCIAL_FRAUD:
         return DocumentDraftGenerator.generate_bank_dispute_letter(state.confirmed_facts)
-    elif draft_type in ["lost_phone", "police"]:
-        return DocumentDraftGenerator.generate_lost_phone_report(state.confirmed_facts)
     else:
-        raise HTTPException(status_code=400, detail="Unsupported draft type. Use 'bank_dispute' or 'lost_phone'.")
+        return DocumentDraftGenerator.generate_lost_phone_report(state.confirmed_facts)
 
 
 @router.get("/history/all", tags=["History"])

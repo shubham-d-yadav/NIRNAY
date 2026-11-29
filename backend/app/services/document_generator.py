@@ -76,6 +76,7 @@ Enclosures:
         return DocumentDraft(
             document_type="bank_fraud_dispute",
             title="Formal Bank Dispute Letter (RBI Limited Liability Notice)",
+            title_hi="औपचारिक बैंक विवाद पत्र (RBI सीमित देयता सूचना)",
             watermark="Draft — Review before submission",
             recipient=f"The Branch Manager, {bank_name}",
             subject=f"Dispute of Unauthorized Transaction Rs. {transaction_amount}",
@@ -143,6 +144,7 @@ Alternate Mobile Number: [ALTERNATE CONTACT NUMBER]
         return DocumentDraft(
             document_type="lost_phone_police_report",
             title="Lost Mobile Phone Police Intimation / GD Draft",
+            title_hi="खोया हुआ मोबाइल फोन पुलिस सूचना / GD ड्राफ्ट",
             watermark="Draft — Review before submission",
             recipient="The Station House Officer",
             subject=f"Intimation of Lost Mobile Phone ({phone_model} - {phone_number})",

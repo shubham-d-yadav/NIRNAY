@@ -5,7 +5,13 @@ from sqlalchemy import Column, String, Integer, Text, DateTime
 from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import Base, AsyncSessionLocal
-from app.schemas.incident import IncidentState, IncidentType, UrgencyLevel, SourceReference
+from app.schemas.incident import (
+    IncidentState,
+    IncidentType,
+    UrgencyLevel,
+    SourceReference,
+    TimelineEvent
+)
 
 
 class IncidentRecord(Base):
@@ -15,20 +21,23 @@ class IncidentRecord(Base):
     incident_type = Column(String(32), nullable=False)
     urgency = Column(String(32), nullable=False)
     preferred_language = Column(String(16), default="hi-IN")
+    detected_language = Column(String(16), default="hi-IN")
     original_transcript = Column(Text, nullable=False)
     confirmed_facts_json = Column(Text, default="{}")
     uncertain_facts_json = Column(Text, default="{}")
     missing_details_json = Column(Text, default="[]")
-    current_step = Column(Integer, default=0)
+    current_step = Column(Integer, default=1)
     completed_steps_json = Column(Text, default="[]")
     next_action = Column(Text, nullable=True)
     sources_json = Column(Text, default="[]")
+    timeline_events_json = Column(Text, default="[]")
+    photos_json = Column(Text, default="[]")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class IncidentStore:
-    """Async repository for NIRNAY incident records and history."""
+    """Async repository for NIRNAY incident records, timeline events, and photos."""
 
     @staticmethod
     async def save_incident(state: IncidentState) -> IncidentRecord:
@@ -37,10 +46,15 @@ class IncidentStore:
             res = await session.execute(stmt)
             existing = res.scalars().first()
 
+            timeline_dump = json.dumps([t.model_dump() for t in state.timeline_events])
+            photos_dump = json.dumps(state.photos)
+            sources_dump = json.dumps([s.model_dump() for s in state.source_references])
+
             if existing:
                 existing.incident_type = state.incident_type.value
                 existing.urgency = state.urgency.value
                 existing.preferred_language = state.preferred_language
+                existing.detected_language = state.detected_language
                 existing.original_transcript = state.original_transcript
                 existing.confirmed_facts_json = json.dumps(state.confirmed_facts)
                 existing.uncertain_facts_json = json.dumps(state.uncertain_facts)
@@ -48,7 +62,9 @@ class IncidentStore:
                 existing.current_step = state.current_step
                 existing.completed_steps_json = json.dumps(state.completed_steps)
                 existing.next_action = state.next_action or ""
-                existing.sources_json = json.dumps([s.model_dump() for s in state.source_references])
+                existing.sources_json = sources_dump
+                existing.timeline_events_json = timeline_dump
+                existing.photos_json = photos_dump
                 existing.updated_at = datetime.now(timezone.utc)
                 session.add(existing)
                 await session.commit()
@@ -59,6 +75,7 @@ class IncidentStore:
                     incident_type=state.incident_type.value,
                     urgency=state.urgency.value,
                     preferred_language=state.preferred_language,
+                    detected_language=state.detected_language,
                     original_transcript=state.original_transcript,
                     confirmed_facts_json=json.dumps(state.confirmed_facts),
                     uncertain_facts_json=json.dumps(state.uncertain_facts),
@@ -66,7 +83,9 @@ class IncidentStore:
                     current_step=state.current_step,
                     completed_steps_json=json.dumps(state.completed_steps),
                     next_action=state.next_action or "",
-                    sources_json=json.dumps([s.model_dump() for s in state.source_references]),
+                    sources_json=sources_dump,
+                    timeline_events_json=timeline_dump,
+                    photos_json=photos_dump,
                     created_at=datetime.now(timezone.utc),
                     updated_at=datetime.now(timezone.utc)
                 )
@@ -86,11 +105,17 @@ class IncidentStore:
             sources_raw = json.loads(rec.sources_json or "[]")
             sources = [SourceReference(**s) for s in sources_raw]
 
+            timeline_raw = json.loads(rec.timeline_events_json or "[]")
+            timeline = [TimelineEvent(**t) for t in timeline_raw]
+
+            photos = json.loads(rec.photos_json or "[]")
+
             return IncidentState(
                 incident_id=rec.incident_id,
                 incident_type=IncidentType(rec.incident_type),
                 urgency=UrgencyLevel(rec.urgency),
                 preferred_language=rec.preferred_language,
+                detected_language=getattr(rec, "detected_language", "hi-IN") or "hi-IN",
                 original_transcript=rec.original_transcript,
                 confirmed_facts=json.loads(rec.confirmed_facts_json or "{}"),
                 uncertain_facts=json.loads(rec.uncertain_facts_json or "{}"),
@@ -99,9 +124,47 @@ class IncidentStore:
                 completed_steps=json.loads(rec.completed_steps_json or "[]"),
                 next_action=rec.next_action,
                 source_references=sources,
+                timeline_events=timeline,
+                photos=photos,
                 created_at=rec.created_at.isoformat() if rec.created_at else "",
                 updated_at=rec.updated_at.isoformat() if rec.updated_at else ""
             )
+
+    @staticmethod
+    async def add_photo(incident_id: str, photo_url: str) -> List[str]:
+        state = await IncidentStore.get_incident(incident_id)
+        if not state:
+            return []
+        state.photos.append(photo_url)
+        time_now = datetime.now().strftime("%I:%M %p")
+        state.timeline_events.append(
+            TimelineEvent(
+                timestamp_formatted=time_now,
+                description="You added a photograph / document evidence",
+                description_hi="आपने एक फोटो / साक्ष्य संलग्न किया",
+                step_number=state.current_step
+            )
+        )
+        await IncidentStore.save_incident(state)
+        return state.photos
+
+    @staticmethod
+    async def update_facts(incident_id: str, new_facts: Dict[str, Any]) -> Dict[str, Any]:
+        state = await IncidentStore.get_incident(incident_id)
+        if not state:
+            return {}
+        state.confirmed_facts.update(new_facts)
+        time_now = datetime.now().strftime("%I:%M %p")
+        state.timeline_events.append(
+            TimelineEvent(
+                timestamp_formatted=time_now,
+                description="You edited and updated incident facts",
+                description_hi="आपने घटना के तथ्यों को संपादित किया",
+                step_number=state.current_step
+            )
+        )
+        await IncidentStore.save_incident(state)
+        return state.confirmed_facts
 
     @staticmethod
     async def list_all_incidents() -> List[Dict]:
@@ -117,6 +180,8 @@ class IncidentStore:
                     "original_transcript": r.original_transcript,
                     "current_step": r.current_step,
                     "completed_steps": json.loads(r.completed_steps_json or "[]"),
+                    "timeline_events": json.loads(r.timeline_events_json or "[]"),
+                    "photos": json.loads(r.photos_json or "[]"),
                     "created_at": r.created_at.isoformat() if r.created_at else "",
                     "updated_at": r.updated_at.isoformat() if r.updated_at else ""
                 }
@@ -146,15 +211,3 @@ class IncidentStore:
                 await session.delete(r)
             await session.commit()
             return count
-
-    @staticmethod
-    async def toggle_step(incident_id: str, step_number: int) -> List[int]:
-        state = await IncidentStore.get_incident(incident_id)
-        if not state:
-            return []
-        if step_number in state.completed_steps:
-            state.completed_steps.remove(step_number)
-        else:
-            state.completed_steps.append(step_number)
-        await IncidentStore.save_incident(state)
-        return state.completed_steps

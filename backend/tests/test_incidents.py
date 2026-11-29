@@ -15,6 +15,8 @@ def test_demo1_financial_fraud_flow():
     assert res.requires_emergency_escalation is False
     assert res.requires_confirmation is True
     assert "authorized" in res.question.lower()
+    assert "72 hours" in res.message
+    assert "zero" in res.message.lower()
     assert res.total_steps == 4
     assert len(res.source_references) >= 2
     assert any("cybercrime.gov.in" in s.url for s in res.source_references)
@@ -32,9 +34,8 @@ def test_demo1_financial_fraud_flow():
 
     # User clarifies it was UPI
     state.current_step = next_step.current_step
-    bank_step = IncidentEngine.advance_conversation(state, "It was a UPI payment to an unknown scanner.")
-    assert "72 hours" in bank_step.message
-    assert "zero" in bank_step.message.lower()
+    cyber_step = IncidentEngine.advance_conversation(state, "It was a UPI payment to an unknown scanner.")
+    assert "cybercrime.gov.in" in cyber_step.message
 
 
 def test_demo2_road_accident_safety_escalation():

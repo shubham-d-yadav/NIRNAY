@@ -58,13 +58,20 @@ class SafetyEngine:
         if people_affected == "Unknown number":
             missing.append("Number of affected people")
 
-        # Factual, concise 112 briefing script
+        # Factual, concise 112 briefing script (English & Hindi)
         briefing_text = (
             f"Hello, I need emergency {service} at {location}. "
             f"Nearby landmark: {landmark}. "
             f"Incident: {emergency_type} affecting {people_affected}. "
             f"Status: {injuries}. Timing: {timing}. "
             f"Please dispatch assistance immediately."
+        )
+
+        briefing_text_hi = (
+            f"नमस्ते, मुझे {location} पर आपातकालीन सहायता की आवश्यकता है। "
+            f"पास का लैंडमार्क: {landmark}। "
+            f"घटना: {emergency_type}। स्थिति: {injuries}। "
+            f"कृपया तुरंत सहायता भेजें।"
         )
 
         return EmergencyCallBriefing(
@@ -78,5 +85,6 @@ class SafetyEngine:
             callback_number=callback,
             missing_information=missing,
             prepared_briefing_text=briefing_text,
+            prepared_briefing_text_hi=briefing_text_hi,
             dial_target="112"
         )
