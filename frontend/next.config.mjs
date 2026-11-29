@@ -1,8 +1,13 @@
 /** @type {import('next').NextConfig} */
-const rawBackendUrl =
+const rawBackendUrl = (
   process.env.BACKEND_INTERNAL_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:8000';
+  (process.env.VERCEL === '1'
+    ? 'https://nirnay-hdx9.onrender.com'
+    : 'http://localhost:8000')
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 const backendUrl = rawBackendUrl.startsWith('http')
   ? rawBackendUrl
