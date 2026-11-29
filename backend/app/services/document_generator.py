@@ -44,7 +44,7 @@ The Branch Manager,
 {bank_name},
 {branch_name}.
 
-Subject: Formal Dispute & Request for Immediate Reversal of Unauthorized Electronic Transaction under RBI Circular RBI/2017-18/15
+Subject: Formal Bank Dispute Letter — Request for Investigation & Reversal of Unauthorized Electronic Transaction
 
 Respected Sir/Madam,
 
@@ -57,9 +57,7 @@ I hereby declare under solemn confirmation that:
 2. I have not shared my OTP, PIN, password, or banking credentials with any individual.
 3. I have notified the National Cyber Crime Helpline (1930) and obtained acknowledgment number: {cybercrime_ack}.
 
-In accordance with Reserve Bank of India notification DBR.No.Leg.BC.78/09.07.005/2017-18 dated July 6, 2017 on "Customer Protection — Limiting Liability of Customers in Unauthorized Electronic Banking Transactions", since this unauthorized transaction has been notified promptly within the statutory window, my liability as an account holder is limited to ZERO.
-
-Kindly initiate an immediate chargeback / recall with the beneficiary bank, block any further unauthorized debits, and credit the disputed shadow amount to my account as stipulated by the regulatory guidelines.
+Kindly review this unauthorized transaction in accordance with applicable Reserve Bank of India (RBI/2017-18/15) customer protection guidelines, initiate an immediate chargeback / recall with the beneficiary bank, freeze any further unauthorized debits, and update me in writing on the reversal status.
 
 Thank you.
 
@@ -75,8 +73,8 @@ Enclosures:
 """
         return DocumentDraft(
             document_type="bank_fraud_dispute",
-            title="Formal Bank Dispute Letter (RBI Limited Liability Notice)",
-            title_hi="औपचारिक बैंक विवाद पत्र (RBI सीमित देयता सूचना)",
+            title="Formal Bank Dispute Letter",
+            title_hi="औपचारिक बैंक विवाद पत्र",
             watermark="Draft — Review before submission",
             recipient=f"The Branch Manager, {bank_name}",
             subject=f"Dispute of Unauthorized Transaction Rs. {transaction_amount}",

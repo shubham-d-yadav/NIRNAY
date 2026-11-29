@@ -205,7 +205,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyEmergency: "Emergency",
     urgencyUrgent: "Urgent",
     urgencyNormal: "Calm Guidance",
-    sourcesHeading: "Verified Official Sources",
+    sourcesHeading: "Official Sources",
     voiceDetailHint: "NIRNAY symbol dabakar aur details bolein",
   },
   en: {
@@ -294,7 +294,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyEmergency: "Emergency",
     urgencyUrgent: "Urgent",
     urgencyNormal: "Calm Guidance",
-    sourcesHeading: "Verified Official Sources",
+    sourcesHeading: "Official Sources",
     voiceDetailHint: "Tap the NIRNAY symbol to speak additional details",
   },
   hi: {
@@ -383,7 +383,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyEmergency: "आपातकाल",
     urgencyUrgent: "तत्काल",
     urgencyNormal: "सामान्य मार्गदर्शन",
-    sourcesHeading: "सत्यापित आधिकारिक स्रोत",
+    sourcesHeading: "आधिकारिक स्रोत",
     voiceDetailHint: "अधिक जानकारी बोलने के लिए NIRNAY चिह्न दबाएं",
   },
   mr: {
@@ -653,13 +653,13 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
   },
 };
 
+const ACTIVE_LANG_KEYS: LangKey[] = ["hinglish", "en", "hi"];
+
+// Marathi, Bengali, and Tamil are hidden for now until reviewed and synced; old TRANSLATIONS remain preserved.
 const LANG_OPTIONS: LangOption[] = [
   { key: "hinglish", name: "Hinglish", badge: "Hinglish" },
   { key: "en", name: "English", badge: "English" },
   { key: "hi", name: "हिन्दी (Hindi)", badge: "हिन्दी" },
-  { key: "mr", name: "मराठी (Marathi)", badge: "मराठी" },
-  { key: "bn", name: "বাংলা (Bengali)", badge: "বাংলা" },
-  { key: "ta", name: "தமிழ் (Tamil)", badge: "தமிழ்" },
 ];
 
 const SPEECH_HUMAN_NAME: Record<string, string> = {
@@ -755,10 +755,15 @@ export default function Home() {
     if (savedGender === "male" || savedGender === "female") {
       setVoiceGender(savedGender);
     }
-    if (savedUi && TRANSLATIONS[savedUi]) {
+    if (savedUi && ACTIVE_LANG_KEYS.includes(savedUi) && TRANSLATIONS[savedUi]) {
+      const safeResp = savedResp && ACTIVE_LANG_KEYS.includes(savedResp) ? savedResp : savedUi;
       setInterfaceLang(savedUi);
-      setResponseLang(savedResp && TRANSLATIONS[savedResp] ? savedResp : savedUi);
+      setResponseLang(safeResp);
       setSpeechLang(savedSpeech || TRANSLATIONS[savedUi].speechCode);
+    } else if (savedUi) {
+      setInterfaceLang("hinglish");
+      setResponseLang("hinglish");
+      setSpeechLang(TRANSLATIONS.hinglish.speechCode);
     }
     // Pre-warm backend silently so cloud free-tier instances wake up before user speaks
     fetch("/api/v1/health").catch(() => {});
@@ -1676,14 +1681,11 @@ export default function Home() {
     if (incident.incident_type === "road_accident" || incident.incident_type === "medical_emergency") {
       return { label: "Call 112", tel: "112" };
     }
-    if (incident.incident_type === "financial_fraud" && incident.current_step === 2) {
+    if (incident.incident_type === "financial_fraud" && (incident.current_step === 1 || incident.current_step === 2)) {
       return { label: "Call 1930", tel: "1930" };
     }
     if (incident.incident_type === "cyber_harassment" && incident.current_step === 3) {
       return { label: "Call 1930", tel: "1930" };
-    }
-    if (incident.incident_type === "lost_phone") {
-      return { label: "Call 198", tel: "198" };
     }
     return null;
   };

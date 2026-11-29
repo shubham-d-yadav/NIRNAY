@@ -187,6 +187,14 @@ class IncidentEngine:
         response.confidence = analysis.confidence
         response.uncertain_segments = analysis.uncertain_segments
 
+        playbook_meta = get_playbook(
+            response.incident_type,
+            phone_os=response.confirmed_facts.get("phone_os") if isinstance(response.confirmed_facts, dict) else None,
+        )
+        if playbook_meta is not None:
+            response.reviewed_by = playbook_meta.reviewed_by
+            response.guidance_status_label = playbook_meta.guidance_label
+
         if state is not None:
             active_question = cls._pick_spoken_text(
                 active_lang,
@@ -226,19 +234,38 @@ class IncidentEngine:
         return datetime.now().strftime("%I:%M %p")
 
     @classmethod
+    def _extract_phone_os(cls, text: str) -> Optional[str]:
+        norm = cls._normalize_text(text)
+        if any(k in norm for k in ("iphone", "ios", "apple", "आईफोन", "एप्पल")):
+            return "iphone"
+        if any(k in norm for k in ("android", "samsung", "redmi", "xiaomi", "oneplus", "vivo", "oppo", "realme", "pixel", "एंड्रॉइड", "सैमसंग")):
+            return "android"
+        if any(k in norm for k in ("don't know", "dont know", "not sure", "pata nahi", "nahi pata", "maloom nahi", "मालूम नहीं", "पता नहीं")):
+            return "unknown"
+        return None
+
+    @classmethod
     def _pick_spoken_text(cls, lang_code: str, texts: Dict[str, str]) -> str:
         code = lang_code.lower()
-        if "mr" in code:
-            return texts.get("mr") or texts.get("hi") or texts.get("en", "")
-        if "bn" in code:
-            return texts.get("bn") or texts.get("hi") or texts.get("en", "")
-        if "ta" in code:
-            return texts.get("ta") or texts.get("en", "")
+        # Marathi, Bengali, and Tamil are hidden until reviewed & synced; route cleanly to Hindi/Hinglish/English
         if "hinglish" in code:
             return texts.get("hinglish") or texts.get("hi") or texts.get("en", "")
-        if "hi" in code:
+        if any(k in code for k in ("hi", "mr", "bn", "ta")):
             return texts.get("hi") or texts.get("en", "")
         return texts.get("en") or texts.get("hi", "")
+
+    @classmethod
+    def _pick_step_spoken(cls, lang_code: str, step: Optional[PlaybookStep], fallback_texts: Dict[str, str]) -> str:
+        if step and (step.spoken or step.spoken_hi or step.spoken_hinglish):
+            return cls._pick_spoken_text(
+                lang_code,
+                {
+                    "en": step.spoken or step.instruction,
+                    "hi": step.spoken_hi or step.instruction_hi,
+                    "hinglish": step.spoken_hinglish or step.instruction_hinglish or step.instruction_hi,
+                },
+            )
+        return cls._pick_spoken_text(lang_code, fallback_texts)
 
     @classmethod
     def _build_general_guidance_payload(
@@ -255,51 +282,36 @@ class IncidentEngine:
 
         casual_kind = cls._classify_casual_intent(clean_text) or "banter"
 
-        # Specific verified informational query answers (zero fabrication)
+        # Informational query answers (unreviewed reference; no unapproved claims)
         if intent == IntentCategory.GENERAL_INFORMATION_QUERY:
-            if any(k in norm for k in ["72 hour", "72 ghante", "zero liability", "rbi"]):
+            if any(k in norm for k in ["rbi", "fraud", "bank"]):
                 msg = {
-                    "en": "Under RBI guidelines, if you report an unauthorized electronic banking transaction within 3 working days (72 hours), your customer liability is zero when there is no negligence on your part. Always inform your bank immediately and also call 1930.",
-                    "hi": "RBI के नियमों के अनुसार, यदि आप अनधिकृत बैंक या UPI लेनदेन की सूचना 3 कार्य दिवस (72 घंटे) के भीतर दे देते हैं और आपकी लापरवाही नहीं है, तो आपकी देनदारी शून्य होती है। तुरंत अपने बैंक और 1930 हेल्पलाइन पर सूचित करें।",
-                    "hinglish": "RBI rule ke hisaab se agar unauthorized bank ya UPI transaction ki report aap 3 working days (72 hours) ke andar kar dete hain aur aapki galti nahi hai, toh aapki liability zero hoti hai. Bank helpline aur 1930 par zaroor report karein.",
-                    "mr": "RBI नियमानुसार, अनधिकृत व्यवहाराची तक्रार 3 कामाच्या दिवसांत (72 तासांत) केल्यास तुमची जबाबदारी शून्य असते. लगेच बँकेला आणि 1930 वर कळवा.",
-                    "bn": "আরবিআই নিয়ম অনুযায়ী ৩ কার্যদিবসের (৭২ ঘণ্টা) মধ্যে অননুমোদিত লেনদেন জানালে গ্রাহকের দায় শূন্য হয়। অবিলম্বে ব্যাংক ও ১৯৩০ হেল্পলাইনে জানান।",
-                    "ta": "RBI விதிப்படி, அனுமதியற்ற பரிவர்த்தனையை 3 வேலை நாட்களுக்குள் (72 மணி நேரம்) வங்கிக்குத் தெரிவித்தால் உங்கள் பொறுப்பு பூஜ்ஜியமாகும். உடனே வங்கி மற்றும் 1930-க்கு தெரிவிக்கவும்."
+                    "en": "Report any unauthorized bank or UPI transaction to helpline 1930 and your bank's 24x7 fraud number as soon as possible, and file a complaint on cybercrime.gov.in.",
+                    "hi": "किसी भी अनधिकृत बैंक या UPI लेनदेन की सूचना जल्द से जल्द 1930 और अपने बैंक की 24x7 हेल्पलाइन पर दें, और cybercrime.gov.in पर शिकायत दर्ज करें।",
+                    "hinglish": "Kisi bhi unauthorized bank ya UPI transaction ki report jald se jald 1930 aur apne bank ki helpline par karein, aur cybercrime.gov.in par complaint darj karein.",
                 }
             elif "ceir" in norm or "sanchar" in norm:
                 msg = {
-                    "en": "CEIR (Sanchar Saathi) is the Government of India's official portal (ceir.gov.in) to block the IMEI of a lost or stolen mobile phone across all Indian telecom networks after blocking your SIM and filing a police/e-lost report.",
-                    "hi": "CEIR (संचार साथी) भारत सरकार का आधिकारिक पोर्टल है, जिससे सिम ब्लॉक कराने और पुलिस रिपोर्ट के बाद चोरी या गुम हुए फोन का IMEI पूरे देश में ब्लॉक किया जा सकता है।",
-                    "hinglish": "CEIR (Sanchar Saathi) Government of India ka official portal hai. SIM block aur police/e-lost report ke baad aap wahan se lost phone ka IMEI poore India me block kar sakte hain.",
-                    "mr": "CEIR (संचार साथी) हे भारत सरकारचे अधिकृत पोर्टल आहे. सिम ब्लॉक आणि पोलीस तक्रारीनंतर हरवलेल्या फोनचा IMEI नंबर देशभरात ब्लॉक करता येतो.",
-                    "bn": "CEIR (সঞ্চার সাথী) হলো ভারত সরকারের অফিসিয়াল পোর্টাল, যার মাধ্যমে সিম ব্লক ও পুলিশ রিপোর্টের পর হারানো ফোনের IMEI ব্লক করা যায়।",
-                    "ta": "CEIR (சஞ்சார் சாத்தி) என்பது சிம் முடக்கம் மற்றும் காவல் புகாரிற்குப் பிறகு தொலைந்த போனின் IMEI எண்ணை முடக்கும் இந்திய அரசின் அதிகாரப்பூர்வ தளமாகும்."
+                    "en": "Sanchar Saathi (sancharsaathi.gov.in / ceir.gov.in) is the Government of India portal to block a lost or stolen mobile phone using your IMEI and police complaint number.",
+                    "hi": "संचार साथी (sancharsaathi.gov.in / ceir.gov.in) भारत सरकार का पोर्टल है, जहाँ पुलिस शिकायत के बाद खोए फोन का IMEI ब्लॉक किया जा सकता है।",
+                    "hinglish": "Sanchar Saathi (sancharsaathi.gov.in / ceir.gov.in) Government of India ka portal hai jahan police report ke baad lost phone ka IMEI block kiya jata hai.",
                 }
             elif "1930" in norm:
                 msg = {
-                    "en": "1930 is India's National Cyber Crime Helpline operated with I4C (Ministry of Home Affairs). Calling 1930 quickly after financial fraud helps freeze suspicious recipient accounts before funds are withdrawn.",
-                    "hi": "1930 भारत की राष्ट्रीय साइबर क्राइम हेल्पलाइन है। ऑनलाइन धोखाधड़ी के तुरंत बाद 1930 पर कॉल करने से संदिग्ध खाते में पैसे फ्रीज़ करने की संभावना बढ़ जाती है।",
-                    "hinglish": "1930 India ki National Cyber Crime Helpline hai. Online fraud ke turant baad 1930 par call karne se fraudster ke account me paise hold karne me madad milti hai.",
-                    "mr": "1930 ही भारताची राष्ट्रीय सायबर क्राइम हेल्पलाइन आहे. ऑनलाइन फसवणुकीनंतर लगेच 1930 वर कॉल केल्यास पैसे फ्रीझ करण्यास मदत होते.",
-                    "bn": "1930 হলো ভারতের জাতীয় সাইবার ক্রাইম হেল্পলাইন। অনলাইন জালিয়াতির পর দ্রুত কল করলে প্রতারকের অ্যাকাউন্ট ফ্রিজ করতে সাহায্য হয়।",
-                    "ta": "1930 என்பது இந்தியாவின் தேசிய சைபர் குற்ற உதவி எண்ணாகும். மோசடி நடந்தவுடன் அழைத்தால் பணத்தை முடக்க உதவும்."
+                    "en": "1930 is India's National Cyber Crime Helpline. Calling 1930 quickly after online fraud helps freeze suspicious transfers.",
+                    "hi": "1930 भारत की राष्ट्रीय साइबर क्राइम हेल्पलाइन है। ऑनलाइन धोखाधड़ी के तुरंत बाद 1930 पर कॉल करने से संदिग्ध लेनदेन रोकने में मदद मिलती है।",
+                    "hinglish": "1930 India ki National Cyber Crime Helpline hai. Online fraud ke baad turant 1930 call karne se paise hold karne me madad milti hai.",
                 }
             else:
                 msg = {
-                    "en": "Sure — I can explain verified Indian guidance on emergency 112 calls, RBI's 72-hour fraud reporting rule, telecom SIM blocking, or CEIR IMEI blocking. What would you like to know?",
-                    "hi": "बिल्कुल — मैं 112 आपातकालीन मदद, RBI के 72-घंटे के नियम, सिम ब्लॉक या CEIR IMEI ब्लॉक की सही जानकारी दे सकता हूँ। आप क्या जानना चाहते हैं?",
-                    "hinglish": "Bilkul — main 112 emergency help, RBI 72-hour rule, SIM block ya CEIR IMEI blocking par verified info de sakta hoon. Aap kya jaanna chahte hain?",
-                    "mr": "नक्कीच — मी 112 आपत्कालीन सेवा, RBI चा 72-तास नियम, सिम ब्लॉक किंवा CEIR बद्दल अचूक माहिती देऊ शकतो. तुम्हाला काय जाणून घ्यायचे आहे?",
-                    "bn": "নিশ্চয়ই — আমি ১১২ জরুরি সেবা, আরবিআই ৭২ ঘণ্টার নিয়ম বা CEIR সম্পর্কে সঠিক তথ্য দিতে পারি। আপনি কী জানতে চান?",
-                    "ta": "நிச்சயமாக — 112 அவசர உதவி, RBI 72-மணி நேர விதி அல்லது CEIR பற்றி தெளிவான தகவல்களைக் கூற முடியும். எதைப் பற்றி அறிய விரும்புகிறீர்கள்?"
+                    "en": "I can share unreviewed guidance on emergency 112 calls, reporting fraud on 1930, blocking your SIM with customer care, or blocking a lost phone on Sanchar Saathi. What would you like to know?",
+                    "hi": "मैं 112 आपातकालीन कॉल, 1930 पर फ्रॉड रिपोर्ट, कस्टमर केयर से सिम ब्लॉक या संचार साथी से फोन ब्लॉक करने की जानकारी दे सकता हूँ। आप क्या जानना चाहते हैं?",
+                    "hinglish": "Main 112 emergency help, 1930 fraud report, customer care se SIM block ya Sanchar Saathi par phone block karne ki jaankari de sakta hoon. Kya jaanna chahte hain?",
                 }
             title_map = {
-                "en": "Verified Information",
-                "hi": "सही जानकारी",
-                "hinglish": "Sahi Jankari",
-                "mr": "अचूक माहिती",
-                "bn": "সঠিক তথ্য",
-                "ta": "சரியான தகவல்",
+                "en": "General Guidance (Unreviewed)",
+                "hi": "सामान्य जानकारी",
+                "hinglish": "Samaanya Jankari",
             }
         elif intent == IntentCategory.CELEBRATION_GOOD_NEWS:
             msg = {
@@ -500,17 +512,17 @@ class IncidentEngine:
             title=title_map["en"],
             title_hi=title_map["hi"],
             title_hinglish=title_map["hinglish"],
-            title_mr=title_map["mr"],
-            title_bn=title_map["bn"],
-            title_ta=title_map["ta"],
+            title_mr=title_map.get("mr", title_map["hi"]),
+            title_bn=title_map.get("bn", title_map["hi"]),
+            title_ta=title_map.get("ta", title_map["en"]),
             instruction=msg["en"],
             instruction_hi=msg["hi"],
             instruction_hinglish=msg["hinglish"],
-            instruction_mr=msg["mr"],
-            instruction_bn=msg["bn"],
-            instruction_ta=msg["ta"],
+            instruction_mr=msg.get("mr", msg["hi"]),
+            instruction_bn=msg.get("bn", msg["hi"]),
+            instruction_ta=msg.get("ta", msg["en"]),
             safety_warning=None,
-            source_info="NIRNAY — Contextual Guidance",
+            source_info="Unreviewed guidance — NIRNAY Contextual Guidance",
             stuck_alternative="Tap mic to keep talking, or pick an option below.",
             stuck_alternative_hi="बात जारी रखने के लिए माइक दबाएं, या नीचे से चुनें।",
             stuck_alternative_hinglish="Baat karne ke liye mic dabayein, ya neeche se option chunein.",
@@ -523,9 +535,9 @@ class IncidentEngine:
             message=msg["en"],
             message_hi=msg["hi"],
             message_hinglish=msg["hinglish"],
-            message_mr=msg["mr"],
-            message_bn=msg["bn"],
-            message_ta=msg["ta"],
+            message_mr=msg.get("mr", msg["hi"]),
+            message_bn=msg.get("bn", msg["hi"]),
+            message_ta=msg.get("ta", msg["en"]),
             spoken_message=spoken,
             incident_id="",
             incident_type=IncidentType.GENERAL_GUIDANCE,
@@ -567,7 +579,10 @@ class IncidentEngine:
         incident_type = analysis.incident_type
         urgency = analysis.urgency_level
 
-        playbook = get_playbook(incident_type)
+        playbook = get_playbook(incident_type, phone_os=None)
+        detected_os = cls._extract_phone_os(clean_text) if incident_type == IncidentType.LOST_PHONE else None
+        if detected_os:
+            playbook = get_playbook(incident_type, phone_os=detected_os)
         playbook_steps = playbook.ordered_steps if playbook else []
         sources = playbook.sources if playbook else []
         first_step = playbook_steps[0] if playbook_steps else None
@@ -577,6 +592,8 @@ class IncidentEngine:
         confirmed_facts: Dict[str, Any] = {
             "initial_statement": clean_text
         }
+        if detected_os:
+            confirmed_facts["phone_os"] = detected_os
         confirmed_facts.update(analysis.extracted_entities)
         uncertain_facts: Dict[str, Any] = dict(analysis.uncertain_segments)
 
@@ -632,12 +649,12 @@ class IncidentEngine:
         # ==============================================================
         if incident_type == IncidentType.ROAD_ACCIDENT:
             msg = {
-                "en": "Call 112 immediately. State your exact location and condition of the injured.",
-                "hi": "तुरंत 112 पर कॉल करें। अपनी जगह और घायल की स्थिति बताएं।",
-                "hinglish": "Turant 112 par call karein. Sahi jagah batayein aur ghayal ki halat batayein.",
-                "mr": "तात्काळ 112 वर कॉल करा. आपले अचूक स्थान आणि जखमींची स्थिती सांगा.",
-                "bn": "অবিলম্বে 112 নম্বরে কল করুন। আপনার অবস্থান এবং আহত ব্যক্তির অবস্থা জানান।",
-                "ta": "உடனடியாக 112-ஐ அழைக்கவும். உங்கள் இருப்பிடம் மற்றும் காயமடைந்தவர்களின் நிலையை கூறவும்."
+                "en": first_step.instruction if first_step else "Call 112 now. Move away from traffic if safe, and share your exact location.",
+                "hi": first_step.instruction_hi if first_step else "तुरंत 112 पर कॉल करें। सुरक्षित जगह हटें और अपनी सटीक जगह बताएं।",
+                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Turant 112 par call karein. Safe jagah hatein aur apni exact location batayein.",
+                "mr": "तात्काळ 112 वर कॉल करा. आपले अचूक स्थान सांगा.",
+                "bn": "অবিলম্বে 112 নম্বরে কল করুন। আপনার অবস্থান জানান।",
+                "ta": "உடனடியாக 112-ஐ அழைக்கவும். உங்கள் இருப்பிடத்தைக் கூறவும்."
             }
             qst = {
                 "en": "Are you in a safe location away from oncoming traffic?",
@@ -665,7 +682,7 @@ class IncidentEngine:
                 "ta": ["ஆம், பாதுகாப்பாக உள்ளேன்", "இல்லை, உதவி தேவை", "கடுமையான காயம்"]
             }
 
-            spoken = cls._pick_spoken_text(active_lang, msg)
+            spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
             resp = GuidanceResponse(
                 message=msg["en"],
@@ -713,12 +730,12 @@ class IncidentEngine:
         # ==============================================================
         elif incident_type == IncidentType.FINANCIAL_FRAUD:
             msg = {
-                "en": "Call your bank's 24x7 fraud helpline to freeze your account. Reporting within 72 hours limits liability to ZERO under RBI rules.",
-                "hi": "तुरंत अपने बैंक की 24x7 हेल्पलाइन पर कॉल करके खाता और कार्ड ब्लॉक करवाएं। RBI के अनुसार 72 घंटे में सूचना देने पर देनदारी शून्य होती है।",
-                "hinglish": "Turant apne bank ki 24x7 helpline par call karke account aur card freeze karwayein. 72 ghante me report karne par liability zero hoti hai.",
-                "mr": "आपल्या बँकेच्या 24x7 हेल्पलाइनवर कॉल करून खाते व कार्ड त्वरित ब्लॉक करा. RBI नियमानुसार 72 तासांत तक्रार केल्यास आपली जबाबदारी शून्य होते.",
-                "bn": "আপনার ব্যাংকের হেল্পলাইনে কল করে অ্যাকাউন্ট ও কার্ড ব্লক করুন। আরবিআই নিয়ম অনুযায়ী ৭২ ঘণ্টার মধ্যে জানালে দায় শূন্য হয়।",
-                "ta": "உங்கள் வங்கியின் உதவி எண்ணை அழைத்து கணக்கையும் அட்டையையும் முடக்கவும். 72 மணி நேரத்திற்குள் தெரிவித்தால் உங்கள் பொறுப்பு பூஜ்ஜியம்."
+                "en": first_step.instruction if first_step else "Call 1930 immediately and contact your bank's 24x7 fraud helpline to stop further payments and freeze your card or account.",
+                "hi": first_step.instruction_hi if first_step else "तुरंत 1930 पर कॉल करें और साथ ही अपने बैंक की 24x7 हेल्पलाइन पर कॉल करके आगे के भुगतान व कार्ड रुकवाएँ।",
+                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Turant 1930 par call karein aur saath hi apne bank ki 24x7 helpline par call karke aage ke payments aur card freeze karwayein.",
+                "mr": "त्वरित 1930 वर कॉल करा आणि आपल्या बँकेच्या 24x7 हेल्पलाइनवर कॉल करून खाते व कार्ड ब्लॉक करा.",
+                "bn": "অবিলম্বে 1930 নম্বরে কল করুন এবং আপনার ব্যাংকের হেল্পলাইনে কল করে অ্যাকাউন্ট ও কার্ড ব্লক করুন।",
+                "ta": "உடனடியாக 1930-ஐ அழைத்து, உங்கள் வங்கியின் உதவி எண்ணையும் அழைத்து கணக்கை முடக்கவும்."
             }
             qst = {
                 "en": "Was this transaction authorized by you?",
@@ -729,12 +746,12 @@ class IncidentEngine:
                 "ta": "இந்த பரிவர்த்தனை உங்கள் அனுமதியுடன் நடந்ததா?"
             }
             nxt = {
-                "en": "Confirm whether the transaction was unauthorized to block the card/account.",
-                "hi": "पुष्टि करें कि क्या यह अनधिकृत लेनदेन है ताकि खाता सुरक्षित किया जा सके।",
-                "hinglish": "Confirm karein ki transaction unauthorized hai taaki account safe kiya ja sake.",
-                "mr": "खाते सुरक्षित करण्यासाठी हा व्यवहार अनधिकृत असल्याची खात्री करा.",
-                "bn": "অ্যাকাউন্ট সুরক্ষিত করতে লেনদেনটি অননুমোদিত কিনা নিশ্চিত করুন।",
-                "ta": "கணக்கை முடக்க பரிவர்த்தனை அனுமதியற்றதா என்பதை உறுதிப்படுத்தவும்."
+                "en": "Call 1930 and your bank helpline immediately to stop further payments.",
+                "hi": "तुरंत 1930 और अपने बैंक की हेल्पलाइन पर कॉल करके भुगतान रुकवाएँ।",
+                "hinglish": "Turant 1930 aur apne bank helpline par call karke payment rukwayein.",
+                "mr": "खाते सुरक्षित करण्यासाठी त्वरित 1930 आणि बँकेला कळवा.",
+                "bn": "অ্যাকাউন্ট সুরক্ষিত করতে 1930 এবং ব্যাংকে কল করুন।",
+                "ta": "கணக்கை முடக்க 1930 மற்றும் வங்கியை அழைக்கவும்."
             }
 
             options_en = ["No, completely unauthorized", "Yes, but suspect a fraud/scam", "Deducted twice"]
@@ -757,7 +774,7 @@ class IncidentEngine:
                     "ta": "தவறான பதிவு தவிர்க்க சரியான தொகையை உறுதிப்படுத்தவும்."
                 }
 
-            spoken = cls._pick_spoken_text(active_lang, msg)
+            spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
             resp = GuidanceResponse(
                 message=msg["en"],
@@ -805,40 +822,40 @@ class IncidentEngine:
         # ==============================================================
         elif incident_type == IncidentType.LOST_PHONE:
             msg = {
-                "en": "Call your mobile network operator immediately to deactivate your SIM card and stop OTP interception.",
-                "hi": "अपने मोबाइल नेटवर्क ऑपरेटर को कॉल करके तुरंत सिम ब्लॉक करवाएं ताकि कोई आपके बैंक OTP न चुरा सके।",
-                "hinglish": "Kisi doosre phone se telecom operator ko call karke SIM block karwayein taaki OTP misuse na ho.",
-                "mr": "आपल्या मोबाइल ऑपरेटरला कॉल करून सिम कार्ड त्वरित ब्लॉक करा, जेणेकरून कोणीही तुमचे बँक OTP चोरू शकणार नाही.",
-                "bn": "আপনার মোবাইল অপারেটরকে কল করে অবিলম্বে সিম কার্ড ব্লক করুন যাতে কেউ আপনার ব্যাংক ওটিপি ব্যবহার করতে না পারে।",
-                "ta": "உங்கள் மொபைல் நிறுவனத்தை அழைத்து உடனடியாக சிம் கார்டை முடக்கவும், இதன் மூலம் வங்கி OTP திருடப்படுவதை தடுக்கலாம்."
+                "en": first_step.instruction if first_step else "Check whether your phone is Android or iPhone, and call your telecom company's customer care to block the SIM.",
+                "hi": first_step.instruction_hi if first_step else "देखें कि फोन Android है या iPhone, और अपनी टेलीकॉम कंपनी के कस्टमर केयर को कॉल करके SIM ब्लॉक करवाएँ।",
+                "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Check karein ki phone Android hai ya iPhone, aur apni telecom company ke customer care ko call karke SIM block karwayein.",
+                "mr": "आपल्या टेलिकॉम कंपनीच्या कस्टमर केअरला कॉल करून सिम कार्ड त्वरित ब्लॉक करा.",
+                "bn": "আপনার টেলিকম কোম্পানির কাস্টমার কেয়ারে কল করে অবিলম্বে সিম কার্ড ব্লক করুন।",
+                "ta": "உங்கள் தொலைத்தொடர்பு நிறுவனத்தின் வாடிக்கையாளர் சேவையை அழைத்து சிம் கார்டை முடக்கவும்."
             }
             qst = {
-                "en": "Do you believe the phone was stolen, or are you unsure where you left it?",
-                "hi": "क्या आपको लगता है फोन चोरी हुआ है या कहीं रखकर भूल गए हैं?",
-                "hinglish": "Kya phone chori hua hai ya kahin rakh kar bhool gaye hain?",
-                "mr": "फोन चोरीला गेला आहे असे वाटते का, की कुठे विसरला आहात?",
-                "bn": "ফোনটি কি চুরি হয়েছে নাকি কোথাও ফেলে এসেছেন?",
-                "ta": "போன் திருடப்பட்டதா அல்லது எங்காவது மறந்து வைத்துவிட்டீர்களா?"
+                "en": "Is your phone Android or iPhone, and was it stolen or misplaced?",
+                "hi": "क्या आपका फोन Android है या iPhone, और क्या यह चोरी हुआ है या कहीं छूट गया है?",
+                "hinglish": "Kya aapka phone Android hai ya iPhone, aur kya phone chori hua hai ya kahin chhoot gaya hai?",
+                "mr": "तुमचा फोन Android आहे की iPhone, आणि तो चोरीला गेला आहे की कुठे विसरला आहे?",
+                "bn": "আপনার ফোন কি Android নাকি iPhone, এবং এটি চুরি হয়েছে নাকি কোথাও ফেলে এসেছেন?",
+                "ta": "உங்கள் போன் Android அல்லது iPhone-ஆ, அது திருடப்பட்டதா அல்லது மறந்து வைத்துவிட்டீர்களா?"
             }
             nxt = {
-                "en": "Call your telecom operator to block the SIM card.",
-                "hi": "सिम कार्ड ब्लॉक करवाने के लिए ऑपरेटर से संपर्क करें।",
-                "hinglish": "SIM card block karwane ke liye operator ko call karein.",
-                "mr": "सिम कार्ड ब्लॉक करण्यासाठी मोबाइल ऑपरेटरशी संपर्क साधा.",
-                "bn": "সিম কার্ড ব্লক করার জন্য অপারেটরের সাথে যোগাযোগ করুন।",
-                "ta": "சிம் கார்டை முடக்க மொபைல் நிறுவனத்தைத் தொடர்பு கொள்ளவும்."
+                "en": "Call your telecom company's customer care to block the SIM.",
+                "hi": "अपनी टेलीकॉम कंपनी के कस्टमर केयर को कॉल करके SIM ब्लॉक करवाएँ।",
+                "hinglish": "Apni telecom company ke customer care ko call karke SIM block karwayein.",
+                "mr": "सिम कार्ड ब्लॉक करण्यासाठी टेलिकॉम कस्टमर केअरशी संपर्क साधा.",
+                "bn": "সিম কার্ড ব্লক করার জন্য টেলিকম কাস্টমার কেয়ারে যোগাযোগ করুন।",
+                "ta": "சிம் கார்டை முடக்க வாடிக்கையாளர் சேவையைத் தொடர்பு கொள்ளவும்."
             }
 
-            options_en = ["Definitely stolen", "Misplaced somewhere", "Bank SIM was inside"]
+            options_en = ["Android (stolen / lost)", "iPhone (stolen / lost)", "Don't know / Misplaced"]
             options_loc = {
-                "mr": ["नक्कीच चोरीला गेला आहे", "कुठेतरी विसरलो आहे", "त्यात बँक सिम होते"],
-                "hi": ["पक्का चोरी हुआ है", "कहीं रखकर भूल गया हूँ", "उसमें बैंक सिम था"],
-                "hinglish": ["Pakka chori hua hai", "Kahin bhool gaya hoon", "Usme bank SIM tha"],
-                "bn": ["নিশ্চিত চুরি হয়েছে", "কোথাও ভুলে রেখে এসেছি", "ভেতরে ব্যাংক সিম ছিল"],
-                "ta": ["நிச்சயமாக திருடப்பட்டது", "எங்கேயோ மறந்துவிட்டது", "வங்கி சிம் உள்ளே இருந்தது"]
+                "mr": ["Android (चोरी / हरवला)", "iPhone (चोरी / हरवला)", "माहित नाही / विसरलो"],
+                "hi": ["Android (चोरी / गुम)", "iPhone (चोरी / गुम)", "पता नहीं / कहीं छूट गया"],
+                "hinglish": ["Android (chori / gum)", "iPhone (chori / gum)", "Pata nahi / kahin chhoot gaya"],
+                "bn": ["Android (চুরি / হারিয়েছে)", "iPhone (চুরি / হারিয়েছে)", "জানি না / ভুলে রেখেছি"],
+                "ta": ["Android (திருட்டு / தொலைந்தது)", "iPhone (திருட்டு / தொலைந்தது)", "தெரியாது / மறந்துவிட்டது"]
             }
 
-            spoken = cls._pick_spoken_text(active_lang, msg)
+            spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
             resp = GuidanceResponse(
                 message=msg["en"],
@@ -899,7 +916,7 @@ class IncidentEngine:
                 "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "নির্দেশিত পদক্ষেপ অনুসরণ করুন।",
                 "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட படியைப் பின்பற்றவும்.",
             }
-            spoken = cls._pick_spoken_text(active_lang, msg)
+            spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
             resp = GuidanceResponse(
                 message=msg["en"],
@@ -1171,7 +1188,11 @@ class IncidentEngine:
         elif state.incident_type in (IncidentType.DEVICE_LOCKOUT, IncidentType.LOST_DOCUMENTS):
             state.urgency = UrgencyLevel.NORMAL
 
-        playbook = get_playbook(state.incident_type)
+        detected_os = cls._extract_phone_os(clean_answer)
+        if detected_os:
+            state.confirmed_facts["phone_os"] = detected_os
+
+        playbook = get_playbook(state.incident_type, phone_os=state.confirmed_facts.get("phone_os"))
         playbook_steps = playbook.ordered_steps if playbook else []
         sources = playbook.sources if playbook else []
         first_step = playbook_steps[0] if playbook_steps else None
@@ -1197,7 +1218,7 @@ class IncidentEngine:
             "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட அடுத்த படியை பின்பற்றவும்."
         }
 
-        spoken = cls._pick_spoken_text(active_lang, msg)
+        spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
         resp = GuidanceResponse(
             message=msg["en"],
@@ -1260,7 +1281,7 @@ class IncidentEngine:
         cls,
         state: IncidentState
     ) -> GuidanceResponse:
-        playbook = get_playbook(state.incident_type)
+        playbook = get_playbook(state.incident_type, phone_os=state.confirmed_facts.get("phone_os"))
         playbook_steps = playbook.ordered_steps if playbook else []
         sources = playbook.sources if playbook else []
 
@@ -1297,7 +1318,7 @@ class IncidentEngine:
                 "bn": step_obj.instruction_bn or step_obj.instruction_hi,
                 "ta": step_obj.instruction_ta or step_obj.instruction
             }
-            spoken = cls._pick_spoken_text(active_lang, msg)
+            spoken = cls._pick_step_spoken(active_lang, step_obj, msg)
 
             q_map: Dict[str, Optional[str]] = {
                 "en": None, "hi": None, "hinglish": None, "mr": None, "bn": None, "ta": None
@@ -1481,6 +1502,9 @@ class IncidentEngine:
 
         if resolution_kind != "fact_corrected":
             state.confirmed_facts[f"detail_step_{state.current_step}_{uuid.uuid4().hex[:8]}"] = clean
+        detected_os = cls._extract_phone_os(clean)
+        if detected_os:
+            state.confirmed_facts["phone_os"] = detected_os
 
         # If user reports issue is now resolved ("Phone ghar par mil gaya"), transition warmly!
         if status_changed and state.incident_type == IncidentType.GENERAL_GUIDANCE:
@@ -1567,7 +1591,7 @@ class IncidentEngine:
         state: IncidentState,
         prefix_recorded: bool = False
     ) -> GuidanceResponse:
-        playbook = get_playbook(state.incident_type)
+        playbook = get_playbook(state.incident_type, phone_os=state.confirmed_facts.get("phone_os"))
         playbook_steps = playbook.ordered_steps if playbook else []
         idx = min(max(state.current_step, 1), len(playbook_steps)) - 1 if playbook_steps else 0
         current_step_obj = playbook_steps[idx] if playbook_steps else None
@@ -1600,7 +1624,7 @@ class IncidentEngine:
                 "ta": base_ta,
             }
 
-        spoken = cls._pick_spoken_text(active_lang, msg)
+        spoken = cls._pick_step_spoken(active_lang, current_step_obj, msg)
 
         resp = GuidanceResponse(
             message=msg["en"],

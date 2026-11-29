@@ -152,7 +152,7 @@ export const PlaybookProgress: React.FC<PlaybookProgressProps> = ({
       {sources.length > 0 && (
         <div className="nirnay-card rounded-2xl p-5 md:p-6 shadow-sm border border-[#E6E4DF]">
           <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
-            Verified Statutory & Institutional Sources
+            Official Statutory & Institutional Sources
           </h4>
           <div className="space-y-3">
             {sources.map((s, idx) => (
@@ -168,7 +168,7 @@ export const PlaybookProgress: React.FC<PlaybookProgressProps> = ({
                     <ExternalLink className="w-3 h-3 text-gray-400" />
                   </a>
                   <span className="text-[10px] text-gray-500 font-mono shrink-0">
-                    Verified: {s.last_verified}
+                    Checked: {s.last_verified}
                   </span>
                 </div>
                 <p className="text-[11px] text-gray-600 mt-1">{s.description}</p>

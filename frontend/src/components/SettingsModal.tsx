@@ -44,18 +44,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     { key: "hinglish", label: "Hinglish" },
     { key: "en", label: "English" },
     { key: "hi", label: "हिन्दी (Hindi)" },
-    { key: "mr", label: "मराठी (Marathi)" },
-    { key: "bn", label: "বাংলা (Bengali)" },
-    { key: "ta", label: "தமிழ் (Tamil)" },
   ];
 
   const speechOptions = [
     { code: "hi-IN", label: "Hindi (hi-IN — also handles common Hinglish)" },
     { code: "en-IN", label: "English (India — en-IN)" },
-    { code: "mr-IN", label: "Marathi (mr-IN)" },
-    { code: "bn-IN", label: "Bengali (bn-IN)" },
-    { code: "ta-IN", label: "Tamil (ta-IN)" },
   ];
+
+  // Preserved regional UI & speech options (hidden until synced & reviewed):
+  // mr (Marathi), bn (Bengali), ta (Tamil)
 
   return (
     <div

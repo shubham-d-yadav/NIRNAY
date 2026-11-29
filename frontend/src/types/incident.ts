@@ -12,6 +12,9 @@ export interface PlaybookStep {
   instruction_mr?: string;
   instruction_bn?: string;
   instruction_ta?: string;
+  spoken?: string;
+  spoken_hi?: string;
+  spoken_hinglish?: string;
   description?: string;
   safety_warning?: string;
   safety_warning_hi?: string;
@@ -105,6 +108,8 @@ export interface GuidanceResponse {
   previous_questions?: string[];
   corrections?: Record<string, string>[];
   validation_passed?: boolean;
+  reviewed_by?: string | null;
+  guidance_status_label?: string;
   current_step: number;
   total_steps: number;
   current_step_data?: PlaybookStep;

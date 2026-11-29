@@ -144,6 +144,10 @@ class PlaybookStep(BaseModel):
     instruction_bn: Optional[str] = None
     instruction_ta: Optional[str] = None
 
+    spoken: Optional[str] = None
+    spoken_hi: Optional[str] = None
+    spoken_hinglish: Optional[str] = None
+
     safety_warning: Optional[str] = None
     safety_warning_hi: Optional[str] = None
     safety_warning_hinglish: Optional[str] = None
@@ -151,7 +155,7 @@ class PlaybookStep(BaseModel):
     safety_warning_bn: Optional[str] = None
     safety_warning_ta: Optional[str] = None
 
-    source_info: str = "Verified Government & Regulatory Source"
+    source_info: str = "Unreviewed guidance — official portal reference"
     stuck_alternative: str = "Contact relevant official department in person."
     stuck_alternative_hi: str = "संबंधित विभाग से व्यक्तिगत रूप से संपर्क करें।"
     stuck_alternative_hinglish: Optional[str] = None
@@ -246,6 +250,8 @@ class GuidanceResponse(BaseModel):
     pii_redacted: bool = False
     redacted_types: List[str] = Field(default_factory=list)
     understanding_source: str = "fallback"
+    reviewed_by: Optional[str] = None
+    guidance_status_label: str = "Unreviewed guidance"
 
     question: Optional[str] = None
     question_hi: Optional[str] = None

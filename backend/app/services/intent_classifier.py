@@ -135,7 +135,7 @@ class IntentClassificationService:
         info_markers = [
             "kya hai", "kya hota hai", "kaise kaam karta", "rule kya", "rules",
             "what is", "how does", "explain", "batao kya", "jankari", "information",
-            "rbi", "72 hour", "72 ghante", "ceir", "1930", "zero liability", "sanchar saathi",
+            "rbi", "ceir", "1930", "sanchar saathi",
             "क्या है", "कैसे काम", "जानकारी",
         ]
         is_explicit_question = any(

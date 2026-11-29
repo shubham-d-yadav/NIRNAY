@@ -220,6 +220,11 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
         aria-label={stepTitle}
         className="p-4 sm:p-6 rounded-2xl bg-white border border-[#E4DED3] shadow-xs space-y-4"
       >
+        {!incident.reviewed_by && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FDF6F0] border border-[#D97745]/30 text-[#9B4D20] text-xs font-medium">
+            <span>{incident.guidance_status_label || "Unreviewed guidance"}</span>
+          </div>
+        )}
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-xl sm:text-2xl font-semibold text-[#202522] leading-snug">
             {stepTitle}

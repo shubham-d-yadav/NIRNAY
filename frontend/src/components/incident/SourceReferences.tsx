@@ -14,7 +14,7 @@ export interface SourceReferencesProps {
  */
 export const SourceReferences: React.FC<SourceReferencesProps> = ({
   sources,
-  heading = "Verified Official Sources",
+  heading = "Official Sources",
 }) => {
   if (!sources || sources.length === 0) return null;
 

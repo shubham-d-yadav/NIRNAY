@@ -15,10 +15,9 @@ def test_demo1_financial_fraud_flow():
     assert res.requires_emergency_escalation is False
     assert res.requires_confirmation is True
     assert "authorized" in res.question.lower()
-    assert "72 hours" in res.message
-    assert "zero" in res.message.lower()
+    assert "1930" in res.message
+    assert "bank" in res.message.lower()
     assert res.total_steps == 4
-    assert len(res.source_references) >= 2
     assert any("cybercrime.gov.in" in s.url for s in res.source_references)
 
     # User confirms transaction was NOT authorized
