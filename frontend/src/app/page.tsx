@@ -760,6 +760,8 @@ export default function Home() {
       setResponseLang(savedResp && TRANSLATIONS[savedResp] ? savedResp : savedUi);
       setSpeechLang(savedSpeech || TRANSLATIONS[savedUi].speechCode);
     }
+    // Pre-warm backend silently so cloud free-tier instances wake up before user speaks
+    fetch("/api/v1/health").catch(() => {});
   }, []);
 
   // Sync browser TTS voices cleanly
@@ -1448,6 +1450,14 @@ export default function Home() {
       const errType = event?.error;
       if (errType === "not-allowed" || errType === "service-not-allowed") {
         setVoiceError(t.micPermissionError);
+        setShowTypeInput(true);
+      } else if (errType === "audio-capture") {
+        setVoiceError("Microphone detect nahi hua — mic device check karein ya neeche type karein.");
+        setShowTypeInput(true);
+      } else if (errType === "network") {
+        setVoiceError(
+          "Is window ya browser ki speech service connect nahi ho pa rahi (Chrome/Edge browser me kholein ya type karein)."
+        );
         setShowTypeInput(true);
       } else if (errType === "no-speech") {
         setVoiceError(null);
