@@ -103,6 +103,20 @@ def _build_steps_from_json(raw_steps: List[Dict[str, Any]], phone_os: Optional[s
     return result
 
 
+def _build_sources_from_json(
+    raw_sources: List[Dict[str, Any]],
+    phone_os: Optional[str] = None,
+) -> List[SourceReference]:
+    norm_os = (phone_os or "").strip().lower()
+    result: List[SourceReference] = []
+    for src in raw_sources:
+        branch = src.get("os_branch", "all")
+        if branch == "all" or (branch in ("android", "iphone") and branch == norm_os):
+            clean = {k: v for k, v in src.items() if k != "os_branch"}
+            result.append(SourceReference(**clean))
+    return result
+
+
 def _build_playbook_from_json(
     incident_type: IncidentType,
     json_key: str,
@@ -110,7 +124,7 @@ def _build_playbook_from_json(
 ) -> VerifiedPlaybook:
     raw = _CORE_DATA["playbooks"][json_key]
     steps = _build_steps_from_json(raw["steps"], phone_os=phone_os)
-    sources = [SourceReference(**s) for s in raw.get("sources", [])]
+    sources = _build_sources_from_json(raw.get("sources", []), phone_os=phone_os)
     reviewed_by = raw.get("reviewed_by", _CORE_REVIEWED_BY)
     return VerifiedPlaybook(
         incident_type=incident_type,

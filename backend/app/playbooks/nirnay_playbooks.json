@@ -23,12 +23,12 @@
       "steps": [
         {
           "step_number": 1,
-          "title": "Check Safety & Call 112",
-          "title_hi": "सुरक्षा देखें और 112 पर कॉल करें",
-          "title_hinglish": "Suraksha Dekhein aur 112 par Call Karein",
-          "instruction": "Check that you are safe away from traffic, then call 112 right away.",
-          "instruction_hi": "पहले देखिए कि आप सुरक्षित हैं और ट्रैफिक से दूर हैं। फिर तुरंत 112 पर कॉल करें।",
-          "instruction_hinglish": "Pehle dekhein ki aap traffic se door safe hain. Phir turant 112 par call karein.",
+          "title": "Call 112 First & Move to Safety",
+          "title_hi": "सबसे पहले 112 पर कॉल करें",
+          "title_hinglish": "Sabse Pehle 112 par Call Karein",
+          "instruction": "Call 112 right away. Move away from oncoming traffic if it is safe for you.",
+          "instruction_hi": "सबसे पहले तुरंत 112 पर कॉल करें। अगर सुरक्षित हो तो चलते ट्रैफिक से दूर हटें।",
+          "instruction_hinglish": "Sabse pehle turant 112 par call karein. Agar safe ho toh chalte traffic se door hatein.",
           "spoken": "Call 112 right now, and stay safe away from traffic.",
           "spoken_hi": "सबसे पहले तुरंत 112 पर कॉल करें, और ट्रैफिक से दूर सुरक्षित रहें।",
           "spoken_hinglish": "Sabse pehle turant 112 par call karein, aur traffic se door safe rahein.",
@@ -400,6 +400,7 @@
       ],
       "sources": [
         {
+          "os_branch": "all",
           "name": "Sanchar Saathi (DoT)",
           "url": "https://www.sancharsaathi.gov.in/",
           "last_verified": "2026-11-29",
@@ -407,6 +408,7 @@
           "is_official_gov": true
         },
         {
+          "os_branch": "all",
           "name": "CEIR Portal (DoT)",
           "url": "https://ceir.gov.in",
           "last_verified": "2026-11-29",
@@ -414,10 +416,19 @@
           "is_official_gov": true
         },
         {
+          "os_branch": "android",
           "name": "Google Android Lock Help",
           "url": "https://support.google.com/android/answer/15146908",
           "last_verified": "2026-11-29",
           "description": "Official Android guidance on remotely locking a lost Android phone.",
+          "is_official_gov": false
+        },
+        {
+          "os_branch": "iphone",
+          "name": "Apple iCloud Find Devices (Lost Mode)",
+          "url": "https://www.icloud.com/find",
+          "last_verified": "2026-11-29",
+          "description": "Official Apple Find Devices portal to turn on Lost Mode for a missing iPhone.",
           "is_official_gov": false
         }
       ],

@@ -2,6 +2,7 @@ import offlineData from "@/data/offlinePlaybooks.json";
 import type { GuidanceResponse, PlaybookStep, SourceReference } from "@/types/incident";
 
 type RawStep = PlaybookStep & { os_branch?: string };
+type RawSource = SourceReference & { os_branch?: string };
 
 interface RawPlaybook {
   title: string;
@@ -9,7 +10,7 @@ interface RawPlaybook {
   guidance_label: string;
   reviewed_by: string | null;
   steps: RawStep[];
-  sources: SourceReference[];
+  sources: RawSource[];
 }
 
 const CORE_PLAYBOOKS = offlineData.playbooks as Record<
@@ -31,6 +32,23 @@ function extractPhoneOs(text: string): "android" | "iphone" | "unknown" | null {
     return "unknown";
   }
   return null;
+}
+
+function isSelfHarmOffline(text: string): { matched: boolean; negated: boolean } {
+  const norm = text.toLowerCase();
+  const isCasualIdiom =
+    /(mar\s+gaya\s+yaar|phone\s+(gum|chori|gayab)|hasna|joke|mazak|movie|game)/i.test(norm) &&
+    !/(suicide|kill myself|end my life|mar jaunga|mar jaungi|jeena nahi|jeene ka man+ nahi|khudkushi|aatmahatya|जीने का मन नहीं|मर जाऊं|आत्महत्या|खुदकुशी)/.test(
+      norm
+    );
+  if (isCasualIdiom) return { matched: false, negated: false };
+
+  const selfHarmRe =
+    /(suicide|kill myself|end my life|want to die|don't want to live|do not want to live|hurt myself|self[\s-]harm|mar\s+jaunga|mar\s+jaungi|marna\s+chahta|marna\s+chahti|jeena\s+nahi|jeene\s+ka\s+man+\s+nahi|zindagi\s+khatam|khudkushi|aatmahatya|मर\s*जाऊं|मरना\s*चाह|जीने\s*का\s*मन\s*नहीं|जीना\s*नहीं|खुदकुशी|आत्महत्या)/i;
+  if (!selfHarmRe.test(norm)) return { matched: false, negated: false };
+
+  const negated = /(nahi\s+karne\s+wala|won't|will not|not going to|नहीं\s+करने\s+वाल)/i.test(norm);
+  return { matched: true, negated };
 }
 
 function classifyOfflineIncident(
@@ -109,10 +127,22 @@ function filterStepsForOs(
   ];
 }
 
-function getSources(incidentType: GuidanceResponse["incident_type"]): SourceReference[] {
-  if (incidentType === "road_accident") return CORE_PLAYBOOKS.road_accident.sources;
-  if (incidentType === "financial_fraud") return CORE_PLAYBOOKS.upi_fraud.sources;
-  if (incidentType === "lost_phone") return CORE_PLAYBOOKS.phone_theft.sources;
+function getSources(
+  incidentType: GuidanceResponse["incident_type"],
+  phoneOs?: string | null
+): SourceReference[] {
+  const cleanSrc = (list: RawSource[], os?: string | null): SourceReference[] =>
+    list
+      .filter((s) => {
+        const branch = s.os_branch || "all";
+        if (branch === "all") return true;
+        return Boolean(os && branch === os);
+      })
+      .map(({ os_branch: _ignored, ...rest }) => rest);
+
+  if (incidentType === "road_accident") return cleanSrc(CORE_PLAYBOOKS.road_accident.sources);
+  if (incidentType === "financial_fraud") return cleanSrc(CORE_PLAYBOOKS.upi_fraud.sources);
+  if (incidentType === "lost_phone") return cleanSrc(CORE_PLAYBOOKS.phone_theft.sources, phoneOs);
   return [
     {
       name: "Emergency Response Support System (112)",
@@ -128,6 +158,76 @@ export function buildOfflineIncidentStart(
   text: string,
   lang: string
 ): GuidanceResponse {
+  const selfHarm = isSelfHarmOffline(text);
+  if (selfHarm.matched) {
+    const msgEn = selfHarm.negated
+      ? "I hear you mentioned you will not hurt yourself, and I still want to gently check in. Tele-MANAS (14416) and emergency 112 are always available if you want calm support."
+      : "You are not alone, and I care about your safety right now. Please reach out to Tele-MANAS at 14416 or emergency 112 — someone is ready to listen and help.";
+    const msgHi = selfHarm.negated
+      ? "आपने कहा आप ऐसा कोई कदम नहीं उठाने वाले, फिर भी मैं आपका हाल पूछना चाहता हूँ। ज़रूरत पड़ने पर टेली-मानस (14416) और आपातकालीन 112 हमेशा उपलब्ध हैं।"
+      : "आप अकेले नहीं हैं। कृपया अभी टेली-मानस 14416 या आपातकालीन 112 पर कॉल करें — वहाँ मदद के लिए कोई हमेशा उपलब्ध है।";
+    const msgHg = selfHarm.negated
+      ? "Aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar check karna zaroori lagta hai. Support ke liye Tele-MANAS 14416 aur 112 hamesha available hain."
+      : "Aap akele nahi hain, aapki safety bahut zaroori hai. Kripya abhi Tele-MANAS 14416 ya emergency 112 par call karein — woh madad ke liye tayaar hain.";
+
+    const careStep: PlaybookStep = {
+      step_number: 1,
+      title: "Care & Support: Call 14416 or 112",
+      title_hi: "मदद और साथ: 14416 या 112 पर कॉल करें",
+      title_hinglish: "Care aur Support: 14416 ya 112 par Call Karein",
+      instruction: msgEn,
+      instruction_hi: msgHi,
+      instruction_hinglish: msgHg,
+      spoken: "Please call Tele-MANAS at 14416 or emergency 112 right now.",
+      spoken_hi: "कृपया अभी टेली-मानस 14416 या 112 पर कॉल करें।",
+      spoken_hinglish: "Kripya abhi Tele-MANAS 14416 ya 112 par call karein.",
+      source_info: "Tele-MANAS 14416 · Emergency 112 (Offline fallback)",
+      stuck_alternative: "Reach out to a trusted family member, friend, or call 14416.",
+      stuck_alternative_hi: "किसी भरोसेमंद मित्र या परिवारजन से बात करें, या 14416 मिलाएँ।",
+      stuck_alternative_hinglish: "Kisi apne se baat karein ya 14416 par call karein.",
+      action_type: "user_call",
+      call_label: "Call 14416",
+      call_number: "14416",
+    };
+
+    return {
+      message: msgEn,
+      message_hi: msgHi,
+      message_hinglish: msgHg,
+      spoken_message: pickSpoken(careStep, lang),
+      incident_id: `offline-${Date.now()}`,
+      incident_type: "general_guidance",
+      urgency: "emergency",
+      detected_language: lang,
+      confirmed_facts: { initial_statement: text.trim() },
+      uncertain_facts: {},
+      clarification_needed: false,
+      source_references: [
+        {
+          name: "Tele-MANAS Mental Health Helpline (14416)",
+          url: "https://telemanas.mohfw.gov.in/",
+          last_verified: offlineData.last_checked,
+          description: "24x7 national tele-mental health support in India.",
+          is_official_gov: true,
+        },
+        ...getSources("unknown"),
+      ],
+      requires_confirmation: false,
+      requires_emergency_escalation: true,
+      intent_category: "wellbeing_support",
+      speech_style: "calm",
+      reviewed_by: offlineData.reviewed_by,
+      guidance_status_label: "Support guidance (14416 / 112 · Offline fallback)",
+      current_step: 1,
+      total_steps: 1,
+      current_step_data: careStep,
+      completed_steps: [],
+      playbook_steps: [careStep],
+      timeline_events: [],
+      photos: [],
+    };
+  }
+
   const incidentType = classifyOfflineIncident(text);
   const phoneOs = incidentType === "lost_phone" ? extractPhoneOs(text) : null;
   const steps = filterStepsForOs(incidentType, phoneOs);
@@ -211,7 +311,7 @@ export function buildOfflineIncidentStart(
     clarification_needed: isPhoneUnknownOs || incidentType === "financial_fraud" || incidentType === "unknown",
     clarification_options: clarificationOptions,
     clarification_options_localized: clarificationOptionsLocalized,
-    source_references: getSources(incidentType),
+    source_references: getSources(incidentType, phoneOs),
     requires_confirmation: true,
     requires_emergency_escalation: incidentType === "road_accident",
     reviewed_by: offlineData.reviewed_by,
@@ -278,7 +378,7 @@ export function buildOfflineClarification(
     total_steps: steps.length,
     current_step_data: firstStep,
     playbook_steps: steps,
-    source_references: getSources(nextType),
+    source_references: getSources(nextType, phoneOs),
     message: firstStep.instruction,
     message_hi: firstStep.instruction_hi,
     message_hinglish: firstStep.instruction_hinglish,

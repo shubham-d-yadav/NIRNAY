@@ -11,6 +11,7 @@ import {
   Edit3,
   CheckCircle2,
   WifiOff,
+  Phone,
 } from "lucide-react";
 import {
   GuidanceResponse,
@@ -728,6 +729,7 @@ export default function Home() {
     useState<[number, number, number, number, number]>(ZERO_BANDS);
   const [voiceFallbackUsed, setVoiceFallbackUsed] = useState<boolean>(false);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const speakSeqRef = useRef<number>(0);
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const decayRafRef = useRef<number | null>(null);
   const lastBoundaryRef = useRef<number>(0);
@@ -844,6 +846,7 @@ export default function Home() {
   };
 
   const stopSpeaking = useCallback(() => {
+    speakSeqRef.current += 1;
     if (speakTimerRef.current) {
       clearTimeout(speakTimerRef.current);
       speakTimerRef.current = null;
@@ -1069,6 +1072,7 @@ export default function Home() {
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
 
+      window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utterance);
     },
     []
@@ -1085,8 +1089,17 @@ export default function Home() {
       }
 
       stopSpeaking();
+      const seq = speakSeqRef.current;
 
-      const performSpeak = async () => {
+      const performSpeak = async (activeSeq: number) => {
+        if (activeSeq !== speakSeqRef.current) return;
+
+        // Avoid failing /api/v1/voice/tts calls when already running in offline fallback mode
+        if (isOfflineIncident(incidentRef.current)) {
+          speakBrowserFallback(primaryText, alternatives);
+          return;
+        }
+
         const activeKey = responseLangRef.current;
         const gender = voiceGenderRef.current;
         const voiceByLangGender: Record<string, { female: string; male: string }> = {
@@ -1116,12 +1129,16 @@ export default function Home() {
             }),
           });
 
+          if (activeSeq !== speakSeqRef.current || controller.signal.aborted) return;
+
           if (!res.ok) {
             throw new Error(`Neural TTS unavailable (${res.status})`);
           }
 
           const blob = await res.blob();
-          if (controller.signal.aborted || blob.size === 0) return;
+          if (activeSeq !== speakSeqRef.current || controller.signal.aborted || blob.size === 0) {
+            return;
+          }
 
           const url = URL.createObjectURL(blob);
           neuralUrlRef.current = url;
@@ -1145,28 +1162,42 @@ export default function Home() {
           } catch {}
 
           audio.onplay = () => {
+            if (activeSeq !== speakSeqRef.current) {
+              try {
+                audio.pause();
+              } catch {}
+              return;
+            }
             lastBoundaryRef.current = performance.now();
             setIsSpeaking(true);
           };
           audio.onended = () => {
-            stopSpeaking();
+            if (activeSeq === speakSeqRef.current) {
+              stopSpeaking();
+            }
           };
           audio.onerror = () => {
+            if (activeSeq !== speakSeqRef.current || controller.signal.aborted) return;
             stopSpeaking();
             speakBrowserFallback(primaryText, alternatives);
           };
 
+          if (activeSeq !== speakSeqRef.current || controller.signal.aborted) return;
           await audio.play();
         } catch (err: any) {
-          if (err?.name === "AbortError") return;
+          if (err?.name === "AbortError" || activeSeq !== speakSeqRef.current || controller.signal.aborted) {
+            return;
+          }
           // Cleanly fall back to browser Web Speech when offline
           speakBrowserFallback(primaryText, alternatives);
         }
       };
 
       speakTimerRef.current = setTimeout(() => {
-        void performSpeak();
-      }, 50);
+        if (seq === speakSeqRef.current) {
+          void performSpeak(seq);
+        }
+      }, 120);
     },
     [stopSpeaking, speakBrowserFallback]
   );
@@ -1625,7 +1656,7 @@ export default function Home() {
 
   // Next Step (with offline fallback support)
   const handleNextStep = async () => {
-    if (!incident) return;
+    if (!incident || isLoadingRef.current) return;
     setIsLoading(true);
     stopSpeaking();
 
@@ -2311,6 +2342,26 @@ export default function Home() {
                 <p className="text-base text-[#202522] leading-relaxed">
                   {getStepText(incident.current_step_data, incident)}
                 </p>
+
+                {(incident.intent_category === "wellbeing_support" ||
+                  incident.current_step_data?.call_number === "14416") && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href="tel:14416"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Call 14416 · Tele-MANAS</span>
+                    </a>
+                    <a
+                      href="tel:112"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C83E3E] hover:bg-[#AA3232] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Call 112</span>
+                    </a>
+                  </div>
+                )}
 
                 {voiceFallbackUsed && (
                   <p className="text-xs text-[#737B78]">{t.voiceFallbackNote}</p>

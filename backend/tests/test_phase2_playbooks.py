@@ -101,6 +101,8 @@ def test_nirnay_playbooks_json_single_source_and_review_gate():
 def test_road_accident_good_samaritan_and_bleeding_merge():
     pb = get_playbook(IncidentType.ROAD_ACCIDENT)
     assert pb is not None
+    assert "112" in pb.ordered_steps[0].title
+    assert pb.ordered_steps[0].instruction.startswith("Call 112")
     assert pb.ordered_steps[0].spoken.startswith("Call 112")
     assert "112" in pb.ordered_steps[0].spoken_hi
 
@@ -144,12 +146,18 @@ def test_phone_theft_android_iphone_unknown_os_branches():
 
     assert any("android.com/lock" in s.instruction for s in android_pb.ordered_steps)
     assert not any("icloud.com/find" in s.instruction for s in android_pb.ordered_steps)
+    assert any("support.google.com/android" in src.url for src in android_pb.sources)
+    assert not any("icloud.com/find" in src.url for src in android_pb.sources)
 
     assert any("icloud.com/find" in s.instruction for s in iphone_pb.ordered_steps)
     assert not any("android.com/lock" in s.instruction for s in iphone_pb.ordered_steps)
+    assert any("icloud.com/find" in src.url for src in iphone_pb.sources)
+    assert not any("support.google.com/android" in src.url for src in iphone_pb.sources)
 
     assert not any("android.com/lock" in s.instruction for s in unknown_pb.ordered_steps)
     assert not any("icloud.com/find" in s.instruction for s in unknown_pb.ordered_steps)
+    assert not any("support.google.com/android" in src.url for src in unknown_pb.sources)
+    assert not any("icloud.com/find" in src.url for src in unknown_pb.sources)
     assert "customer care" in unknown_pb.ordered_steps[1].instruction.lower()
 
     initial = IncidentEngine.process_initial_statement("Mera phone chori ho gaya", preferred_language="hinglish")

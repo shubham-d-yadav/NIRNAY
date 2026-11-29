@@ -146,6 +146,9 @@ export const IncidentAssessmentCard: React.FC<IncidentAssessmentCardProps> = ({
   const confirmedEntries = Object.entries(incident.confirmed_facts || {}).filter(
     ([k, v]) =>
       k !== "initial_statement" &&
+      k !== "phone_os" &&
+      k !== "redacted_input" &&
+      !k.startsWith("_") &&
       String(v || "").trim().length > 0 &&
       String(v || "").trim() !== initialStatement
   );
