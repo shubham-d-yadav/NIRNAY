@@ -123,12 +123,41 @@ class IntentClassificationService:
             analysis.confidence = 0.90
             return analysis
 
-        # 7. Conversational greetings / identity / thanks (CHECK BEFORE info query so "how are you?" isn't treated as regulatory FAQ)
+        # 7. Conversational greetings / identity / thanks / idle chat / dismissals
+        #    (Check BEFORE emergency/info queries so everyday talk never gets trapped in 112!)
         if cls._is_greeting_or_casual(norm, text):
             analysis.intent = IntentCategory.GREETING_CASUAL
             analysis.incident_type = IncidentType.GENERAL_GUIDANCE
             analysis.urgency_level = UrgencyLevel.NORMAL
             analysis.confidence = 0.94
+            return analysis
+
+        # 7B. Dropped object ("मेरा फोन गिर गया पर टूटा नहीं", "glass gir gaya") without human hurt
+        if analysis.context_facets.get("who") == "object" and analysis.context_facets.get("situation") == "object_dropped":
+            analysis.intent = IntentCategory.RESOLVED_ISSUE if ("toota nahi" in norm or "टूटा नहीं" in text or "theek" in norm or "ठीक" in text) else IntentCategory.GREETING_CASUAL
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.NORMAL
+            analysis.emotional_tone = EmotionalTone.CALM
+            analysis.confidence = 0.90
+            return analysis
+
+        # 7C. Mild everyday discomfort ("सर दर्द", "हल्का बुखार", "नींद नहीं आ रही", "सर्दी") -> gentle self-care check, NOT 112 panic
+        mild_discomfort_kws = [
+            "sar dard", "sir dard", "headache", "halka bukhar", "bukhar", "fever", "sardi", "zukam", "khansi",
+            "pet dard", "stomach ache", "acidity", "neend nahi", "sleep", "body pain", "thakan",
+            "सर दर्द", "सिर दर्द", "बुखार", "सर्दी", "जुकाम", "खांसी", "पेट दर्द", "नींद नहीं", "थकान",
+        ]
+        severe_red_flags = [
+            "chest pain", "सीने में दर्द", "heart attack", "दिल का दौरा", "breathing", "सांस",
+            "unconscious", "बेहोश", "seizure", "poison", "ज़हर", "जहर", "khoon", "खून", "bleeding", "ambulance", "एम्बुलेंस", "accident", "दुर्घटना",
+        ]
+        if any(m in norm or m in text for m in mild_discomfort_kws) and not any(s in norm or s in text for s in severe_red_flags):
+            analysis.intent = IntentCategory.FRUSTRATION_OR_SADNESS
+            analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+            analysis.urgency_level = UrgencyLevel.NORMAL
+            analysis.emotional_tone = EmotionalTone.ANXIOUS if analysis.emotional_tone == EmotionalTone.NEUTRAL else analysis.emotional_tone
+            analysis.clarification_reason = "mild_health_discomfort"
+            analysis.confidence = 0.89
             return analysis
 
         # 8. General informational / civic / regulatory questions
@@ -164,9 +193,12 @@ class IntentClassificationService:
             "lagta hai", "sochta hoon", "sochti hoon", "sab bech", "bech baach",
             "विचार आता", "कभी कभी", "मन करता", "लगता है", "सोचता हूँ", "सोचती हूँ", "सब बेच",
         ]
-        is_fall_mention = any(
-            k in norm or k in text
-            for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar aa", "गिर गया", "गिर गई", "फिसल", "चक्कर आ")
+        is_fall_mention = (
+            analysis.context_facets.get("who") != "object"
+            and any(
+                k in norm or k in text
+                for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar aa", "गिर गया", "गिर गई", "फिसल", "चक्कर आ")
+            )
         )
         if (
             analysis.emotional_tone in (EmotionalTone.FRUSTRATED, EmotionalTone.SAD, EmotionalTone.ANXIOUS)
@@ -337,13 +369,17 @@ class IntentClassificationService:
             return False
 
         casual_phrases = [
-            "hello", "hi", "hey", "namaste", "namaskar", "good morning", "good evening",
+            "hello", "hi", "hey", "namaste", "namaskar", "good morning", "good evening", "good afternoon",
             "kaise ho", "kaisa hai", "kaisi ho", "how are you", "who are you",
-            "kya haal", "kasa aahes", "kasa aahe", "kashi aahes", "तू कसा", "कसा आहे", "तुझं नाव", "तुम्ही कोण", "तू कोण",
+            "kya haal", "kya chal raha", "kasa aahes", "kasa aahe", "kashi aahes", "तू कसा", "कसा आहे", "तुझं नाव", "तुम्ही कोण", "तू कोण",
             "kemon acho", "eppadi irukinga", "kaun ho",
             "tumhara naam", "what is your name", "thanks", "thank you", "shukriya", "dhanyawad",
             "ok", "okay", "theek hai", "fine", "good", "badhiya", "sab badhiya", "sab theek",
+            "kuch nahi", "bas aise hi", "aise hi", "bore ho raha", "bore ho rahi", "chhodo yaar", "chhodo", "rehne do",
+            "baat karni hai", "kuch poochna", "kuch puchna", "suno", "ek baat", "khana khaya", "kya kar rahe",
             "नमस्ते", "नमस्कार", "कैसे हो", "कसा आहेस", "धन्यवाद", "வணக்கம்", "হ্যালো", "নমস্কার",
+            "क्या चल रहा", "कुछ नहीं", "बस ऐसे ही", "ऐसे ही", "छोड़ो", "कोई बात नहीं", "ठीक है", "मैं ठीक हूँ",
+            "बात करनी है", "कुछ पूछना", "बोर हो रहा", "खाना खाया", "क्या कर रहे",
         ]
         return any(
             (re.search(rf"\b{re.escape(p)}\b", norm) if p.isascii() else (p in norm or p in raw))

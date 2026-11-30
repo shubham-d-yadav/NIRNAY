@@ -22,15 +22,13 @@ export interface NIRNAYVoiceOrbProps {
   isListening?: boolean;
   isSpeaking?: boolean;
   disabled?: boolean;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   ariaLabel?: string;
   onClick?: () => void;
 }
 
 /**
- * NIRNAYVoiceOrb — Uses the actual NIRNAY central symbol (Deep Teal 3D 'N',
- * 5 central waveform bars, Burnt Orange orbital swooshes) as the interactive
- * living voice assistant across all 7 real states.
+ * NIRNAYVoiceOrb — Tactile, crisp NIRNAY circle mic instrument without busy AI glows.
  */
 export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
   state,
@@ -44,8 +42,8 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
   onClick,
 }) => {
   const clampedLevel = Math.max(0, Math.min(1, audioLevel));
-  const orbPx = size === "lg" ? 136 : 96;
-  const markPx = size === "lg" ? 100 : 70;
+  const orbPx = size === "lg" ? 132 : size === "md" ? 84 : 60;
+  const markPx = size === "lg" ? 96 : size === "md" ? 62 : 44;
 
   // Drive the N symbol's 5 central waveform bars strictly from real mic/speech state
   const activeBands: [number, number, number, number, number] | undefined =
@@ -77,16 +75,16 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
 
   const surfaceClass =
     state === "error"
-      ? "bg-[#FDF0F0] border-[#C83E3E]"
+      ? "bg-[#FEF2F2] border-[#B91C1C]"
       : state === "completed"
-      ? "bg-[#EBF6F0] border-[#27845A]"
+      ? "bg-[#ECF6F1] border-[#1E744D]"
       : state === "speaking"
-      ? "bg-[#FFFFFF] border-[#D97745]"
+      ? "bg-white border-[#C85A2B] ring-4 ring-[#C85A2B]/15"
       : state === "listening"
-      ? "bg-[#FFFFFF] border-[#145B57]"
+      ? "bg-white border-[#0F4C4A] ring-4 ring-[#0F4C4A]/15"
       : state === "processing"
-      ? "bg-[#E6F0ED] border-[#145B57]/70"
-      : "bg-white border-[#E4DED3] hover:border-[#145B57]/55 hover:bg-[#E6F0ED]/35";
+      ? "bg-[#EAF1F0] border-[#0F4C4A]"
+      : "bg-white border-[#D6D3C9] hover:border-[#0F4C4A]";
 
   const defaultAriaLabel =
     ariaLabel ||
@@ -98,73 +96,28 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
       ? "Aapki baat samajh rahe hain."
       : "Bolne ke liye tap karein");
 
+  const badgeSize = size === "sm" ? "w-5 h-5" : "w-7 h-7";
+  const iconSize = size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5";
+
   return (
     <div className="relative inline-flex items-center justify-center">
-      {/* Expanding calm teal ring while listening */}
+      {/* Subtle listening pulse ring only while active */}
       {state === "listening" && isListening && (
         <span
           aria-hidden="true"
-          className="absolute rounded-full border-2 border-[#145B57]/40 nirnay-ring-listening pointer-events-none"
-          style={{ width: orbPx + 18, height: orbPx + 18 }}
-        />
-      )}
-
-      {/* Amplitude-reactive burnt-orange ring when mic picks up real voice */}
-      {state === "listening" && isListening && clampedLevel > 0.03 && (
-        <span
-          aria-hidden="true"
-          className="absolute rounded-full border-2 border-[#D97745]/75 pointer-events-none transition-transform duration-100"
-          style={{
-            width: orbPx + 6,
-            height: orbPx + 6,
-            transform: `scale(${1 + clampedLevel * 0.14})`,
-            opacity: 0.3 + clampedLevel * 0.65,
-          }}
-        />
-      )}
-
-      {/* Gentle inward pulse while processing */}
-      {state === "processing" && (
-        <span
-          aria-hidden="true"
-          className="absolute rounded-full border-2 border-[#145B57]/50 nirnay-ring-processing pointer-events-none"
-          style={{ width: orbPx + 16, height: orbPx + 16 }}
-        />
-      )}
-
-      {/* Warm accent halo during actual speech playback */}
-      {state === "speaking" && isSpeaking && (
-        <span
-          aria-hidden="true"
-          className="absolute rounded-full border-2 border-[#D97745]/55 pointer-events-none transition-transform duration-100"
-          style={{
-            width: orbPx + 10,
-            height: orbPx + 10,
-            transform: `scale(${1 + clampedLevel * 0.1})`,
-            opacity: 0.4 + clampedLevel * 0.55,
-          }}
-        />
-      )}
-
-      {/* Single subtle pulse on clarification */}
-      {state === "clarification" && (
-        <span
-          aria-hidden="true"
-          className="absolute rounded-full border-2 border-[#D97745]/60 nirnay-ring-clarify pointer-events-none"
+          className="absolute rounded-full border border-[#0F4C4A]/35 nirnay-ring-listening pointer-events-none"
           style={{ width: orbPx + 14, height: orbPx + 14 }}
         />
       )}
 
-      {/* Clickable NIRNAY Symbol Trigger (minimum 44x44 CSS px easily exceeded) */}
+      {/* Clickable NIRNAY Circle Mic Button */}
       <button
         type="button"
         onClick={onClick}
         disabled={disabled || state === "processing"}
         aria-label={defaultAriaLabel}
         aria-pressed={state === "listening" || state === "speaking"}
-        className={`relative z-10 rounded-full border-2 flex items-center justify-center transition-colors duration-200 shadow-xs cursor-pointer disabled:cursor-wait ${surfaceClass} ${
-          state === "idle" ? "nirnay-orb-idle" : ""
-        }`}
+        className={`relative z-10 rounded-full border-2 flex items-center justify-center transition-all duration-150 cursor-pointer disabled:cursor-wait shadow-xs ${surfaceClass}`}
         style={{
           width: orbPx,
           height: orbPx,
@@ -172,8 +125,6 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
             state === "listening" || state === "speaking"
               ? `scale(${dynamicScale.toFixed(3)})`
               : undefined,
-          transition:
-            "transform 90ms ease-out, background-color 200ms ease, border-color 200ms ease",
         }}
       >
         <NIRNAYMark
@@ -187,41 +138,41 @@ export const NIRNAYVoiceOrb: React.FC<NIRNAYVoiceOrbProps> = ({
           processingPulse={state === "processing"}
         />
 
-        {/* Non-color status & mic indicator badges */}
+        {/* Crisp corner indicator */}
         {state === "error" ? (
           <span
             aria-hidden="true"
-            className="absolute bottom-0.5 right-0.5 w-7 h-7 rounded-full bg-[#C83E3E] text-white flex items-center justify-center border-2 border-[#F7F5F0]"
+            className={`absolute -bottom-0.5 -right-0.5 ${badgeSize} rounded-full bg-[#B91C1C] text-white flex items-center justify-center border-2 border-[#F6F5F1]`}
           >
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className={iconSize} />
           </span>
         ) : state === "completed" ? (
           <span
             aria-hidden="true"
-            className="absolute bottom-0.5 right-0.5 w-7 h-7 rounded-full bg-[#27845A] text-white flex items-center justify-center border-2 border-[#F7F5F0]"
+            className={`absolute -bottom-0.5 -right-0.5 ${badgeSize} rounded-full bg-[#1E744D] text-white flex items-center justify-center border-2 border-[#F6F5F1]`}
           >
-            <Check className="w-4 h-4" />
+            <Check className={iconSize} />
           </span>
         ) : state === "listening" ? (
           <span
             aria-hidden="true"
-            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#D97745] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+            className={`absolute -bottom-0.5 -right-0.5 ${badgeSize} rounded-full bg-[#C85A2B] text-white flex items-center justify-center border-2 border-[#F6F5F1]`}
           >
-            <Square className="w-3.5 h-3.5 fill-current" />
+            <Square className={size === "sm" ? "w-2.5 h-2.5 fill-current" : "w-3 h-3 fill-current"} />
           </span>
         ) : state === "speaking" ? (
           <span
             aria-hidden="true"
-            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#D97745] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+            className={`absolute -bottom-0.5 -right-0.5 ${badgeSize} rounded-full bg-[#C85A2B] text-white flex items-center justify-center border-2 border-[#F6F5F1]`}
           >
-            <Volume2 className="w-4 h-4" />
+            <Volume2 className={iconSize} />
           </span>
         ) : (
           <span
             aria-hidden="true"
-            className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#145B57] text-white flex items-center justify-center border-2 border-[#F7F5F0] shadow-xs"
+            className={`absolute -bottom-0.5 -right-0.5 ${badgeSize} rounded-full bg-[#0F4C4A] text-white flex items-center justify-center border-2 border-[#F6F5F1]`}
           >
-            <Mic className="w-4 h-4" />
+            <Mic className={iconSize} />
           </span>
         )}
       </button>

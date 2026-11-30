@@ -52,7 +52,8 @@ OUTPUT STRICT JSON ONLY matching this exact schema:
   "facts": { "injured": null, "money_lost": null, "phone_os": null },
   "intent": "new_problem | answer | next | repeat | cant_do | correction | stop",
   "confidence": 0.0,
-  "reply": "short spoken reply (general and chat modes only)",
+  "reply": "short human reply matching user script (general and chat modes only)",
+  "spoken_reply": "same reply written in natural Devanagari Hindi if reply is Hindi/Hinglish (or English if English) so voice pronunciation stays natural",
   "question": "one follow-up question or empty"
 }
 """
@@ -200,10 +201,18 @@ class LLMUnderstandingService:
             any(k in lower or k in redacted_text for k in ("phone", "mobile", "फोन", "मोबाइल"))
             and any(k in lower or k in redacted_text for k in ("chori", "chheen", "stolen", "snatch", "gayab", "kho", "haravla", "चोरी", "छीन", "खो", "हरवला"))
         )
-        has_accident = any(
-            k in lower or k in redacted_text
-            for k in ("accident", "bike gir", "khoon", "bleeding", "injured", "ghayal", "takkar", "apghat", "दुर्घटना", "अपघात", "घायल")
-        ) and not any(p in lower for p in ("kal ", "yesterday", "ab woh theek", "ho gaya tha"))
+        # Object drop vs human fall distinction ("mera phone gir gaya par toota nahi" != bleeding injury)
+        object_words = ("phone", "mobile", "iphone", "glass", "cup", "laptop", "watch", "chashma", "फोन", "मोबाइल", "गिलास", "चश्मा")
+        is_object_drop = any(o in lower or o in redacted_text for o in object_words) and any(f in lower or f in redacted_text for f in ("gir", "गिर", "toot", "टूट"))
+
+        has_accident = (
+            any(
+                k in lower or k in redacted_text
+                for k in ("accident", "bike gir", "khoon", "bleeding", "injured", "ghayal", "takkar", "apghat", "दुर्घटना", "अपघात", "घायल")
+            )
+            and not any(p in lower for p in ("kal ", "yesterday", "ab woh theek", "ho gaya tha", "toota nahi", "टूटा नहीं", "chot nahi", "चोट नहीं"))
+            and not is_object_drop
+        )
 
         injured: Optional[bool] = None
         if any(k in lower for k in ("khoon", "bleeding", "ghayal", "injured", "chot", "hurt", "behosh")):
@@ -245,14 +254,27 @@ class LLMUnderstandingService:
                 confidence=0.88,
             )
 
-        if any(k in lower for k in ("joke", "mazaak", "namaste", "hello", "hi ", "kaise ho", "what can you do", "kaun ho")):
+        if is_object_drop:
+            return LLMUnderstanding(
+                mode="chat",
+                incident="none",
+                danger=False,
+                emotion="calm",
+                intent=intent,  # type: ignore[arg-type]
+                confidence=0.9,
+                reply="Chalo accha hai zyada nuksaan nahi hua! Ek baar screen, touch aur speaker check kar lijiye — agar sab chal raha hai toh koi tension nahi.",
+                spoken_reply="चलो अच्छा है ज़्यादा नुकसान नहीं हुआ! एक बार स्क्रीन, टच और स्पीकर चेक कर लीजिए — अगर सब चल रहा है तो कोई टेंशन नहीं।",
+            )
+
+        if any(k in lower or k in redacted_text for k in ("joke", "mazaak", "namaste", "hello", "hi ", "kaise ho", "what can you do", "kaun ho", "kya chal raha", "kuch nahi", "bas aise hi", "क्या चल रहा", "कुछ नहीं", "बस ऐसे ही", "छोड़ो")):
             return LLMUnderstanding(
                 mode="chat",
                 incident="none",
                 emotion="joking" if "joke" in lower else "calm",
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.88,
-                reply="Namaste! Main NIRNAY hoon — koi bhi tension ya uljhan ho toh shanti se bataiye.",
+                reply="Namaste! Main NIRNAY hoon — sab badhiya hai, bas aapse baat karne ke liye ready hoon. Batayein aaj kya chal raha hai?",
+                spoken_reply="नमस्ते! मैं निर्णय हूँ — सब बढ़िया है, बताइए आज क्या चल रहा है?",
             )
 
         if any(k in lower or k in redacted_text for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "गिर गया", "गिर गई", "फिसल")):
@@ -264,10 +286,11 @@ class LLMUnderstandingService:
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.88,
                 reply="Are, dhyaan rakhiye! Pehle aaram se baith jaiye. Kya aapko chot ya khoon aa raha hai, ya aap theek hain?",
+                spoken_reply="अरे, ध्यान रखिए! पहले थोड़ा संभलकर बैठ जाइए। क्या आपको चोट लगी है, या आप ठीक हैं?",
                 question="Kya aapko chot lagi hai ya aap theek hain?",
             )
 
-        if any(k in lower or k in redacted_text for k in ("dar lag", "akela", "bura lag", "udaas", "thak gaya", "डर लग", "अकेला", "उदास", "मन भारी")):
+        if any(k in lower or k in redacted_text for k in ("dar lag", "akela", "bura lag", "udaas", "thak gaya", "thak gayi", "pareshan", "neend nahi", "tension", "डर लग", "अकेला", "उदास", "मन भारी", "थक गया", "परेशान", "नींद नहीं")):
             return LLMUnderstanding(
                 mode="chat",
                 incident="none",
@@ -275,7 +298,8 @@ class LLMUnderstandingService:
                 emotion="worried",
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.86,
-                reply="Main samajh sakta hoon ki abhi man bhaari ya ghabraya hua lag raha hai. Ek gehri saans lijiye — aap jo feel kar rahe hain woh aaram se bata sakte hain.",
+                reply="Main samajh sakta hoon ki abhi man bhaari ya thaka hua lag raha hai. Ek gehri saans lijiye — aap bina kisi jhijhak ke apni baat bata sakte hain.",
+                spoken_reply="मैं समझ सकता हूँ कि अभी मन भारी या थका हुआ लग रहा है। एक गहरी सांस लीजिए — आप बिना किसी झिझक के अपनी बात बता सकते हैं।",
             )
 
         return LLMUnderstanding(
@@ -317,24 +341,35 @@ class LLMUnderstandingService:
         )
         user_payload = f"Session context: {context_summary}\nUser message: {redacted_text}"
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.LLM_MODEL}:generateContent"
         body = {
             "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": user_payload}]}],
             "generationConfig": {
-                "temperature": 0.1,
+                "temperature": 0.25,
                 "responseMimeType": "application/json",
             },
         }
 
+        candidate_models = []
+        for m in (settings.LLM_MODEL, "gemini-2.5-flash", "gemini-3.5-flash-lite"):
+            if m and m not in candidate_models:
+                candidate_models.append(m)
+
         try:
             async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
-                resp = await client.post(
-                    url,
-                    params={"key": settings.GEMINI_API_KEY},
-                    json=body,
-                )
-            if resp.status_code != 200:
+                resp = None
+                for model_id in candidate_models:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
+                    resp = await client.post(
+                        url,
+                        params={"key": settings.GEMINI_API_KEY},
+                        json=body,
+                    )
+                    if resp.status_code == 200:
+                        break
+                    if resp.status_code not in (400, 404):
+                        break
+            if resp is None or resp.status_code != 200:
                 return cls._keyword_fallback(redacted_text, safety, session_context), "fallback"
 
             raw_json = resp.json()

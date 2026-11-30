@@ -1,34 +1,34 @@
-/* NIRNAY Design Tokens — Official Brand System */
+/* NIRNAY Design Tokens — Grounded Civic Utility System */
 
 :root {
-  /* Approved Palette */
-  --color-primary: #145B57;
-  --color-primary-hover: #0F4744;
-  --color-primary-dark: #0A312F;
-  --color-background: #F7F5F0;
-  --color-text: #202522;
-  --color-accent: #D97745;
-  --color-accent-hover: #C26334;
-  --color-surface: #E6F0ED;
+  /* Grounded Stone & Forest Slate Palette */
+  --color-primary: #0F4C4A;
+  --color-primary-hover: #0B3A38;
+  --color-primary-dark: #072928;
+  --color-background: #F6F5F1;
+  --color-text: #161A19;
+  --color-accent: #C85A2B;
+  --color-accent-hover: #AD4B21;
+  --color-surface: #EAF1F0;
   --color-surface-card: #FFFFFF;
-  --color-muted: #737B78;
-  --color-border: #E4DED3;
-  --color-border-strong: #CCC4B6;
+  --color-muted: #5A625F;
+  --color-border: #E2DFD7;
+  --color-border-strong: #C9C4B8;
 
   /* Semantic Status */
-  --color-success: #27845A;
-  --color-success-bg: #EBF6F0;
-  --color-warning: #D99A2B;
-  --color-warning-bg: #FDF6E7;
-  --color-emergency: #C83E3E;
-  --color-emergency-bg: #FDF0F0;
+  --color-success: #1E744D;
+  --color-success-bg: #ECF6F1;
+  --color-warning: #B45309;
+  --color-warning-bg: #FEF7EC;
+  --color-emergency: #B91C1C;
+  --color-emergency-bg: #FEF2F2;
 
-  /* Radii & Restrained Elevation */
-  --radius-card: 16px;
-  --radius-button: 12px;
+  /* Crisp Architectural Radii & Minimal Elevation */
+  --radius-card: 12px;
+  --radius-button: 10px;
   --radius-pill: 9999px;
 
-  --shadow-card: 0 1px 2px rgba(32, 37, 34, 0.04);
-  --shadow-elevated: 0 4px 14px rgba(20, 91, 87, 0.08);
-  --focus-ring: 0 0 0 3px rgba(20, 91, 87, 0.35);
+  --shadow-card: 0 1px 1px rgba(22, 26, 25, 0.03);
+  --shadow-elevated: 0 4px 12px rgba(15, 76, 74, 0.08);
+  --focus-ring: 0 0 0 3px rgba(15, 76, 74, 0.28);
 }

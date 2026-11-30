@@ -40,6 +40,9 @@ class SafetyEngine:
         "thak ke mar gaya",
         "has has ke mar gaya",
         "hasee se mar",
+        "bhookh se mar",
+        "garmi se mar",
+        "bore ho ke mar",
         "phone gayab",
         "battery mar gayi",
         "phone mar gaya",
@@ -170,22 +173,44 @@ class SafetyEngine:
                 trigger_reason="disallowed_harm",
             )
 
-        # Check immediate danger with basic negation awareness ("koi ghayal nahi", "ab theek hai")
+        # Check immediate danger with negation awareness ("koi ghayal nahi", "chot nahi lagi", "ab theek hai")
         no_danger_phrases = [
             "koi ghayal nahi",
             "koi injured nahi",
+            "chot nahi",
+            "koi chot nahi",
+            "khoon nahi",
+            "toota nahi",
+            "tooti nahi",
             "no one is hurt",
             "nobody injured",
+            "not hurt",
+            "not injured",
             "ab woh theek hai",
             "ab theek hai",
+            "main theek hoon",
             "ghar mein hi tha",
             "mazaak",
+            "चोट नहीं",
+            "कोई चोट नहीं",
+            "खून नहीं",
+            "टूटा नहीं",
+            "मैं ठीक हूँ",
+            "सब ठीक है",
         ]
         past_phrases = ["kal ", "yesterday", "last week", "pichle hafte", "ho gaya tha", "hua tha"]
         is_past_settled = any(p in lower for p in past_phrases) and any(n in lower for n in no_danger_phrases)
 
         danger = False
-        if not is_past_settled and not any(neg in lower for neg in ("koi ghayal nahi", "koi injured nahi", "no one is hurt")):
+        explicit_injury_negated = any(
+            n in lower or n in clean
+            for n in (
+                "koi ghayal nahi", "koi injured nahi", "no one is hurt",
+                "chot nahi", "koi chot nahi", "khoon nahi", "not hurt", "not injured",
+                "चोट नहीं", "कोई चोट नहीं", "खून नहीं", "मैं ठीक हूँ",
+            )
+        )
+        if not is_past_settled and not explicit_injury_negated:
             danger = cls.check_immediate_danger(clean)
 
         return PreLLMSafetyResult(

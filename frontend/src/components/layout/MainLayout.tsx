@@ -23,12 +23,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     <div
       lang={htmlLang}
       data-script={scriptAttr}
-      className="min-h-screen bg-[#F7F5F0] text-[#202522] flex flex-col overflow-x-hidden"
+      className="min-h-screen bg-[#F6F5F1] text-[#161A19] flex flex-col overflow-x-hidden"
     >
       {header}
       <main
         id="main-content"
-        className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col"
+        className="flex-1 w-full max-w-2xl mx-auto px-3.5 sm:px-6 py-3.5 sm:py-6 flex flex-col"
       >
         {children}
       </main>

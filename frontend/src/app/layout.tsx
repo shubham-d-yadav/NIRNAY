@@ -54,7 +54,7 @@ export default function RootLayout({
       lang="en"
       className={`${notoSans.variable} ${notoDevanagari.variable} ${notoBengali.variable} ${notoTamil.variable}`}
     >
-      <body className="min-h-screen bg-[#F7F5F0] text-[#202522] antialiased selection:bg-[#E6F0ED] selection:text-[#145B57]">
+      <body className="min-h-screen bg-[#F6F5F1] text-[#161A19] antialiased selection:bg-[#EAF1F0] selection:text-[#0F4C4A]">
         {children}
       </body>
     </html>

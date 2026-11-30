@@ -119,6 +119,7 @@ class LLMUnderstanding(BaseModel):
     intent: Literal["new_problem", "answer", "next", "repeat", "cant_do", "correction", "stop"] = "new_problem"
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     reply: str = ""
+    spoken_reply: str = ""
     question: str = ""
 
 

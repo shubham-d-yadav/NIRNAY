@@ -152,11 +152,14 @@ class ContextUnderstandingService:
 
         resolved_markers = [
             "ab woh theek hai", "ab wo theek hai", "ab theek hai", "ab theek hoon",
+            "main theek hoon", "mein theek hoon", "sab theek hai", "koi dikkat nahi",
             "ab sab theek", "he is fine now", "she is fine now", "they are fine",
             "now fine", "all good now", "mil gaya", "mil gayi", "ghar mein hi tha",
             "ghar par hi tha", "pocket mein tha", "sort ho gaya", "solve ho gaya",
             "bach gaye", "wapas mil gaya", "wapas aa gaya", "ab koi dikkat nahi",
-            "अब ठीक है", "अब वह ठीक है", "मिल गया", "घर में ही था", "बच गए",
+            "kuch nahi hua", "toota nahi", "tooti nahi", "chal raha hai",
+            "अब ठीक है", "अब वह ठीक है", "मैं ठीक हूँ", "सब ठीक है", "मिल गया",
+            "घर में ही था", "बच गए", "कुछ नहीं हुआ", "टूटा नहीं", "सब बढ़िया",
         ]
         past_markers = [
             "kal ", "pichle hafte", "pichle mahine", "last week", "last month",
@@ -208,20 +211,28 @@ class ContextUnderstandingService:
 
         if any(k in norm or k in text for k in [
             "bekaar din", "bekar din", "bahut bekaar", "bahut bekar", "worst day", "terrible day",
-            "thak gaya", "thak gayi", "pareshan hoon", "frustrated", "fed up", "mood off",
+            "thak gaya", "thak gayi", "pareshan hoon", "bahut pareshan", "frustrated", "fed up", "mood off",
             "dimag kharab", "dimaag kharab", "udaas", "sad feel", "mann nahi", "tired of",
-            "bura lag raha", "akela lag raha", "akeli lag rahi", "mann bhaari", "rona aa",
-            "थक गया", "थक गई", "बेकार दिन", "उदास", "परेशान हूँ", "मूड ऑफ",
-            "बुरा लग रहा", "अकेला लग रहा", "अकेली लग रही", "मन भारी", "रोना आ",
+            "bura lag raha", "akela lag raha", "akeli lag rahi", "mann bhaari", "man bhaari", "rona aa",
+            "neend nahi", "exam ki tension", "padhai ki tension", "job ki tension", "paise ki dikkat",
+            "झगड़ा हो", "jhagda ho", "stress hai", "stressed", "overwhelmed",
+            "थक गया", "थक गई", "बेकार दिन", "उदास", "परेशान हूँ", "बहुत परेशान", "मूड ऑफ",
+            "बुरा लग रहा", "अकेला लग रहा", "अकेली लग रही", "मन भारी", "रोना आ", "नींद नहीं",
         ]):
-            return EmotionalTone.FRUSTRATED if any(f in norm or f in text for f in ["bekaar", "bekar", "frustrated", "dimag", "dimaag", "worst", "fed up", "बेकार", "परेशान"]) else EmotionalTone.SAD
+            return EmotionalTone.FRUSTRATED if any(f in norm or f in text for f in ["bekaar", "bekar", "frustrated", "dimag", "dimaag", "worst", "fed up", "jhagda", "बेकार", "परेशान", "झगड़ा"]) else EmotionalTone.SAD
 
         if any(k in norm or k in text for k in [
             "panic", "ghabra", "dar lag", "please help", "jaldi", "turant", "bachao",
             "blood", "bleeding", "injured", "behosh", "unconscious", "dard ho", "chot lag",
-            "खून", "घायल", "बचाओ", "दर्द हो", "चोट लग", "गिर गया", "गिर गई", "gir gaya", "gir gayi",
+            "खून", "घायल", "बचाओ", "दर्द हो", "चोट लग",
         ]):
             return EmotionalTone.DISTRESSED
+
+        # Only treat fall as DISTRESSED when it isn't obviously an object like "phone/glass gir gaya"
+        if any(k in norm or k in text for k in ["गिर गया", "गिर गई", "gir gaya", "gir gayi", "phisal", "slipped", "fell down"]):
+            object_words = ("phone", "mobile", "iphone", "glass", "cup", "plate", "laptop", "watch", "chashma", "bottle", "फोन", "मोबाइल", "गिलास", "चश्मा", "लैपटॉप")
+            if not any(o in norm or o in text for o in object_words):
+                return EmotionalTone.DISTRESSED
 
         if any(k in norm or k in text for k in [
             "tension", "samajh nahi", "confused", "scared", "worried", "dar hai", "chinta",
@@ -235,13 +246,18 @@ class ContextUnderstandingService:
     def extract_context_facets(cls, text: str, temporal: TemporalState, tone: EmotionalTone) -> Dict[str, str]:
         """Extracts who, when, why/cause, and emotion sentiment cleanly for context-aware replies."""
         norm = cls.normalize_text(text)
+        object_words = ("phone", "mobile", "iphone", "glass", "cup", "plate", "laptop", "watch", "chashma", "bottle", "फोन", "मोबाइल", "गिलास", "चश्मा", "लैपटॉप")
         who = "self"
-        if any(w in norm or w in text for w in ["dost", "friend", "bhai", "behen", "sister", "maa", "mother", "papa", "father", "kisi ", "someone", "दोस्त", "भाई", "बहन", "माँ", "पापा"]):
+        if any(o in norm or o in text for o in object_words) and any(k in norm or k in text for k in ["gir", "गिर", "toot", "टूट"]):
+            who = "object"
+        elif any(w in norm or w in text for w in ["dost", "friend", "bhai", "behen", "sister", "maa", "mother", "papa", "father", "kisi ", "someone", "दोस्त", "भाई", "बहन", "माँ", "पापा"]):
             who = "other_or_family"
 
         when = temporal.value
         why_or_situation = "general_expression"
-        if any(k in norm or k in text for k in ["gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar", "गिर गया", "गिर गई", "फिसल", "चक्कर"]):
+        if who == "object" and any(k in norm or k in text for k in ["gir", "गिर"]):
+            why_or_situation = "object_dropped"
+        elif any(k in norm or k in text for k in ["gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar", "गिर गया", "गिर गई", "फिसल", "चक्कर"]):
             why_or_situation = "fall_or_dizzy"
         elif any(k in norm or k in text for k in ["accident", "takkar", "अपघात", "दुर्घटना", "bleeding", "खून"]):
             why_or_situation = "accident_or_bleeding"

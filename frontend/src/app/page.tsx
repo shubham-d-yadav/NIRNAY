@@ -219,7 +219,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "Urgent",
     urgencyNormal: "Calm Guidance",
     sourcesHeading: "Official Sources",
-    voiceDetailHint: "NIRNAY symbol dabakar aur details bolein",
+    voiceDetailHint: "Bolkar detail jodein",
   },
   en: {
     key: "en",
@@ -310,7 +310,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "Urgent",
     urgencyNormal: "Calm Guidance",
     sourcesHeading: "Official Sources",
-    voiceDetailHint: "Tap the NIRNAY symbol to speak additional details",
+    voiceDetailHint: "Tap to speak detail",
   },
   hi: {
     key: "hi",
@@ -401,7 +401,7 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     urgencyUrgent: "तत्काल",
     urgencyNormal: "सामान्य मार्गदर्शन",
     sourcesHeading: "आधिकारिक स्रोत",
-    voiceDetailHint: "अधिक जानकारी बोलने के लिए NIRNAY चिह्न दबाएं",
+    voiceDetailHint: "बोलकर विवरण जोड़ें",
   },
   mr: {
     key: "mr",
@@ -815,18 +815,24 @@ export default function Home() {
   const neuralUrlRef = useRef<string | null>(null);
   const ttsAudioCtxRef = useRef<AudioContext | null>(null);
   const ttsAnalyserRef = useRef<AnalyserNode | null>(null);
+  const audioUnlockedRef = useRef<boolean>(false);
 
   const unlockMobileAudio = useCallback(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || audioUnlockedRef.current) return;
     try {
       if (!neuralAudioRef.current) {
         neuralAudioRef.current = new Audio();
       }
       const el = neuralAudioRef.current;
-      if (el.paused) {
-        el.src =
-          "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-        el.play().catch(() => {});
+      el.src =
+        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            audioUnlockedRef.current = true;
+          })
+          .catch(() => {});
       }
     } catch {}
   }, []);
@@ -1094,11 +1100,17 @@ export default function Home() {
         chosenLang = chosenVoice?.lang || "en-IN";
       } else if (activeKey === "hinglish") {
         const hiVoices = byPrefix("hi");
-        chosenVoice =
-          hiVoices.length > 0
-            ? pickNaturalVoice(hiVoices)
-            : pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
-        chosenLang = chosenVoice?.lang || "hi-IN";
+        if (hiVoices.length > 0 && alternatives?.hi) {
+          targetText = alternatives.hi;
+          chosenVoice = pickNaturalVoice(hiVoices);
+          chosenLang = chosenVoice?.lang || "hi-IN";
+        } else {
+          chosenVoice =
+            hiVoices.length > 0
+              ? pickNaturalVoice(hiVoices)
+              : pickNaturalVoice([...byPrefix("en-IN"), ...byPrefix("en")]);
+          chosenLang = chosenVoice?.lang || "hi-IN";
+        }
       } else if (activeKey === "hi") {
         const hiVoices = byPrefix("hi");
         if (hiVoices.length > 0) {
@@ -1205,6 +1217,13 @@ export default function Home() {
         const selectedVoiceId =
           voiceByLangGender[activeKey]?.[gender] || "hi-IN-SwaraNeural";
 
+        // Send Devanagari text for Hinglish neural speech so hi-IN voices pronounce naturally without English phonetics
+        const hasDevanagariAlt =
+          activeKey === "hinglish" &&
+          Boolean(alternatives?.hi && /[\u0900-\u097F]/.test(alternatives.hi));
+        const ttsPayloadText = hasDevanagariAlt ? alternatives!.hi! : primaryText;
+        const ttsPayloadLang = hasDevanagariAlt ? "hi" : activeKey;
+
         const controller = new AbortController();
         ttsAbortRef.current = controller;
 
@@ -1214,8 +1233,8 @@ export default function Home() {
             headers: { "Content-Type": "application/json" },
             signal: controller.signal,
             body: JSON.stringify({
-              text: primaryText,
-              language: activeKey,
+              text: ttsPayloadText,
+              language: ttsPayloadLang,
               speech_style: speechStyle || "calm",
               voice_id: selectedVoiceId,
             }),
@@ -1371,13 +1390,13 @@ export default function Home() {
     async (phrase: string) => {
       const clean = phrase.trim();
       if (!clean || isLoadingRef.current) return;
+      stopSpeaking();
       unlockMobileAudio();
       setIsLoading(true);
       setVoiceError(null);
       setInputText("");
       setIsEditingHeard(false);
       currentTranscriptRef.current = "";
-      stopSpeaking();
 
       const applyStartedData = (data: GuidanceResponse, offline: boolean) => {
         setIsOfflineMode(offline);
@@ -1420,17 +1439,31 @@ export default function Home() {
       };
 
       try {
-        const res = await fetch("/api/v1/incidents/start", {
-          method: "POST",
-          headers: sessionHeaders(true),
-          body: JSON.stringify({
-            text: clean,
-            preferred_language:
-              responseLangRef.current === "hinglish"
-                ? "hinglish"
-                : TRANSLATIONS[responseLangRef.current].speechCode,
-          }),
-        });
+        const postStart = async () => {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 20000);
+          try {
+            return await fetch("/api/v1/incidents/start", {
+              method: "POST",
+              headers: sessionHeaders(true),
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                text: clean,
+                preferred_language:
+                  responseLangRef.current === "hinglish"
+                    ? "hinglish"
+                    : TRANSLATIONS[responseLangRef.current].speechCode,
+              }),
+            });
+          } finally {
+            clearTimeout(tid);
+          }
+        };
+
+        let res = await postStart();
+        if (res.status >= 502 && res.status <= 504) {
+          res = await postStart();
+        }
 
         if (!res.ok) {
           const offlineResp = buildOfflineIncidentStart(clean, responseLangRef.current);
@@ -1603,7 +1636,16 @@ export default function Home() {
     }
   };
 
-  // Detect SpeechRecognition support once on mount & clean up on unmount (fresh instance per tap fixes Android Chrome mic lockups)
+  // Detect SpeechRecognition support once on mount & clean up on unmount (never abort on language change)
+  const micMsgsRef = useRef({
+    denied: t.micPermissionError,
+    unsupported: t.micUnsupportedError,
+  });
+  micMsgsRef.current = {
+    denied: t.micPermissionError,
+    unsupported: t.micUnsupportedError,
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const SpeechRec =
@@ -1611,7 +1653,7 @@ export default function Home() {
     if (!SpeechRec) {
       setSpeechSupported(false);
       setShowTypeInput(true);
-      setVoiceError(t.micUnsupportedError);
+      setVoiceError(micMsgsRef.current.unsupported);
       return;
     }
 
@@ -1622,7 +1664,7 @@ export default function Home() {
         .then((perm) => {
           if (perm.state === "denied") {
             setShowTypeInput(true);
-            setVoiceError(t.micPermissionError);
+            setVoiceError(micMsgsRef.current.denied);
           }
         })
         .catch(() => {});
@@ -1636,7 +1678,7 @@ export default function Home() {
         recognitionRef.current = null;
       }
     };
-  }, [t.micPermissionError, t.micUnsupportedError]);
+  }, []);
 
   const toggleListening = () => {
     setVoiceError(null);
@@ -1744,15 +1786,13 @@ export default function Home() {
       }
       const errType = event?.error;
       if (errType === "not-allowed" || errType === "service-not-allowed") {
-        setVoiceError(t.micPermissionError);
+        setVoiceError(micMsgsRef.current.denied);
         setShowTypeInput(true);
       } else if (errType === "audio-capture") {
-        setVoiceError("Mic kisi aur app me busy hai ya detect nahi hua — dobara tap karein ya type karein.");
+        setVoiceError("Mic kisi aur app me busy hai — neeche type karein ya retry karein.");
         setShowTypeInput(true);
       } else if (errType === "network") {
-        setVoiceError(
-          "Speech service abhi connect nahi ho pa rahi — neeche type karein ya Chrome me retry karein."
-        );
+        setVoiceError(null);
         setShowTypeInput(true);
       } else if (errType === "no-speech") {
         setVoiceError(null);
@@ -1760,7 +1800,6 @@ export default function Home() {
       } else if (errType === "language-not-supported") {
         recog.lang = "hi-IN";
       } else if (errType && errType !== "aborted") {
-        setVoiceError(t.micUnsupportedError);
         setShowTypeInput(true);
       }
     };
@@ -1771,7 +1810,6 @@ export default function Home() {
     } catch {
       recognitionRef.current = null;
       setIsListening(false);
-      setVoiceError(t.micPermissionError);
       setShowTypeInput(true);
     }
   };
@@ -2001,7 +2039,16 @@ export default function Home() {
   };
 
   const startCardFlow = (type: "accident" | "phone" | "fraud" | "other") => {
-    const prompts: Record<typeof type, Record<LangKey, string>> = {
+    if (type === "other") {
+      setScreen("home");
+      setVoiceError(null);
+      setShowTypeInput(true);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    const prompts: Record<"accident" | "phone" | "fraud", Record<LangKey, string>> = {
       accident: {
         en: "Road accident emergency",
         mr: "रस्त्यावर अपघात झाला आहे, तातडीने मदत हवी आहे",
@@ -2025,14 +2072,6 @@ export default function Home() {
         hinglish: "Mere account se paise cut gaye hain, fraud hua hai",
         bn: "আমার ব্যাংক অ্যাকাউন্ট থেকে অবৈধভাবে টাকা কেটে গেছে",
         ta: "என் வங்கிக் கணக்கிலிருந்து அனுமதியின்றி பணம் எடுக்கப்பட்டது",
-      },
-      other: {
-        en: "Need emergency guidance for unexpected situation",
-        mr: "मला तातडीची मदत आणि मार्गदर्शन हवे आहे",
-        hi: "मुझे किसी आपातकालीन स्थिति में मार्गदर्शन चाहिए",
-        hinglish: "Mujhe kisi emergency me turant guidance chahiye",
-        bn: "জরুরি পরিস্থিতিতে আমার সঠিক নির্দেশনা প্রয়োজন",
-        ta: "எனக்கு அவசர வழிகாட்டுதல் தேவை",
       },
     };
     handleStartIncident(prompts[type][responseLang] || prompts[type].en);
@@ -2218,12 +2257,12 @@ export default function Home() {
       {/* SCREEN 2: CONFIRM WHAT WAS HEARD & INCIDENT BEFORE STEPS       */}
       {/* ============================================================== */}
       {screen === "clarify" && incident && (
-        <div className="flex-1 flex flex-col justify-start gap-4">
-          {/* What was heard card with Edit */}
-          <div className="p-4 rounded-2xl bg-white border border-[#E4DED3] space-y-2.5">
+        <div className="flex-1 flex flex-col justify-start gap-3">
+          {/* Compact What was heard strip with Edit */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2DFD7] space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#737B78]">
-                {t.understoodLabel}
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#0F4C4A]">
+                {getIncidentHeaderTitle()}
               </span>
               {!isEditingHeard && (
                 <button
@@ -2234,9 +2273,9 @@ export default function Home() {
                     );
                     setIsEditingHeard(true);
                   }}
-                  className="text-xs font-semibold text-[#145B57] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#0F4C4A] hover:underline inline-flex items-center gap-1"
                 >
-                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Edit3 className="w-3 h-3" aria-hidden="true" />
                   <span>Edit</span>
                 </button>
               )}
@@ -2256,113 +2295,95 @@ export default function Home() {
                   value={heardDraftText}
                   onChange={(e) => setHeardDraftText(e.target.value)}
                   aria-label={t.editTranscript}
-                  className="flex-1 min-w-0 text-sm sm:text-base px-3 py-2 rounded-xl border border-[#E4DED3] bg-[#F7F5F0]/60 text-[#202522]"
+                  className="flex-1 min-w-0 text-sm px-2.5 py-1.5 rounded-lg border border-[#E2DFD7] bg-[#F6F5F1] text-[#161A19]"
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={!heardDraftText.trim() || isLoading}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#145B57] text-white text-xs sm:text-sm font-semibold shrink-0 disabled:opacity-50"
+                  className="min-h-[36px] px-3 py-1 rounded-lg bg-[#0F4C4A] text-white text-xs font-semibold shrink-0 disabled:opacity-50"
                 >
                   Update
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsEditingHeard(false)}
-                  className="text-xs text-[#737B78] hover:text-[#202522] shrink-0"
+                  className="text-xs text-[#5A625F] hover:text-[#161A19] shrink-0"
                 >
                   Cancel
                 </button>
               </form>
             ) : (
-              <p className="text-base font-medium text-[#202522] break-words">
+              <p className="text-sm sm:text-base font-medium text-[#161A19] break-words">
                 &ldquo;{String(incident.confirmed_facts?.initial_statement || heardDraftText)}&rdquo;
               </p>
             )}
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F0ED] text-[#145B57] text-xs font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{getIncidentHeaderTitle()}</span>
-              </span>
-              {!incident.reviewed_by && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FDF6F0] border border-[#D97745]/30 text-[#9B4D20] text-xs font-medium">
-                  {incident.guidance_status_label || "Unreviewed guidance"}
-                </span>
-              )}
-            </div>
           </div>
 
           {/* Clarification options OR Confirm Detected Incident CTA */}
           {getClarificationOptions().length > 0 && incident.clarification_needed ? (
-            <div className="space-y-3">
-              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E4DED3] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#145B57] uppercase tracking-wide">
+            <div className="rounded-xl bg-white border border-[#E2DFD7] overflow-hidden">
+              <div className="p-4 border-b border-[#ECEAE3] flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-semibold text-[#5A625F] uppercase tracking-wide block">
                     {t.clarifySubtitle}
                   </span>
-                  {isSpeaking ? (
-                    <button
-                      type="button"
-                      onClick={stopSpeaking}
-                      className="min-h-[36px] px-2.5 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1"
-                    >
-                      <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t.speakingLabel}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        speak(
-                          incident.spoken_message || getClarifyQuestion(incident),
-                          {
-                            hi: incident.question_hi,
-                            hinglish: incident.question_hinglish,
-                            en: incident.question,
-                          },
-                          incident.speech_style || "calm"
-                        )
-                      }
-                      className="min-h-[40px] min-w-[40px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors inline-flex items-center justify-center"
-                      aria-label={t.repeat}
-                    >
-                      <Volume2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  )}
+                  <h2 className="text-lg sm:text-xl font-semibold text-[#161A19] leading-snug">
+                    {getClarifyQuestion(incident)}
+                  </h2>
                 </div>
-
-                <h2 className="text-xl font-semibold text-[#202522] leading-snug">
-                  {getClarifyQuestion(incident)}
-                </h2>
+                {isSpeaking ? (
+                  <button
+                    type="button"
+                    onClick={stopSpeaking}
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#FEF7EC] border border-[#C85A2B]/35 text-[#C85A2B] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                  >
+                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.speakingLabel}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speak(
+                        incident.spoken_message || getClarifyQuestion(incident),
+                        {
+                          hi: incident.question_hi,
+                          hinglish: incident.question_hinglish,
+                          en: incident.question,
+                        },
+                        incident.speech_style || "calm"
+                      )
+                    }
+                    className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-[#EAF1F0] text-[#0F4C4A] hover:bg-[#0F4C4A] hover:text-white transition-colors inline-flex items-center justify-center shrink-0"
+                    aria-label={t.repeat}
+                  >
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#737B78] block">
-                  {t.tapToConfirm}
-                </span>
-                <div className="flex flex-col gap-2">
-                  {getClarificationOptions().map((opt, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleAnswerClarification(opt)}
-                      disabled={isLoading}
-                      className="w-full min-h-[48px] p-3.5 rounded-2xl border border-[#E4DED3] bg-white hover:bg-[#E6F0ED]/50 hover:border-[#145B57] text-left text-base font-semibold text-[#202522] transition-colors flex items-center justify-between group"
-                    >
-                      <span>{opt}</span>
-                      <ChevronRight
-                        className="w-4 h-4 text-[#737B78] group-hover:text-[#145B57] shrink-0"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ))}
-                </div>
+              <div className="divide-y divide-[#ECEAE3]">
+                {getClarificationOptions().map((opt, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handleAnswerClarification(opt)}
+                    disabled={isLoading}
+                    className="w-full min-h-[48px] px-4 py-3 hover:bg-[#F6F5F1] text-left text-sm sm:text-base font-medium text-[#161A19] transition-colors flex items-center justify-between gap-2 group"
+                  >
+                    <span>{opt}</span>
+                    <ChevronRight
+                      className="w-4 h-4 text-[#8E9592] group-hover:text-[#0F4C4A] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
-            <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E4DED3] space-y-3">
-              <p className="text-sm sm:text-base text-[#202522] font-medium leading-snug">
+            <div className="p-4 rounded-xl bg-white border border-[#E2DFD7] space-y-3">
+              <p className="text-sm sm:text-base text-[#161A19] font-medium leading-snug">
                 {interfaceLang === "hi"
                   ? `क्या यह "${getIncidentHeaderTitle()}" है? पुष्टि करके अगले कदम देखें।`
                   : interfaceLang === "en"
@@ -2374,7 +2395,7 @@ export default function Home() {
                 type="button"
                 onClick={handleConfirmDetectedIncident}
                 disabled={isLoading}
-                className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-sm sm:text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
@@ -2387,8 +2408,8 @@ export default function Home() {
                 <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <span className="text-xs text-[#737B78]">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+                <span className="text-xs text-[#5A625F]">
                   {interfaceLang === "en" ? "Wrong category?" : "Galat category?"}
                 </span>
                 {(
@@ -2402,7 +2423,7 @@ export default function Home() {
                     key={alt.key}
                     type="button"
                     onClick={() => startCardFlow(alt.key)}
-                    className="text-xs font-semibold text-[#145B57] hover:underline px-2 py-1 rounded-lg bg-[#F7F5F0]"
+                    className="text-xs font-semibold text-[#0F4C4A] hover:underline px-2 py-1 rounded-md bg-[#F6F5F1]"
                   >
                     {alt.label}
                   </button>
@@ -2411,62 +2432,100 @@ export default function Home() {
             </div>
           )}
 
-          <div className="pt-3 border-t border-[#E4DED3] flex flex-col items-center gap-2">
-            <NIRNAYVoiceOrb
-              state={currentOrbState}
-              audioLevel={orbAudioLevel}
-              bandLevels={orbBandLevels}
-              isListening={isListening}
-              isSpeaking={isSpeaking}
-              disabled={isLoading}
-              size="md"
-              onClick={toggleListening}
-            />
-            <VoiceStatus
-              orbState={currentOrbState}
-              statusLabel={orbStatusLabel}
-              transcript={inputText}
-              onChangeTranscript={setInputText}
-              onSubmitTranscript={handleAnswerClarification}
-              errorMessage={voiceError}
-              onRetryMic={toggleListening}
-              onOpenTextFallback={() => {
-                setVoiceError(null);
-                setShowTypeInput(true);
-              }}
-              showTranscriptEditor={isListening || Boolean(inputText)}
-              isLoading={isLoading}
-              labels={{
-                editTranscript: t.editTranscript,
-                sendTranscript: t.sendTranscript,
-                retryMic: t.retryMic,
-                typeInstead: t.typeInstead,
-                autoProceedHint: t.autoProceedHint,
-                transcriptPlaceholder: t.transcriptPlaceholder,
-              }}
-            />
+          {/* Sleek Compact Voice / Text Reply Bar */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2DFD7] space-y-2">
+            <div className="flex items-center gap-3">
+              <NIRNAYVoiceOrb
+                state={currentOrbState}
+                audioLevel={orbAudioLevel}
+                bandLevels={orbBandLevels}
+                isListening={isListening}
+                isSpeaking={isSpeaking}
+                disabled={isLoading}
+                size="sm"
+                onClick={toggleListening}
+              />
+              <span className="text-xs sm:text-sm font-medium text-[#5A625F] flex-1 min-w-0 truncate">
+                {orbStatusLabel || t.tapToSpeak}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceError(null);
+                  setShowTypeInput((v) => !v);
+                }}
+                className="text-xs font-semibold text-[#0F4C4A] hover:underline shrink-0"
+              >
+                {t.typeInstead}
+              </button>
+            </div>
+            {(isListening || showTypeInput || Boolean(inputText) || Boolean(voiceError)) && (
+              <VoiceStatus
+                orbState={currentOrbState}
+                statusLabel=""
+                transcript={inputText}
+                onChangeTranscript={setInputText}
+                onSubmitTranscript={handleAnswerClarification}
+                errorMessage={voiceError}
+                onRetryMic={toggleListening}
+                onOpenTextFallback={() => {
+                  setVoiceError(null);
+                  setShowTypeInput(true);
+                }}
+                showTranscriptEditor={isListening || showTypeInput || Boolean(inputText)}
+                isLoading={isLoading}
+                labels={{
+                  editTranscript: t.editTranscript,
+                  sendTranscript: t.sendTranscript,
+                  retryMic: t.retryMic,
+                  typeInstead: t.typeInstead,
+                  autoProceedHint: t.autoProceedHint,
+                  transcriptPlaceholder: t.transcriptPlaceholder,
+                }}
+              />
+            )}
           </div>
         </div>
       )}
 
       {/* ============================================================== */}
-      {/* SCREEN 3A: CALM GENERAL RESPONSE                               */}
+      {/* SCREEN 3A: CALM GENERAL / CONVERSATIONAL RESPONSE              */}
       {/* ============================================================== */}
       {screen === "guidance" &&
         incident &&
         incident.incident_type === "general_guidance" && (
-          <div className="flex-1 flex flex-col justify-between gap-6">
-            <div className="space-y-5">
-              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#E4DED3] space-y-3">
+          <div className="flex-1 flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              {/* Compact Spoken Quote Strip */}
+              {Boolean(incident.confirmed_facts?.initial_statement) && (
+                <div className="px-3.5 py-2 rounded-xl bg-white/80 border border-[#E2DFD7] flex items-center justify-between gap-2 text-xs text-[#5A625F]">
+                  <span className="truncate">
+                    &ldquo;{String(incident.confirmed_facts.initial_statement)}&rdquo;
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScreen("home");
+                      setShowTypeInput(true);
+                      setInputText(String(incident.confirmed_facts.initial_statement || ""));
+                    }}
+                    className="font-semibold text-[#0F4C4A] hover:underline shrink-0"
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              <div className="p-4 sm:p-5 rounded-xl bg-white border border-[#E2DFD7] space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-xl font-semibold text-[#145B57]">
+                  <h2 className="text-lg sm:text-xl font-semibold text-[#0F4C4A] leading-snug">
                     {getStepTitle(incident.current_step_data)}
                   </h2>
                   {isSpeaking ? (
                     <button
                       type="button"
                       onClick={stopSpeaking}
-                      className="min-h-[40px] px-3 py-1 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                      className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#FEF7EC] border border-[#C85A2B]/35 text-[#C85A2B] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                     >
                       <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t.speakingLabel}</span>
@@ -2480,7 +2539,7 @@ export default function Home() {
                           getStepSpeechAlternatives(incident.current_step_data, incident)
                         )
                       }
-                      className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors shrink-0 inline-flex items-center justify-center"
+                      className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-[#EAF1F0] text-[#0F4C4A] hover:bg-[#0F4C4A] hover:text-white transition-colors shrink-0 inline-flex items-center justify-center"
                       aria-label={t.repeat}
                     >
                       <Volume2 className="w-4 h-4" aria-hidden="true" />
@@ -2488,7 +2547,7 @@ export default function Home() {
                   )}
                 </div>
 
-                <p className="text-base text-[#202522] leading-relaxed">
+                <p className="text-[15px] sm:text-base text-[#161A19] leading-relaxed">
                   {getStepText(incident.current_step_data, incident)}
                 </p>
 
@@ -2497,14 +2556,14 @@ export default function Home() {
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <a
                       href="tel:14416"
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Call 14416 · Tele-MANAS</span>
                     </a>
                     <a
                       href="tel:112"
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C83E3E] hover:bg-[#AA3232] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Call 112</span>
@@ -2513,63 +2572,57 @@ export default function Home() {
                 )}
 
                 {voiceFallbackUsed && (
-                  <p className="text-xs text-[#737B78]">{t.voiceFallbackNote}</p>
+                  <p className="text-xs text-[#5A625F]">{t.voiceFallbackNote}</p>
                 )}
-              </div>
-
-              <div className="flex flex-col items-center gap-3 pt-1">
-                <NIRNAYVoiceOrb
-                  state={currentOrbState}
-                  audioLevel={orbAudioLevel}
-                  bandLevels={orbBandLevels}
-                  isListening={isListening}
-                  isSpeaking={isSpeaking}
-                  disabled={isLoading}
-                  size="md"
-                  onClick={toggleListening}
-                />
-                <p className="text-sm text-[#737B78] text-center">{t.casualPrompt}</p>
-                <VoiceStatus
-                  orbState={currentOrbState}
-                  statusLabel={orbStatusLabel}
-                  transcript={inputText}
-                  onChangeTranscript={setInputText}
-                  onSubmitTranscript={handleStartIncident}
-                  errorMessage={voiceError}
-                  onRetryMic={toggleListening}
-                  onOpenTextFallback={() => {
-                    setVoiceError(null);
-                    setShowTypeInput(true);
-                  }}
-                  showTranscriptEditor={isListening || showTypeInput || Boolean(inputText)}
-                  isLoading={isLoading}
-                  labels={{
-                    editTranscript: t.editTranscript,
-                    sendTranscript: t.sendTranscript,
-                    retryMic: t.retryMic,
-                    typeInstead: t.typeInstead,
-                    autoProceedHint: t.autoProceedHint,
-                    transcriptPlaceholder: t.transcriptPlaceholder,
-                  }}
-                />
               </div>
             </div>
 
-            <QuickIncidentGrid
-              labels={{
-                cardsTitle: t.cardsTitle,
-                accidentTitle: t.accidentTitle,
-                accidentDesc: t.accidentDesc,
-                phoneTitle: t.phoneTitle,
-                phoneDesc: t.phoneDesc,
-                upiTitle: t.upiTitle,
-                upiDesc: t.upiDesc,
-                otherTitle: t.otherTitle,
-                otherDesc: t.otherDesc,
-              }}
-              disabled={isLoading}
-              onSelect={startCardFlow}
-            />
+            {/* Clean Continue Talking Composer */}
+            <div className="pt-2 border-t border-[#E2DFD7] flex flex-col items-center gap-2.5">
+              <NIRNAYVoiceOrb
+                state={currentOrbState}
+                audioLevel={orbAudioLevel}
+                bandLevels={orbBandLevels}
+                isListening={isListening}
+                isSpeaking={isSpeaking}
+                disabled={isLoading}
+                size="md"
+                onClick={toggleListening}
+              />
+              <VoiceStatus
+                orbState={currentOrbState}
+                statusLabel={orbStatusLabel}
+                transcript={inputText}
+                onChangeTranscript={setInputText}
+                onSubmitTranscript={handleStartIncident}
+                errorMessage={voiceError}
+                onRetryMic={toggleListening}
+                onOpenTextFallback={() => {
+                  setVoiceError(null);
+                  setShowTypeInput(true);
+                }}
+                showTranscriptEditor={isListening || showTypeInput || Boolean(inputText)}
+                isLoading={isLoading}
+                labels={{
+                  editTranscript: t.editTranscript,
+                  sendTranscript: t.sendTranscript,
+                  retryMic: t.retryMic,
+                  typeInstead: t.typeInstead,
+                  autoProceedHint: t.autoProceedHint,
+                  transcriptPlaceholder: t.transcriptPlaceholder,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceError(null);
+                  setShowTypeInput((v) => !v);
+                }}
+                className="text-xs font-semibold text-[#5A625F] hover:text-[#0F4C4A] underline underline-offset-4"
+              >
+                {t.typeInstead}
+              </button>
+            </div>
           </div>
         )}
 

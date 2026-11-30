@@ -75,3 +75,56 @@ def test_natural_neural_tts_prosody_has_zero_pitch_warp_and_clean_pronunciation(
     cleaned_hi = EdgeNeuralTTSProvider._clean_text_for_tts("NIRNAY — 112 पर कॉल करें", language_key="hi")
     assert "निर्णय" in cleaned_hi
     assert "112" in cleaned_hi
+
+    # Roman Hinglish fed to hi-IN voice normalizes common Hindi words to Devanagari (no English phonetics)
+    cleaned_hinglish = EdgeNeuralTTSProvider._clean_text_for_tts(
+        "Kya aapko chot lagi hai ya aap theek hain? cybercrime.gov.in par report karein.",
+        language_key="hinglish",
+    )
+    assert "क्या" in cleaned_hinglish
+    assert "आपको" in cleaned_hinglish
+    assert "ठीक" in cleaned_hinglish
+    assert "साइबर क्राइम" in cleaned_hinglish
+
+
+def test_everyday_conversation_object_drop_and_mild_ailment_do_not_spam_112():
+    # 1. Dropped phone without theft/damage != human fall / 112
+    phone_drop = IncidentEngine.process_initial_statement(
+        "मेरा फोन गिर गया पर टूटा नहीं", preferred_language="hi-IN"
+    )
+    assert phone_drop.incident_type == IncidentType.GENERAL_GUIDANCE
+    assert phone_drop.requires_emergency_escalation is False
+    assert "112" not in phone_drop.spoken_message
+
+    # 2. Casual chat & dismissals never enter emergency checklists or push 112
+    for phrase in ["क्या चल रहा है आजकल", "कुछ नहीं बस ऐसे ही बात कर रहा हूँ", "छोड़ो यार"]:
+        res = IncidentEngine.process_initial_statement(phrase, preferred_language="hi-IN")
+        assert res.incident_type == IncidentType.GENERAL_GUIDANCE
+        assert res.clarification_needed is False
+        assert res.requires_emergency_escalation is False
+        assert "112" not in res.spoken_message
+
+    # 3. Mild fever/headache -> calm care, NOT 112 panic; severe chest pain -> 112 emergency
+    mild = IncidentEngine.process_initial_statement("हल्का बुखार और सर दर्द है", preferred_language="hi-IN")
+    assert mild.incident_type == IncidentType.GENERAL_GUIDANCE
+    assert mild.requires_emergency_escalation is False
+
+    severe = IncidentEngine.process_initial_statement("सीने में तेज दर्द और सांस नहीं आ रही", preferred_language="hi-IN")
+    assert severe.incident_type == IncidentType.MEDICAL_EMERGENCY
+    assert severe.requires_emergency_escalation is True
+
+    # 4. Minor fall hurt check ("Halki chot / dard hai") stays calm care without 112 panic
+    fall = IncidentEngine.process_initial_statement("मैं गिर गया हूँ", preferred_language="hi-IN")
+    fall_state = IncidentState(
+        incident_id="test-fall-minor",
+        incident_type=fall.incident_type,
+        urgency=fall.urgency,
+        preferred_language="hi-IN",
+        detected_language=fall.detected_language,
+        original_transcript="मैं गिर गया हूँ",
+        current_step=1,
+    )
+    minor_res = IncidentEngine.handle_clarification(fall_state, "हल्की चोट / दर्द है")
+    assert minor_res.incident_type == IncidentType.GENERAL_GUIDANCE
+    assert minor_res.requires_emergency_escalation is False
+    assert "112" not in minor_res.spoken_message

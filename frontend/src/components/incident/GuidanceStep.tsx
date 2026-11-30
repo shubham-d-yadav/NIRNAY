@@ -121,53 +121,50 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
   };
 
   return (
-    <div className="w-full space-y-4">
-      {/* Immediate Danger Banner — Prioritized first without blocking questions */}
+    <div className="w-full space-y-3">
+      {/* Immediate Danger Banner — Prioritized ONLY on true physical/life emergency */}
       {isCriticalEmergency && (
         <div
           role="alert"
-          className="p-4 rounded-2xl bg-[#FDF0F0] border border-[#C83E3E]/40 space-y-2.5"
+          className="px-3.5 py-3 rounded-xl bg-[#FEF2F2] border border-[#B91C1C]/35 flex flex-wrap items-center justify-between gap-2.5"
         >
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-start gap-2 min-w-0 flex-1">
             <AlertOctagon
-              className="w-5 h-5 text-[#C83E3E] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-[#C83E3E] uppercase tracking-wide">
-                {labels.emergencyHeading}
-              </p>
-              <p className="text-base font-semibold text-[#202522] leading-snug">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#B91C1C] leading-snug">
                 {labels.emergencyPrompt}
               </p>
-              <p className="text-xs text-[#737B78] leading-snug">
+              <p className="text-[11px] text-[#5A625F] leading-snug">
                 {labels.emergencyDisclaimer}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <a
               href="tel:112"
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C83E3E] hover:bg-[#AA3232] text-white text-sm font-semibold transition-colors"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold transition-colors"
             >
-              <Phone className="w-4 h-4" aria-hidden="true" />
+              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{labels.dial112}</span>
             </a>
             {onOpenBriefing && (
               <button
                 type="button"
                 onClick={onOpenBriefing}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C83E3E]/30 bg-white hover:bg-[#FDF0F0] text-[#C83E3E] text-sm font-semibold transition-colors"
+                className="min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-[#B91C1C]/30 bg-white hover:bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold transition-colors"
               >
-                <span>{labels.callBriefing}</span>
+                {labels.callBriefing}
               </button>
             )}
           </div>
         </div>
       )}
 
-      {/* Incident Overview: Category, Urgency, Understood, Confirmed & Unconfirmed */}
+      {/* Compact Context Strip */}
       <IncidentAssessmentCard
         incident={incident}
         categoryLabel={categoryLabel}
@@ -182,71 +179,75 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
         }}
       />
 
-      {/* User-Controlled Progress Bar */}
-      {incident.total_steps > 1 && (
+      {/* Unified Primary Action Card */}
+      <section
+        aria-label={stepTitle}
+        className="p-4 sm:p-5 rounded-xl bg-white border border-[#E2DFD7] space-y-3.5"
+      >
+        {/* Integrated Progress & Direct Call Action */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            <span className="font-semibold text-[#145B57]">
-              {labels.stepWord} {incident.current_step} {labels.ofWord} {incident.total_steps}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              {incident.total_steps > 1 && (
+                <span className="font-semibold text-[#0F4C4A]">
+                  {labels.stepWord} {incident.current_step} {labels.ofWord} {incident.total_steps}
+                </span>
+              )}
+              {!incident.reviewed_by && (
+                <span className="text-[11px] text-[#5A625F]">
+                  · {incident.guidance_status_label || "Unreviewed guidance"}
+                </span>
+              )}
+            </div>
             {topCallAction && topCallAction.tel && (
               <a
                 href={`tel:${topCallAction.tel}`}
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border ${
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
                   isCriticalEmergency
-                    ? "bg-[#FDF0F0] text-[#C83E3E] border-[#C83E3E]/30"
-                    : "bg-[#E6F0ED] text-[#145B57] border-[#145B57]/25"
+                    ? "bg-[#FEF2F2] text-[#B91C1C] border-[#B91C1C]/30"
+                    : "bg-[#EAF1F0] text-[#0F4C4A] border-[#0F4C4A]/20"
                 }`}
               >
-                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <Phone className="w-3 h-3" aria-hidden="true" />
                 <span>{topCallAction.label}</span>
               </a>
             )}
           </div>
-          <div
-            className="w-full h-2 rounded-full bg-[#E6F0ED] overflow-hidden"
-            role="progressbar"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
+          {incident.total_steps > 1 && (
             <div
-              className="h-full bg-[#145B57] rounded-full transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+              className="w-full h-1.5 rounded-full bg-[#EAF1F0] overflow-hidden"
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="h-full bg-[#0F4C4A] rounded-full transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Current Recommended Action Card */}
-      <section
-        aria-label={stepTitle}
-        className="p-4 sm:p-6 rounded-2xl bg-white border border-[#E4DED3] shadow-xs space-y-4"
-      >
-        {!incident.reviewed_by && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FDF6F0] border border-[#D97745]/30 text-[#9B4D20] text-xs font-medium">
-            <span>{incident.guidance_status_label || "Unreviewed guidance"}</span>
-          </div>
-        )}
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl sm:text-2xl font-semibold text-[#202522] leading-snug">
+          <h2 className="text-lg sm:text-xl font-semibold text-[#161A19] leading-snug">
             {stepTitle}
           </h2>
           {isSpeaking ? (
             <button
               type="button"
               onClick={onStopSpeaking}
-              className="min-h-[40px] px-3 py-1.5 rounded-full bg-[#FDF6F0] border border-[#D97745]/40 text-[#D97745] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              className="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#FEF7EC] border border-[#C85A2B]/35 text-[#C85A2B] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
               aria-label="Stop speaking"
             >
-              <VolumeX className="w-4 h-4" aria-hidden="true" />
+              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{labels.speakingLabel}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onSpeakStep}
-              className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#E6F0ED] text-[#145B57] hover:bg-[#145B57] hover:text-white transition-colors shrink-0 inline-flex items-center justify-center"
+              className="min-h-[40px] min-w-[40px] p-2 rounded-lg bg-[#EAF1F0] text-[#0F4C4A] hover:bg-[#0F4C4A] hover:text-white transition-colors shrink-0 inline-flex items-center justify-center"
               aria-label={labels.repeat}
               title={labels.repeat}
             >
@@ -255,114 +256,56 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
           )}
         </div>
 
-        <p className="text-base text-[#202522] leading-relaxed">{stepText}</p>
+        <p className="text-[15px] sm:text-base text-[#161A19] leading-relaxed">{stepText}</p>
 
         {voiceFallbackUsed && (
-          <p className="text-xs text-[#737B78]">{labels.voiceFallbackNote}</p>
+          <p className="text-[11px] text-[#5A625F]">{labels.voiceFallbackNote}</p>
         )}
 
         {stepWarning && (
-          <div className="p-3.5 rounded-xl bg-[#FDF6E7] border border-[#D99A2B]/40 flex items-start gap-2.5">
+          <div className="px-3 py-2.5 rounded-lg bg-[#FEF7EC] border-l-2 border-[#B45309] flex items-start gap-2">
             <AlertTriangle
-              className="w-4 h-4 text-[#9A6914] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <p className="text-sm text-[#202522] leading-snug">{stepWarning}</p>
+            <p className="text-xs sm:text-sm text-[#161A19] leading-snug">{stepWarning}</p>
           </div>
         )}
 
         {followUpQuestion && (
-          <div className="p-3.5 rounded-xl bg-[#E6F0ED]/70 border border-[#145B57]/20 space-y-1">
-            <span className="text-xs font-semibold text-[#145B57] block">
+          <div className="px-3 py-2.5 rounded-lg bg-[#F6F5F1] border border-[#E2DFD7] space-y-0.5">
+            <span className="text-[11px] font-semibold text-[#0F4C4A] uppercase tracking-wide block">
               {labels.followUpLabel}
             </span>
-            <p className="text-sm sm:text-base font-medium text-[#202522]">
+            <p className="text-sm font-medium text-[#161A19]">
               {followUpQuestion}
             </p>
           </div>
         )}
       </section>
 
-      {/* Embedded NIRNAY Voice Control for Follow-Up Answers or Adding Details */}
-      <div className="p-4 rounded-2xl bg-white border border-[#E4DED3] flex flex-col sm:flex-row items-center gap-4">
-        <NIRNAYVoiceOrb
-          state={orbState}
-          audioLevel={orbAudioLevel}
-          bandLevels={orbBandLevels}
-          isListening={isListening}
-          isSpeaking={isSpeaking}
-          disabled={isLoading}
-          size="md"
-          onClick={onOrbClick}
-        />
-        <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
-          <p className="text-sm font-semibold text-[#202522]">
-            {isListening ? labels.listeningLabel : labels.voiceDetailHint}
-          </p>
-          {transcript && (
-            <p className="text-xs text-[#145B57] font-medium truncate">
-              &ldquo;{transcript}&rdquo;
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setShowDetailInput((v) => !v)}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#E4DED3] bg-[#F7F5F0] hover:bg-[#E6F0ED] text-[#202522] text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Edit3 className="w-3.5 h-3.5 text-[#145B57]" aria-hidden="true" />
-              <span>{labels.askDetails}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {showDetailInput && (
-        <form
-          onSubmit={handleDetailSubmit}
-          className="p-3 rounded-2xl bg-white border border-[#E4DED3] flex items-center gap-2"
-        >
-          <input
-            type="text"
-            value={detailText}
-            onChange={(e) => setDetailText(e.target.value)}
-            placeholder="Vehicle number, bank name, exact time, location..."
-            aria-label="Additional incident detail"
-            className="flex-1 min-w-0 text-base px-3 py-2 rounded-xl border border-[#E4DED3] bg-[#F7F5F0]/60 text-[#202522]"
-            autoFocus
-          />
-          <button
-            type="submit"
-            disabled={!detailText.trim() || isLoading}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D97745] hover:bg-[#C26334] text-white text-sm font-semibold disabled:opacity-45"
-          >
-            Save
-          </button>
-        </form>
-      )}
-
-      {/* Primary Step Progression & Helpers */}
-      <div className="space-y-2.5 pt-1">
+      {/* Primary Progression & Clean Secondary Row */}
+      <div className="space-y-2">
         <button
           type="button"
           onClick={onNextStep}
           disabled={isLoading}
-          className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-[#145B57] hover:bg-[#0F4744] text-white font-semibold text-base inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          className="w-full min-h-[48px] py-2.5 px-4 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white font-semibold text-base inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
         >
           <span>{labels.doneNext}</span>
           <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={isSpeaking ? onStopSpeaking : onSpeakStep}
-            className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#E4DED3] bg-white hover:bg-[#F7F5F0] text-[#202522] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[42px] py-2 px-3 rounded-xl border border-[#E2DFD7] bg-white hover:bg-[#F6F5F1] text-[#161A19] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             {isSpeaking ? (
-              <VolumeX className="w-4 h-4 text-[#D97745]" aria-hidden="true" />
+              <VolumeX className="w-4 h-4 text-[#C85A2B]" aria-hidden="true" />
             ) : (
-              <Volume2 className="w-4 h-4 text-[#145B57]" aria-hidden="true" />
+              <Volume2 className="w-4 h-4 text-[#0F4C4A]" aria-hidden="true" />
             )}
             <span>{isSpeaking ? labels.speakingLabel : labels.repeat}</span>
           </button>
@@ -370,25 +313,83 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
           <button
             type="button"
             onClick={onOpenStuckModal}
-            className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#E4DED3] bg-white hover:bg-[#F7F5F0] text-[#202522] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[42px] py-2 px-3 rounded-xl border border-[#E2DFD7] bg-white hover:bg-[#F6F5F1] text-[#161A19] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
           >
-            <HelpCircle className="w-4 h-4 text-[#D97745]" aria-hidden="true" />
+            <HelpCircle className="w-4 h-4 text-[#C85A2B]" aria-hidden="true" />
             <span>{labels.cantDoThis}</span>
-          </button>
-        </div>
-
-        <div className="text-center pt-1">
-          <button
-            type="button"
-            onClick={onOpenRecord}
-            className="min-h-[40px] px-3 text-sm font-semibold text-[#145B57] hover:text-[#D97745] underline underline-offset-4"
-          >
-            {labels.viewRecord}
           </button>
         </div>
       </div>
 
-      {/* Verified Source Citations */}
+      {/* Compact Voice / Text Follow-Up Strip */}
+      <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2DFD7] space-y-2">
+        <div className="flex items-center gap-3">
+          <NIRNAYVoiceOrb
+            state={orbState}
+            audioLevel={orbAudioLevel}
+            bandLevels={orbBandLevels}
+            isListening={isListening}
+            isSpeaking={isSpeaking}
+            disabled={isLoading}
+            size="sm"
+            onClick={onOrbClick}
+          />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-[#161A19] leading-snug">
+              {isListening ? labels.listeningLabel : labels.voiceDetailHint}
+            </p>
+            {transcript && (
+              <p className="text-xs text-[#0F4C4A] font-medium truncate">
+                &ldquo;{transcript}&rdquo;
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowDetailInput((v) => !v)}
+            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E2DFD7] bg-[#F6F5F1] hover:bg-[#EAF1F0] text-[#161A19] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-[#0F4C4A]" aria-hidden="true" />
+            <span>{labels.askDetails}</span>
+          </button>
+        </div>
+
+        {showDetailInput && (
+          <form
+            onSubmit={handleDetailSubmit}
+            className="pt-1 flex items-center gap-2 border-t border-[#ECEAE3]"
+          >
+            <input
+              type="text"
+              value={detailText}
+              onChange={(e) => setDetailText(e.target.value)}
+              placeholder="Location, bank name, vehicle no..."
+              aria-label="Additional incident detail"
+              className="flex-1 min-w-0 text-sm px-2.5 py-1.5 rounded-lg border border-[#E2DFD7] bg-[#F6F5F1] text-[#161A19]"
+              autoFocus
+            />
+            <button
+              type="submit"
+              disabled={!detailText.trim() || isLoading}
+              className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#C85A2B] hover:bg-[#AD4B21] text-white text-xs font-semibold disabled:opacity-45 shrink-0"
+            >
+              Save
+            </button>
+          </form>
+        )}
+      </div>
+
+      {/* Footer Actions & Official Sources */}
+      <div className="flex items-center justify-center pt-0.5">
+        <button
+          type="button"
+          onClick={onOpenRecord}
+          className="min-h-[36px] px-3 text-xs font-semibold text-[#0F4C4A] hover:text-[#C85A2B] underline underline-offset-4"
+        >
+          {labels.viewRecord}
+        </button>
+      </div>
+
       <SourceReferences
         sources={incident.source_references}
         heading={labels.sourcesHeading}
