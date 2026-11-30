@@ -1,10 +1,13 @@
 /** @type {import('next').NextConfig} */
+// BACKEND_INTERNAL_URL  — set this in your .env or deployment config.
+// NEXT_PUBLIC_API_URL   — alternative for browser-side overrides.
+// RENDER_BACKEND_URL    — set in Vercel env vars to point to your Render backend.
+// Falls back to localhost:8000 for local development.
 const rawBackendUrl = (
   process.env.BACKEND_INTERNAL_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.VERCEL === '1'
-    ? 'https://nirnay-hdx9.onrender.com'
-    : 'http://localhost:8000')
+  process.env.RENDER_BACKEND_URL ||
+  'http://localhost:8000'
 )
   .trim()
   .replace(/\/+$/, '');
