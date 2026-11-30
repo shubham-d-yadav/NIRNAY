@@ -1,25 +1,24 @@
 import re
 import uuid
-from datetime import datetime, timezone
-from typing import Dict, Any, Tuple, Optional, List
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+from app.playbooks.registry import get_playbook
 from app.schemas.incident import (
-    IncidentType,
-    UrgencyLevel,
     EmotionalTone,
-    TemporalState,
-    IntentCategory,
-    SpeechContextAnalysis,
-    LLMUnderstanding,
-    IncidentState,
     GuidanceResponse,
+    IncidentState,
+    IncidentType,
+    IntentCategory,
+    LLMUnderstanding,
     PlaybookStep,
-    TimelineEvent
+    SpeechContextAnalysis,
+    TemporalState,
+    TimelineEvent,
+    UrgencyLevel,
 )
-from app.playbooks.registry import get_playbook, PLAYBOOK_REGISTRY
-from app.services.safety_engine import SafetyEngine
-from app.services.context_understanding import ContextUnderstandingService
-from app.services.intent_classifier import IntentClassificationService
 from app.services.conversation_context import ConversationContextService
+from app.services.intent_classifier import IntentClassificationService
 from app.services.response_validator import ResponseValidationService
 from app.services.speech_providers import VoiceSelectionRegistry
 

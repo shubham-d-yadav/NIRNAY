@@ -1,13 +1,12 @@
 import re
-from typing import Tuple
 
 from app.schemas.incident import (
-    IncidentType,
-    UrgencyLevel,
     EmotionalTone,
-    TemporalState,
+    IncidentType,
     IntentCategory,
     SpeechContextAnalysis,
+    TemporalState,
+    UrgencyLevel,
 )
 from app.services.context_understanding import ContextUnderstandingService
 from app.services.safety_engine import SafetyEngine

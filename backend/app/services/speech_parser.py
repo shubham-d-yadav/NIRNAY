@@ -1,16 +1,11 @@
-import re
 import json
+import re
+from typing import Optional, Tuple
+
 import httpx
-from typing import Tuple, Optional
 from app.core.config import settings
 from app.core.telemetry import logger
-from app.domain.models import (
-    IntentType,
-    PaymentMode,
-    InvoiceItem,
-    CommerceIntentPayload,
-    CivicGrievancePayload
-)
+from app.domain.models import CivicGrievancePayload, CommerceIntentPayload, IntentType, InvoiceItem, PaymentMode
 
 
 class IndicSpeechParser:

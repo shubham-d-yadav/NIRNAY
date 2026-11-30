@@ -1,12 +1,12 @@
 import re
 from datetime import datetime
-from typing import Dict, Any, Optional, Tuple
+from typing import Optional, Tuple
 
 from app.schemas.incident import (
     IncidentState,
     IncidentType,
-    UrgencyLevel,
     TimelineEvent,
+    UrgencyLevel,
 )
 from app.services.context_understanding import ContextUnderstandingService
 from app.services.intent_classifier import IntentClassificationService

@@ -38,7 +38,7 @@ Ingests audio or pre-transcribed spoken text, extracts business entities, and in
   "text": "Ramesh ko 50 bori cement 350 rupaye me becha hai, 5000 rupaye advance mila baki udhaar",
   "language": "hi-IN",
   "audio_base64": null,
-  "idempotency_key": "9f1d8c22-b91a-4c91-92b5-ef4a37651a02"
+  "idempotency_key": "<example-uuid-idempotency-key>"
 }
 ```
 
@@ -83,7 +83,7 @@ Commits a verified decision into the ledger, generates documentation, and trigge
 ```json
 {
   "decision_id": "dec_89fa7210",
-  "idempotency_key": "9f1d8c22-b91a-4c91-92b5-ef4a37651a02",
+  "idempotency_key": "<example-uuid-idempotency-key>",
   "confirmed": true
 }
 ```

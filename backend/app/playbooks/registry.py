@@ -1,12 +1,12 @@
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Optional
+
 from app.schemas.incident import (
     IncidentType,
     PlaybookStep,
     SourceReference,
 )
-
 
 _JSON_PATH = Path(__file__).with_name("nirnay_playbooks.json")
 

@@ -1,11 +1,6 @@
 import hashlib
-from typing import Tuple
-from app.domain.models import (
-    CommerceIntentPayload,
-    CivicGrievancePayload,
-    RuleEvaluationResult,
-    DecisionStatus
-)
+
+from app.domain.models import CivicGrievancePayload, CommerceIntentPayload, RuleEvaluationResult
 
 
 class NirnayDecisionEngine:

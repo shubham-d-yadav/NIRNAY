@@ -3,11 +3,9 @@ import re
 from typing import Any, Dict, Optional, Tuple
 
 import httpx
-
 from app.core.config import settings
 from app.schemas.incident import LLMFacts, LLMUnderstanding
 from app.services.safety_engine import PreLLMSafetyResult, SafetyEngine
-
 
 SYSTEM_PROMPT = """You are NIRNAY, a calm, warm guide for people in India.
 

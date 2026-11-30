@@ -1,0 +1,3 @@
+# False-positive example UUID in API documentation from initial commit (not a real secret or credential)
+5bd6b2bc10fb513e25ce984dd3fb05fc407d0282:docs/API_SPEC.md:generic-api-key:41
+5bd6b2bc10fb513e25ce984dd3fb05fc407d0282:docs/API_SPEC.md:generic-api-key:86

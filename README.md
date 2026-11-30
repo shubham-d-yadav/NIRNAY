@@ -1,6 +1,5 @@
 # NIRNAY — From Confusion to Clarity
 > **Voice-First Incident Guidance and Response Assistant for India**  
-> *Scaler × Wispr Flow Hackathon — Round 2*  
 > **Team: NIRNAY Labs**
 
 [![CI/CD Pipeline](https://github.com/shubham-d-yadav/NIRNAY/actions/workflows/ci.yml/badge.svg)](https://github.com/shubham-d-yadav/NIRNAY)
@@ -13,9 +12,9 @@
 
 **NIRNAY** (निर्णय — *Decision & Resolution*) is a voice-first, mobile-first incident guidance platform designed to bridge the critical gap between an unexpected situation (financial cyber fraud, lost device, or road emergency) and the citizen's next appropriate action.
 
-Instead of an unstructured chatbot or static forms, NIRNAY asks **one relevant question at a time**, evaluates urgency deterministically, references **genuine government and statutory playbooks**, and guides users through **one practical action at a time** while keeping the user in full control.
+Instead of an unstructured chatbot or static forms, NIRNAY asks **one relevant question at a time**, evaluates context, emotion, and urgency deterministically (plus optional Gemini JSON reasoning), references **official Indian portals**, and guides users through **one practical action at a time** while keeping the user in full control.
 
-NIRNAY **never** claims to have contacted the police, dispatched an ambulance, blocked a bank account, or filed an official complaint—all actions are initiated and confirmed by the user.
+All current guidance cards are clearly marked **Unreviewed guidance** until signed off by a qualified doctor, lawyer, or official reviewer. NIRNAY **never** claims to have contacted the police, dispatched an ambulance, blocked a bank account, or filed an official complaint—all actions are initiated and confirmed by the user.
 
 ---
 
@@ -23,7 +22,7 @@ NIRNAY **never** claims to have contacted the police, dispatched an ambulance, b
 
 ```
                           [ Natural Spoken Input ]
-                   (Hindi, English, Marathi, Bengali, Tamil)
+                       (Hindi, Hinglish, English)
                                      │
                                      ▼
              ┌─────────────────────────────────────────────────┐
@@ -54,10 +53,10 @@ NIRNAY **never** claims to have contacted the police, dispatched an ambulance, b
                                      │
                                      ▼
              ┌─────────────────────────────────────────────────┐
-             │            Verified Playbook Registry           │
-             │ • Cybercrime 1930 & RBI Circular 2017-18/15     │
-             │ • CEIR Handset Blacklisting (ceir.gov.in)       │
-             │ • Good Samaritan Law (MV Act Section 134A)      │
+             │        Curated Playbook Registry (Unreviewed)   │
+             │ • Cybercrime 1930 & Bank Fraud Dispute Draft    │
+             │ • Sanchar Saathi / CEIR (ceir.gov.in) + iCloud  │
+             │ • MoRTH Good Samaritan Protection (morth.gov.in)│
              └───────────────────────┬─────────────────────────┘
                                      │
                                      ▼
@@ -77,7 +76,7 @@ NIRNAY **never** claims to have contacted the police, dispatched an ambulance, b
 1. **Zero-Secret Startup**: The entire application starts immediately with `docker compose up --build`. No paid API keys or `.env` files are required.
 2. **Dedicated Health Endpoint**: Accessible at `GET /health` (`http://localhost:8000/health`).
 3. **No Credential Harvesting**: Never requests OTPs, UPI PINs, ATM PINs, or banking passwords.
-4. **Authentic Official Sources**: Every citation points to verified government portals (`cybercrime.gov.in`, `ceir.gov.in`, `rbi.org.in`, `112.gov.in`) with genuine verification timestamps.
+4. **Authentic Official Links**: Every citation points directly to official government and OEM support portals (`cybercrime.gov.in`, `sancharsaathi.gov.in`, `ceir.gov.in`, `morth.gov.in`, `112.gov.in`, `telemanas.mohfw.gov.in`) checked against live links, with **Unreviewed guidance** labels until human sign-off.
 5. **Human-in-the-Loop Control**: Users retain sole authority over dialling numbers, marking progress, and submitting documents.
 
 ---
@@ -124,9 +123,9 @@ The prototype is verified against the 4 official hackathon evaluation scenarios:
   1. Identifies unauthorized financial transaction (`financial_fraud`).
   2. Confirms lack of user authorization.
   3. Queries transaction channel (UPI, Card, NetBanking).
-  4. Delivers prioritized action: Notify bank within 72 hours for **zero customer liability** under RBI Circular `RBI/2017-18/15`.
-  5. Directs user to National Cybercrime Helpline **1930** and `cybercrime.gov.in`.
-  6. Generates formal **Bank Dispute Letter Draft** with placeholders.
+  4. Delivers prioritized first action: Call **1930** and your bank's 24x7 helpline immediately to stop further payments.
+  5. Directs user to report on `cybercrime.gov.in` as soon as possible.
+  6. Generates a formal **Bank Dispute Letter Draft** with clear placeholders (`Draft — Review before submission`).
 
 ### Demo 2 — Road Accident (112 Escalation)
 - **User input**: *"There has been an accident. Someone is injured."*
@@ -134,50 +133,47 @@ The prototype is verified against the 4 official hackathon evaluation scenarios:
   1. Detects life-threatening condition; triggers immediate emergency banner & spoken alert:
      > *"If someone is in immediate danger, call India's emergency number 112 now. Do not wait for this application."*
   2. Asks for safety verification away from moving traffic.
-  3. Assembles concise **Emergency Call Briefing** with verified location, injury status, and direct `tel:112` trigger.
-  4. Cites legal protection under **Good Samaritan Law** (*Motor Vehicles Amendment Act, Section 134A*).
+  3. Assembles concise **Emergency Call Briefing** with confirmed location, injury status, and direct `tel:112` trigger.
+  4. Shares the **MoRTH Good Samaritan Protection** note (`morth.gov.in/en/node/3764`): helpers acting in good faith have legal protection.
 
-### Demo 3 — Lost Phone & CEIR
+### Demo 3 — Lost Phone (Android / iPhone / Unknown OS Branching)
 - **User input**: *"My phone is missing. I am worried someone might access my accounts."*
 - **Application flow**:
-  1. Identifies device loss without confusing banking concern with fraud.
-  2. Clarifies if stolen or misplaced.
-  3. Guides user to deactivate SIM with carrier to prevent OTP interception.
-  4. Instructs how to file an online police lost report and blacklist handset IMEI on **CEIR** (`ceir.gov.in`).
-  5. Generates **Police Intimation Draft (GD/LDR)**.
+  1. Identifies device loss and asks **Android or iPhone?** (skips OS lock step if unknown — never sends iPhone users to `android.com/lock`).
+  2. Guides user to call telecom customer care to block the SIM and suspend UPI/banking apps.
+  3. Instructs how to lock Android (`android.com/lock`) or iPhone Lost Mode (`icloud.com/find`) and block handset IMEI via **Sanchar Saathi / CEIR** (`ceir.gov.in`).
+  4. Generates **Police Intimation Draft**.
 
-### Demo 4 — Code-Mixed & Multilingual Speech
-- **Hindi-English**: *"Mere account se money deduct hua hai, but I didn't make this transaction."*
-- **Bengali-English**: *"Amar bank account theke taka kete geche, but I didn't do this."*
-- **Marathi**: *"माझा फोन हरवला आहे. आता मला काय करायचं?"*
-- **Tamil**: *"என் போன் தொலைந்துவிட்டது. அடுத்து என்ன செய்ய வேண்டும்?"*
-- **Application flow**:
-  - Preserves exact recognized speech transcript in the editable box.
-  - Correctly maps to the appropriate verified playbook regardless of linguistic script.
+### Demo 4 — Everyday Context, Emotions & Hinglish Speech
+- **Fall Check-In**: *"मैं गिर गया हूँ"* asks empathetically if the user is hurt (`Halki chot / dard hai` vs `112`), whereas *"मेरा फोन गिर गया पर टूटा नहीं"* calmly distinguishes object drops from injuries without triggering 112.
+- **Idioms & Crisis Care**: Casual phrases like *"mar gaya yaar, phone gayab"* route normally to phone loss, while genuine self-harm expressions route immediately to **Tele-MANAS 14416** and **112**.
+- **Voice & Offline Fallback**: Edge Neural Indian voices (`Swara`, `Madhur`, `Neerja Expressive`, `Prabhat`) synthesize Hindi/Devanagari speech cleanly, and frontend bundled core playbooks keep working if the backend is offline.
 
 ---
 
 ## 🔬 Automated Testing
 
-Run the comprehensive pytest suite verifying state machine transitions, safety escalation, and multilingual recognition:
+Run the pytest suite and frontend checks:
 
 ```bash
 cd backend
 python -m pytest -v
+
+cd ../frontend
+npx tsc --noEmit && npm run build
 ```
-*Current test suite status: 11 tests passed with 100% pass rate.*
 
 ---
 
-## 📜 Verified Statutory References
+## 📜 Official Reference Portals (Unreviewed Guidance Until Sign-Off)
 
-| Source Name | Portal URL | Last Verified | Regulatory Authority |
+| Source Name | Portal URL | Last Checked | Authority |
 | :--- | :--- | :--- | :--- |
-| **Limiting Liability in Unauthorized Electronic Transactions** | [rbi.org.in](https://www.rbi.org.in) | Nov 2024 | Reserve Bank of India (RBI/2017-18/15) |
-| **National Cyber Crime Reporting Portal & 1930** | [cybercrime.gov.in](https://cybercrime.gov.in) | Nov 2024 | Ministry of Home Affairs, Govt. of India |
-| **Central Equipment Identity Register (CEIR)** | [ceir.gov.in](https://ceir.gov.in) | Nov 2024 | Department of Telecommunications (DoT) |
-| **Emergency Response Support System (112)** | [112.gov.in](https://112.gov.in) | Nov 2024 | Ministry of Home Affairs |
-| **Good Samaritan Protection Rules** | [morth.nic.in](https://morth.nic.in) | Nov 2024 | Motor Vehicles Act, Section 134A |
+| **Emergency Response Support System (112)** | [112.gov.in](https://112.gov.in) | 2026-11-29 | Ministry of Home Affairs, Govt. of India |
+| **National Cyber Crime Reporting Portal (1930)** | [cybercrime.gov.in](https://cybercrime.gov.in) | 2026-11-29 | I4C / Ministry of Home Affairs |
+| **Sanchar Saathi & CEIR Portal** | [ceir.gov.in](https://ceir.gov.in) | 2026-11-29 | Department of Telecommunications (DoT) |
+| **MoRTH — Good Samaritan Protection** | [morth.gov.in/en/node/3764](https://morth.gov.in/en/node/3764) | 2026-11-29 | Ministry of Road Transport & Highways |
+| **Tele-MANAS Mental Health Helpline (14416)** | [telemanas.mohfw.gov.in](https://telemanas.mohfw.gov.in/) | 2026-11-29 | Ministry of Health & Family Welfare |
 
 ---
 

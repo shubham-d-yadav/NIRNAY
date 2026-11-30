@@ -36,9 +36,11 @@ node_modules/
 .next/
 out/
 npm-debug.log*
+*.tsbuildinfo
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+*.tsbuildinfo
 .turbo
 
 # Secrets & Local Environment Configs

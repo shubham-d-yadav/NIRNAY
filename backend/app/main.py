@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timezone
 
-from app.core.config import settings
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.endpoints import decision, health, incidents, ledger, voice
 from app.core.telemetry import logger
 from app.db.database import init_db
-from app.api.endpoints import health, voice, decision, ledger, incidents
 
 
 @asynccontextmanager

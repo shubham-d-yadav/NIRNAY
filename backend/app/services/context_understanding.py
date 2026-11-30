@@ -1,12 +1,12 @@
 import re
 import unicodedata
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from app.schemas.incident import (
     EmotionalTone,
+    SpeechContextAnalysis,
     TemporalState,
     UrgencyLevel,
-    SpeechContextAnalysis,
 )
 
 

@@ -1,6 +1,7 @@
-from typing import Dict, Any, List
 from datetime import datetime
-from app.schemas.incident import DocumentDraft, IncidentType
+from typing import Any, Dict
+
+from app.schemas.incident import DocumentDraft
 
 
 class DocumentDraftGenerator:

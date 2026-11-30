@@ -1,20 +1,20 @@
 import hmac
 import json
-from typing import Dict, List, Optional, Any
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Integer, Text, DateTime
-from sqlalchemy.future import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.database import Base, AsyncSessionLocal
+from typing import Any, Dict, List, Optional
+
+from app.db.database import AsyncSessionLocal, Base
 from app.schemas.incident import (
+    EmotionalTone,
     IncidentState,
     IncidentType,
-    UrgencyLevel,
-    EmotionalTone,
-    TemporalState,
     SourceReference,
-    TimelineEvent
+    TemporalState,
+    TimelineEvent,
+    UrgencyLevel,
 )
+from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy.future import select
 
 
 class IncidentRecord(Base):

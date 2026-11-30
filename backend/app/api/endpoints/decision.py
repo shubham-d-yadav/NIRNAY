@@ -1,11 +1,12 @@
 import json
 import uuid
+
+from app.db.database import get_db
+from app.db.repository import NirnayRepository
+from app.domain.models import DecisionStatus, IntentType
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.database import get_db
-from app.db.repository import NirnayRepository
-from app.domain.models import DecisionStatus, IntentType, CommerceIntentPayload, RuleEvaluationResult
 
 router = APIRouter()
 

@@ -2,13 +2,13 @@ import re
 from typing import List, Tuple
 
 from app.schemas.incident import (
+    EmotionalTone,
     GuidanceResponse,
     IncidentType,
-    UrgencyLevel,
-    EmotionalTone,
-    SpeechStyle,
-    SpeechContextAnalysis,
     ResponseValidationResult,
+    SpeechContextAnalysis,
+    SpeechStyle,
+    UrgencyLevel,
 )
 
 
