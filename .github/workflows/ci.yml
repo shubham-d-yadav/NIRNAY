@@ -32,7 +32,7 @@ jobs:
 
       - name: Run Pytest Suite
         working-directory: backend
-        run: pytest -v --cov=app tests/
+        run: python -m pytest -v --cov=app tests/
 
   frontend-check:
     name: Frontend Typecheck & Production Build

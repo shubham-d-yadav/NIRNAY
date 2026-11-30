@@ -126,14 +126,14 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
       {isCriticalEmergency && (
         <div
           role="alert"
-          className="px-3.5 py-3 rounded-xl bg-[#FEF2F2] border border-[#B91C1C]/35 flex flex-wrap items-center justify-between gap-2.5"
+          className="px-3.5 py-3 rounded-xl bg-[#FEF2F2] border border-[#B91C1C]/35 space-y-2.5"
         >
-          <div className="flex items-start gap-2 min-w-0 flex-1">
+          <div className="flex items-start gap-2">
             <AlertOctagon
               className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-0.5">
               <p className="text-xs font-bold text-[#B91C1C] leading-snug">
                 {labels.emergencyPrompt}
               </p>
@@ -143,7 +143,7 @@ export const GuidanceStep: React.FC<GuidanceStepProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href="tel:112"
               className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold transition-colors"
