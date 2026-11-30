@@ -1,4 +1,4 @@
-from app.schemas.incident import (
+﻿from app.schemas.incident import (
     EmotionalTone,
     IncidentState,
     IncidentType,
@@ -72,7 +72,7 @@ def test_natural_neural_tts_prosody_has_zero_pitch_warp_and_clean_pronunciation(
     for style, prosody in VoiceSelectionRegistry.STYLE_PROSODY.items():
         assert prosody["pitch"] == "+0Hz", f"Style {style} pitch warp causes metallic artifacts"
 
-    cleaned_hi = EdgeNeuralTTSProvider._clean_text_for_tts("NIRNAY — 112 पर कॉल करें", language_key="hi")
+    cleaned_hi = EdgeNeuralTTSProvider._clean_text_for_tts("NIRNAY  -  112 पर कॉल करें", language_key="hi")
     assert "निर्णय" in cleaned_hi
     assert "112" in cleaned_hi
 

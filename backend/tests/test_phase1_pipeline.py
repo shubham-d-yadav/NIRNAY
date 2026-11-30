@@ -1,13 +1,13 @@
-import pytest
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
 from app.core.config import settings
 from app.core.rate_limit import rate_limiter
+from app.main import app
+from app.services.llm_understanding import LLMUnderstandingService
 from app.services.redaction import PIIRedactor
 from app.services.safety_engine import SafetyEngine
-from app.services.llm_understanding import LLMUnderstandingService
 
 
 def test_pii_redaction_otp_pin_password_card_account_and_safe_numbers():

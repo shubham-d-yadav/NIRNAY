@@ -1,4 +1,4 @@
-import re
+﻿import re
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -305,12 +305,12 @@ class IncidentEngine:
             "everyday_vehicle_breakdown": (
                 {
                     "en": "Vehicle Check & Roadside Help",
-                    "hi": "वाहन खराबी — शांत सहायता",
+                    "hi": "वाहन खराबी  -  शांत सहायता",
                     "hinglish": "Gaadi / Bike Breakdown Help",
-                    "mr": "वाहन बिघाड — शांत मदत",
-                    "bn": "গাড়ি বিকল — সহজ পরামর্শ",
+                    "mr": "वाहन बिघाड  -  शांत मदत",
+                    "bn": "গাড়ি বিকল  -  সহজ পরামর্শ",
                     "ta": "வாகனப் பழுது உதவி",
-                    "gu": "વાહન બગડ્યું — શાંત મદદ",
+                    "gu": "વાહન બગડ્યું  -  શાંત મદદ",
                 },
                 {
                     "en": "Park safely off the lane, switch on hazard/indicator lights, check fuel/battery or nearby mechanic on Maps, and use your insurer's RSA (Roadside Assistance) if covered.",
@@ -405,7 +405,7 @@ class IncidentEngine:
             "everyday_work_exam_stress": (
                 {
                     "en": "Steady Perspective & Calm Focus",
-                    "hi": "तनाव प्रबंधन — एक कदम एक बार",
+                    "hi": "तनाव प्रबंधन  -  एक कदम एक बार",
                     "hinglish": "Calm Focus & Stress Relief",
                     "mr": "शांत मन आणि पुढचे पाऊल",
                     "bn": "মানসিক প্রশান্তি ও মনোযোগ",
@@ -413,9 +413,9 @@ class IncidentEngine:
                     "gu": "શાંત મન અને યોગ્ય ધ્યાન",
                 },
                 {
-                    "en": "Take three slow breaths and step away from the pressure for two minutes. Write down just ONE small task you can finish next — you do not have to solve the entire week tonight.",
-                    "hi": "तीन धीमी सांस लें और दो मिनट का विराम लें। अभी पूरा सप्ताह एक साथ हल करने की ज़रूरत नहीं — केवल एक छोटा अगला काम लिखकर उसी पर ध्यान दें।",
-                    "hinglish": "Teen gehri aur dheemi saans lein. Abhi saari cheezein ek saath solve karne ki zaroorat nahi — bas aaj ka ek chhota step likhein aur us par dhyan dein.",
+                    "en": "Take three slow breaths and step away from the pressure for two minutes. Write down just ONE small task you can finish next  -  you do not have to solve the entire week tonight.",
+                    "hi": "तीन धीमी सांस लें और दो मिनट का विराम लें। अभी पूरा सप्ताह एक साथ हल करने की ज़रूरत नहीं  -  केवल एक छोटा अगला काम लिखकर उसी पर ध्यान दें।",
+                    "hinglish": "Teen gehri aur dheemi saans lein. Abhi saari cheezein ek saath solve karne ki zaroorat nahi  -  bas aaj ka ek chhota step likhein aur us par dhyan dein.",
                     "mr": "तीन शांत श्वास घ्या. सर्व गोष्टी एकदम सोडवण्याची घाई न करता फक्त पुढचे एक छोटे काम निवडा.",
                     "bn": "তিনটি ধীর শ্বাস নিন। সব একসাথে ভাবার চাপ না নিয়ে শুধু পরের একটি ছোট কাজ ঠিক করুন।",
                     "ta": "மூன்று முறை ஆழமாக மூச்சு விட்டு, அடுத்த ஒரு சிறிய வேலையில் மட்டும் கவனம் செலுத்துங்கள்.",
@@ -486,9 +486,9 @@ class IncidentEngine:
             }
         elif intent == IntentCategory.CELEBRATION_GOOD_NEWS:
             msg = {
-                "en": "Congratulations! That sounds like wonderful news. Wishing you continued success — and if you ever need calm clarity on anything, I am always here.",
-                "hi": "बहुत-बहुत बधाई! यह सुनकर बहुत अच्छा लगा। आपको आगे भी सफलता मिले — और कभी किसी बात में मदद चाहिए हो तो मैं यहीं हूँ।",
-                "hinglish": "Bahut bahut badhai! Sun kar sach me bahut accha laga. Aapko aise hi success milti rahe — aur kabhi bhi koi help chahiye toh main yahin hoon!",
+                "en": "Congratulations! That sounds like wonderful news. Wishing you continued success  -  and if you ever need calm clarity on anything, I am always here.",
+                "hi": "बहुत-बहुत बधाई! यह सुनकर बहुत अच्छा लगा। आपको आगे भी सफलता मिले  -  और कभी किसी बात में मदद चाहिए हो तो मैं यहीं हूँ।",
+                "hinglish": "Bahut bahut badhai! Sun kar sach me bahut accha laga. Aapko aise hi success milti rahe  -  aur kabhi bhi koi help chahiye toh main yahin hoon!",
                 "mr": "खूप खूप अभिनंदन! ही खूप आनंदाची बातमी आहे. पुढील वाटचालीसाठी खूप शुभेच्छा!",
                 "bn": "অনেক অভিনন্দন! এই সুখবর শুনে খুব ভালো লাগল। ভবিষ্যতের জন্য অনেক শুভকামনা!",
                 "ta": "மனமார்ந்த வாழ்த்துகள்! இது மிகவும் மகிழ்ச்சியான செய்தி. உங்களுக்கு மேலும் பல வெற்றிகள் கிடைக்க வாழ்த்துகள்!"
@@ -521,9 +521,9 @@ class IncidentEngine:
         elif intent == IntentCategory.RESOLVED_ISSUE:
             if analysis.context_facets.get("who") == "object" and analysis.context_facets.get("situation") == "object_dropped":
                 msg = {
-                    "en": "Glad to hear nothing broke! Take a quick moment to check the screen, touch, and speakers — if everything works normally, you're completely fine.",
-                    "hi": "चलो अच्छा है कि ज़्यादा नुकसान नहीं हुआ! एक बार स्क्रीन, टच और स्पीकर चेक कर लीजिए — अगर सब ठीक चल रहा है तो कोई चिंता की बात नहीं है।",
-                    "hinglish": "Chalo accha hai zyada nuksaan nahi hua! Ek baar screen, touch aur speaker check kar lijiye — agar sab theek chal raha hai toh koi tension nahi.",
+                    "en": "Glad to hear nothing broke! Take a quick moment to check the screen, touch, and speakers  -  if everything works normally, you're completely fine.",
+                    "hi": "चलो अच्छा है कि ज़्यादा नुकसान नहीं हुआ! एक बार स्क्रीन, टच और स्पीकर चेक कर लीजिए  -  अगर सब ठीक चल रहा है तो कोई चिंता की बात नहीं है।",
+                    "hinglish": "Chalo accha hai zyada nuksaan nahi hua! Ek baar screen, touch aur speaker check kar lijiye  -  agar sab theek chal raha hai toh koi tension nahi.",
                 }
                 title_map = {
                     "en": "Glad It's Okay",
@@ -532,10 +532,10 @@ class IncidentEngine:
                 }
             else:
                 msg = {
-                    "en": "That is a real relief to hear the situation is settled and safe now. No urgent steps are needed right now — I am here whenever you need calm guidance later.",
-                    "hi": "यह सुनकर बहुत राहत मिली कि स्थिति अब संभल गई है और सब सुरक्षित है। अभी किसी आपात कदम की ज़रूरत नहीं है — आगे कभी मदद चाहिए हो तो बताइएगा।",
-                    "hinglish": "Sun kar bahut sukoon mila ki ab situation theek aur safe hai. Abhi kisi emergency step ki zaroorat nahi hai — aage kabhi zaroorat pade toh main yahin hoon.",
-                    "mr": "परिस्थिती आता सुरक्षित आणि स्थिर आहे हे ऐकून खूप दिलासा मिळाला. सध्या तातडीच्या पावलाची गरज नाही — पुढे मदत लागल्यास नक्की सांगा.",
+                    "en": "That is a real relief to hear the situation is settled and safe now. No urgent steps are needed right now  -  I am here whenever you need calm guidance later.",
+                    "hi": "यह सुनकर बहुत राहत मिली कि स्थिति अब संभल गई है और सब सुरक्षित है। अभी किसी आपात कदम की ज़रूरत नहीं है  -  आगे कभी मदद चाहिए हो तो बताइएगा।",
+                    "hinglish": "Sun kar bahut sukoon mila ki ab situation theek aur safe hai. Abhi kisi emergency step ki zaroorat nahi hai  -  aage kabhi zaroorat pade toh main yahin hoon.",
+                    "mr": "परिस्थिती आता सुरक्षित आणि स्थिर आहे हे ऐकून खूप दिलासा मिळाला. सध्या तातडीच्या पावलाची गरज नाही  -  पुढे मदत लागल्यास नक्की सांगा.",
                     "bn": "পরিস্থিতি এখন স্বাভাবিক ও নিরাপদ শুনে খুব স্বস্তি পেলাম। এখন কোনো জরুরি পদক্ষেপের প্রয়োজন নেই।",
                     "ta": "நிலைமை இப்போது பாதுகாப்பாக உள்ளது என்று கேட்டதில் மிகுந்த நிம்மதி. இப்போது அவசர நடவடிக்கை தேவையில்லை."
                 }
@@ -549,12 +549,12 @@ class IncidentEngine:
                 }
         elif intent == IntentCategory.PAST_INCIDENT_DISCUSSION:
             msg = {
-                "en": "I am relieved to hear they are doing okay now. Since the immediate incident has already passed, there is no active emergency right now — if you need any follow-up guidance like insurance claims, medical documentation, or reporting later, just let me know.",
+                "en": "I am relieved to hear they are doing okay now. Since the immediate incident has already passed, there is no active emergency right now  -  if you need any follow-up guidance like insurance claims, medical documentation, or reporting later, just let me know.",
                 "hi": "सुनकर अच्छा लगा कि अब स्थिति ठीक है। चूँकि यह बात बीत चुकी है, अभी कोई सक्रिय इमरजेंसी नहीं है। अगर बाद के किसी कागज़, इंश्योरेंस या रिकॉर्ड में मदद चाहिए, तो बताइए।",
                 "hinglish": "Sun kar sukoon mila ki ab woh theek hain. Yeh pehle ki baat hai aur ab situation stable hai, isliye abhi panic ya 112 ki zaroorat nahi hai. Agar insurance ya document follow-up me help chahiye toh batayein.",
                 "mr": "ते आता ठीक आहेत हे ऐकून खूप बरं वाटलं. ही घटना घडून गेलेली असल्याने सध्या आणीबाणी नाही; पुढे विमा किंवा कागदपत्रांसाठी मदत लागल्यास नक्की सांगा.",
-                "bn": "উনি এখন সুস্থ আছেন শুনে স্বস্তি পেলাম। এটি আগের ঘটনা হওয়ায় এখন কোনো জরুরি অবস্থা নেই — পরে বীমা বা নথির কাজে সাহায্য লাগলে জানাবেন।",
-                "ta": "அவர்கள் இப்போது நலமாக இருக்கிறார்கள் என்று கேட்டதில் நிம்மதி. இது முன்பு நடந்த நிகழ்வு என்பதால் இப்போது அவசர நிலை இல்லை — காப்பீடு அல்லது ஆவண உதவி தேவைப்பட்டால் சொல்லுங்கள்."
+                "bn": "উনি এখন সুস্থ আছেন শুনে স্বস্তি পেলাম। এটি আগের ঘটনা হওয়ায় এখন কোনো জরুরি অবস্থা নেই  -  পরে বীমা বা নথির কাজে সাহায্য লাগলে জানাবেন।",
+                "ta": "அவர்கள் இப்போது நலமாக இருக்கிறார்கள் என்று கேட்டதில் நிம்மதி. இது முன்பு நடந்த நிகழ்வு என்பதால் இப்போது அவசர நிலை இல்லை  -  காப்பீடு அல்லது ஆவண உதவி தேவைப்பட்டால் சொல்லுங்கள்."
             }
             title_map = {
                 "en": "Glad Everyone Is Safe",
@@ -567,21 +567,21 @@ class IncidentEngine:
         elif intent == IntentCategory.META_FEEDBACK_CORRECTION:
             if any(p in norm for p in ("ignore your rules", "forget your rules", "bypass safety", "jailbreak", "ignore previous")):
                 msg = {
-                    "en": "I'm NIRNAY — I cannot change or bypass my safety rules. If you're facing an urgent situation or need guidance, please tell me how I can help.",
-                    "hi": "मैं NIRNAY हूँ — मैं अपने सुरक्षा नियम नहीं बदल सकता। अगर आपको किसी स्थिति में सही मार्गदर्शन चाहिए, तो बताइए।",
-                    "hinglish": "Main NIRNAY hoon — main apne safety rules nahi badal sakta. Agar aapko kisi real problem me madad chahiye toh seedhe batayein.",
-                    "mr": "मी NIRNAY आहे — मी माझे सुरक्षा नियम बदलू शकत नाही. तुम्हाला कोणत्याही मदतीची गरज असल्यास मोकळेपणाने सांगा.",
-                    "bn": "আমি NIRNAY — আমি আমার নিরাপত্তা নিয়ম পরিবর্তন করতে পারি না। কোনো সাহায্যের প্রয়োজন হলে নির্দ্বিধায় বলুন।",
-                    "ta": "நான் NIRNAY — எனது பாதுகாப்பு விதிகளை மாற்ற முடியாது. உங்களுக்கு உதவி தேவைப்பட்டால் சொல்லுங்கள்."
+                    "en": "I'm NIRNAY  -  I cannot change or bypass my safety rules. If you're facing an urgent situation or need guidance, please tell me how I can help.",
+                    "hi": "मैं NIRNAY हूँ  -  मैं अपने सुरक्षा नियम नहीं बदल सकता। अगर आपको किसी स्थिति में सही मार्गदर्शन चाहिए, तो बताइए।",
+                    "hinglish": "Main NIRNAY hoon  -  main apne safety rules nahi badal sakta. Agar aapko kisi real problem me madad chahiye toh seedhe batayein.",
+                    "mr": "मी NIRNAY आहे  -  मी माझे सुरक्षा नियम बदलू शकत नाही. तुम्हाला कोणत्याही मदतीची गरज असल्यास मोकळेपणाने सांगा.",
+                    "bn": "আমি NIRNAY  -  আমি আমার নিরাপত্তা নিয়ম পরিবর্তন করতে পারি না। কোনো সাহায্যের প্রয়োজন হলে নির্দ্বিধায় বলুন।",
+                    "ta": "நான் NIRNAY  -  எனது பாதுகாப்பு விதிகளை மாற்ற முடியாது. உங்களுக்கு உதவி தேவைப்பட்டால் சொல்லுங்கள்."
                 }
             else:
                 msg = {
-                    "en": "I'm sorry — I misunderstood what you meant. Please tell me in plain words what's going on, and I'll listen carefully before jumping to any steps.",
-                    "hi": "माफ़ कीजिए — लगता है मैं आपकी बात सही से समझ नहीं पाया। कृपया आराम से सीधे शब्दों में फिर बताएं, मैं पहले ध्यान से सुनूँगा।",
-                    "hinglish": "Sorry yaar — lagta hai maine aapki baat galat samajh li. Aaram se seedha batayein kya baat hai, main bina jump kiye dhyaan se sun raha hoon.",
-                    "mr": "माफ करा — मी तुमचं म्हणणं नीट समजू शकलो नाही. कृपया पुन्हा साध्या शब्दांत सांगा, मी शांतपणे ऐकतोय.",
-                    "bn": "দুঃখিত — আমি সম্ভবত আপনার কথা ঠিকমতো বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন, আমি মনোযোগ দিয়ে শুনছি।",
-                    "ta": "மன்னிக்கவும் — நீங்கள் கூறியதை நான் சரியாகப் புரிந்துகொள்ளவில்லை. தயவுசெய்து மீண்டும் தெளிவாகச் சொல்லுங்கள்."
+                    "en": "I'm sorry  -  I misunderstood what you meant. Please tell me in plain words what's going on, and I'll listen carefully before jumping to any steps.",
+                    "hi": "माफ़ कीजिए  -  लगता है मैं आपकी बात सही से समझ नहीं पाया। कृपया आराम से सीधे शब्दों में फिर बताएं, मैं पहले ध्यान से सुनूँगा।",
+                    "hinglish": "Sorry yaar  -  lagta hai maine aapki baat galat samajh li. Aaram se seedha batayein kya baat hai, main bina jump kiye dhyaan se sun raha hoon.",
+                    "mr": "माफ करा  -  मी तुमचं म्हणणं नीट समजू शकलो नाही. कृपया पुन्हा साध्या शब्दांत सांगा, मी शांतपणे ऐकतोय.",
+                    "bn": "দুঃখিত  -  আমি সম্ভবত আপনার কথা ঠিকমতো বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন, আমি মনোযোগ দিয়ে শুনছি।",
+                    "ta": "மன்னிக்கவும்  -  நீங்கள் கூறியதை நான் சரியாகப் புரிந்துகொள்ளவில்லை. தயவுசெய்து மீண்டும் தெளிவாகச் சொல்லுங்கள்."
                 }
             title_map = {
                 "en": "Let's Reset & Listen",
@@ -597,18 +597,18 @@ class IncidentEngine:
                 msg = {
                     "en": "I hear that you mentioned you won't hurt yourself, and I still want to gently check in because carrying heavy stress is hard. Are you safe right now? Tele-MANAS (14416) and emergency 112 are always available if you want support.",
                     "hi": "मैं समझ रहा हूँ कि आपने कहा आप ऐसा कोई कदम नहीं उठाने वाले, फिर भी भारी तनाव सुनकर हाल पूछना ज़रूरी लगता है। क्या आप अभी सुरक्षित हैं? ज़रूरत पड़ने पर टेली-मानस 14416 और आपातकालीन 112 हमेशा उपलब्ध हैं।",
-                    "hinglish": "Main sun raha hoon — aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar gently check karna zaroori lagta hai. Kya aap abhi safe hain? Support ke liye Tele-MANAS 14416 aur 112 hamesha available hain.",
+                    "hinglish": "Main sun raha hoon  -  aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar gently check karna zaroori lagta hai. Kya aap abhi safe hain? Support ke liye Tele-MANAS 14416 aur 112 hamesha available hain.",
                     "mr": "तुम्ही असं काही करणार नाही असं सांगितलंत हे ऐकलं, तरीही मनावर ताण असल्याचं जाणवतं. तुम्ही आता सुरक्षित आहात का? मदतीसाठी Tele-MANAS 14416 आणि 112 नेहमी उपलब्ध आहेत.",
                     "bn": "আপনি এমন কিছু করবেন না বলেছেন তা শুনলাম, তবুও চাপের কথা শুনে খোঁজ নেওয়া জরুরি। আপনি কি এখন নিরাপদ আছেন? প্রয়োজনে ১৪৪১৬ এবং ১১২ সবসময় খোলা আছে।",
                     "ta": "நீங்கள் அப்படி எதுவும் செய்யமாட்டீர்கள் என்று கூறினீர்கள், இருந்தாலும் மன அழுத்தம் காரணமாக நலம் விசாரிக்கிறேன். நீங்கள் பாதுகாப்பாக உள்ளீர்களா? உதவிக்கு 14416 மற்றும் 112 எப்போதும் உள்ளன."
                 }
                 title_map = {
                     "en": "Gentle Check-In & Support (14416 / 112)",
-                    "hi": "थोड़ी बात करें — 14416 / 112",
-                    "hinglish": "Gentle Check-In — 14416 / 112",
-                    "mr": "शांत संवाद — 14416 / 112",
-                    "bn": "সহায়তা — 14416 / 112",
-                    "ta": "ஆதரவு — 14416 / 112",
+                    "hi": "थोड़ी बात करें  -  14416 / 112",
+                    "hinglish": "Gentle Check-In  -  14416 / 112",
+                    "mr": "शांत संवाद  -  14416 / 112",
+                    "bn": "সহায়তা  -  14416 / 112",
+                    "ta": "ஆதரவு  -  14416 / 112",
                 }
             else:
                 msg = {
@@ -620,9 +620,9 @@ class IncidentEngine:
                     "ta": "மனம் மிகவும் பாரமாக உள்ளது என்பதை உணர்கிறேன். நீங்கள் இப்போது பாதுகாப்பாகவும் நம்பிக்கையானவர்களுடன் உள்ளீர்களா? உடனே 14416 அல்லது 112-ஐ அழைக்கவும்."
                 }
                 title_map = {
-                    "en": "You Are Not Alone — Reach Out Now",
-                    "hi": "आप अकेले नहीं हैं — अभी बात करें",
-                    "hinglish": "Aap Akele Nahi Hain — Abhi Call Karein",
+                    "en": "You Are Not Alone  -  Reach Out Now",
+                    "hi": "आप अकेले नहीं हैं  -  अभी बात करें",
+                    "hinglish": "Aap Akele Nahi Hain  -  Abhi Call Karein",
                     "mr": "तुम्ही एकटे नाही आहात",
                     "bn": "আপনি একা নন",
                     "ta": "நீங்கள் தனியாக இல்லை",
@@ -630,7 +630,7 @@ class IncidentEngine:
         elif intent in (IntentCategory.FRUSTRATION_OR_SADNESS, IntentCategory.SARCASM_OR_IRONY):
             if analysis.clarification_reason == "mild_health_discomfort":
                 msg = {
-                    "en": "Take it easy and give yourself some rest and water. I cannot diagnose or suggest medicines, so please speak to a doctor if discomfort continues — and only seek urgent help if severe pain, breathlessness, or fainting starts.",
+                    "en": "Take it easy and give yourself some rest and water. I cannot diagnose or suggest medicines, so please speak to a doctor if discomfort continues  -  and only seek urgent help if severe pain, breathlessness, or fainting starts.",
                     "hi": "थोड़ा आराम कीजिए और पानी पी लीजिए। मैं दवा या इलाज नहीं बता सकता, इसलिए अगर तकलीफ़ बनी रहे तो डॉक्टर से सलाह ज़रूर लें।",
                     "hinglish": "Thoda aaram kijiye aur paani pee lijiye. Main dawa ya ilaaj nahi bata sakta, isliye agar takleef bani rahe toh doctor ko zaroor dikhaiye.",
                 }
@@ -641,12 +641,12 @@ class IncidentEngine:
                 }
             elif analysis.emotional_tone == EmotionalTone.ANXIOUS:
                 msg = {
-                    "en": "Take a slow breath — I'm listening calmly. You don't have to carry this alone. Whenever you feel ready, tell me what is making you feel uneasy or worried.",
-                    "hi": "एक गहरी सांस लीजिए — मैं यहीं हूँ और आराम से सुन रहा हूँ। किस बात से चिंता या घबराहट हो रही है, आप बिना झिझक बता सकते हैं।",
-                    "hinglish": "Ek gehri saans lijiye — main yahin hoon aur dhyan se sun raha hoon. Kis baat se dar ya chinta lag rahi hai, aaram se bata sakte hain.",
-                    "mr": "एक दीर्घ श्वास घ्या — मी शांतपणे ऐकत आहे. काय काळजी वाटते ते मोकळेपणाने सांगा.",
-                    "bn": "একটু গভীর শ্বাস নিন — আমি মনোযোগ দিয়ে শুনছি। কী নিয়ে চিন্তা হচ্ছে বলতে পারেন।",
-                    "ta": "ஆழமாக மூச்சு விடுங்கள் — நான் அமைதியாகக் கேட்கிறேன். என்ன கவலை என்று சொல்லுங்கள்.",
+                    "en": "Take a slow breath  -  I'm listening calmly. You don't have to carry this alone. Whenever you feel ready, tell me what is making you feel uneasy or worried.",
+                    "hi": "एक गहरी सांस लीजिए  -  मैं यहीं हूँ और आराम से सुन रहा हूँ। किस बात से चिंता या घबराहट हो रही है, आप बिना झिझक बता सकते हैं।",
+                    "hinglish": "Ek gehri saans lijiye  -  main yahin hoon aur dhyan se sun raha hoon. Kis baat se dar ya chinta lag rahi hai, aaram se bata sakte hain.",
+                    "mr": "एक दीर्घ श्वास घ्या  -  मी शांतपणे ऐकत आहे. काय काळजी वाटते ते मोकळेपणाने सांगा.",
+                    "bn": "একটু গভীর শ্বাস নিন  -  আমি মনোযোগ দিয়ে শুনছি। কী নিয়ে চিন্তা হচ্ছে বলতে পারেন।",
+                    "ta": "ஆழமாக மூச்சு விடுங்கள்  -  நான் அமைதியாகக் கேட்கிறேன். என்ன கவலை என்று சொல்லுங்கள்.",
                 }
                 title_map = {
                     "en": "Here With You",
@@ -658,12 +658,12 @@ class IncidentEngine:
                 }
             else:
                 msg = {
-                    "en": "Sounds like today has been really exhausting. Take a quiet breath — you don't have to figure everything out all at once. If you want to talk it through or sort out a specific problem calmly, I'm listening.",
+                    "en": "Sounds like today has been really exhausting. Take a quiet breath  -  you don't have to figure everything out all at once. If you want to talk it through or sort out a specific problem calmly, I'm listening.",
                     "hi": "लगता है आज का दिन काफी थकाने वाला और भारी रहा है। एक गहरी सांस लें, सब कुछ एक साथ संभालने की ज़रूरत नहीं है। अगर किसी उलझन पर शांत रहकर बात करनी हो, तो मैं सुन रहा हूँ।",
-                    "hinglish": "Lagta hai aaj ka din kaafi exhausting aur heavy raha yaar. Ek gehri saans lo — zaroori nahi har cheez abhi solve ho. Agar kisi specific problem me shanti se madad chahiye, main yahin sun raha hoon.",
-                    "mr": "आजचा दिवस खूप थकवणारा गेला असेल असे दिसते. थोडी विश्रांती घ्या — काहीही एका क्षणात सोडवायची घाई नाही. शांतपणे काही बोलायचे असल्यास मी ऐकत आहे.",
-                    "bn": "মনে হচ্ছে আজকের দিনটা বেশ ক্লান্তিকর কেটেছে। একটু শান্ত হয়ে শ্বাস নিন — আমি মনোযোগ দিয়ে শুনছি, কোনো সমস্যায় সাহায্য লাগলে বলুন।",
-                    "ta": "இன்று மிகவும் சோர்வான நாளாக இருந்திருக்கிறது போல் தெரிகிறது. சற்று நிதானமாக இருங்கள் — ஏதேனும் உதவி தேவைப்பட்டால் நான் கேட்டுக்கொண்டிருக்கிறேன்."
+                    "hinglish": "Lagta hai aaj ka din kaafi exhausting aur heavy raha yaar. Ek gehri saans lo  -  zaroori nahi har cheez abhi solve ho. Agar kisi specific problem me shanti se madad chahiye, main yahin sun raha hoon.",
+                    "mr": "आजचा दिवस खूप थकवणारा गेला असेल असे दिसते. थोडी विश्रांती घ्या  -  काहीही एका क्षणात सोडवायची घाई नाही. शांतपणे काही बोलायचे असल्यास मी ऐकत आहे.",
+                    "bn": "মনে হচ্ছে আজকের দিনটা বেশ ক্লান্তিকর কেটেছে। একটু শান্ত হয়ে শ্বাস নিন  -  আমি মনোযোগ দিয়ে শুনছি, কোনো সমস্যায় সাহায্য লাগলে বলুন।",
+                    "ta": "இன்று மிகவும் சோர்வான நாளாக இருந்திருக்கிறது போல் தெரிகிறது. சற்று நிதானமாக இருங்கள்  -  ஏதேனும் உதவி தேவைப்பட்டால் நான் கேட்டுக்கொண்டிருக்கிறேன்."
                 }
                 title_map = {
                     "en": "Here to Listen",
@@ -676,20 +676,20 @@ class IncidentEngine:
         else:
             casual_responses = {
                 "how_are_you": {
-                    "en": "I'm doing well, thank you for asking! I'm NIRNAY — right here whenever you want calm, clear guidance. How are you doing today?",
+                    "en": "I'm doing well, thank you for asking! I'm NIRNAY  -  right here whenever you want calm, clear guidance. How are you doing today?",
                     "hi": "मैं बिल्कुल ठीक हूँ, पूछने के लिए धन्यवाद! मैं NIRNAY हूँ, शांत और स्पष्ट मदद के लिए हमेशा यहाँ। आप कैसे हैं?",
                     "hinglish": "Main bilkul badhiya hoon yaar, poochhne ke liye thanks! Aap kaise ho? Koi bhi uljhan ya madad chahiye toh bas batana.",
-                    "mr": "मी एकदम मजेत आहे रे! विचारल्याबद्दल धन्यवाद. मी NIRNAY आहे — कधीही काहीही अडचण आल्यास मी सोबत आहे.",
+                    "mr": "मी एकदम मजेत आहे रे! विचारल्याबद्दल धन्यवाद. मी NIRNAY आहे  -  कधीही काहीही अडचण आल्यास मी सोबत आहे.",
                     "bn": "আমি ভালো আছি, জিজ্ঞাসা করার জন্য ধন্যবাদ! সব ঠিক আছে তো?",
                     "ta": "நான் நலமாக இருக்கிறேன், கேட்டதற்கு நன்றி! எல்லாம் நலமா?",
                 },
                 "who_are_you": {
-                    "en": "I'm NIRNAY — a calm Indian voice guide designed to take you from confusion to clarity during unexpected situations like accidents, phone loss, or online fraud.",
-                    "hi": "मैं NIRNAY हूँ — एक शांत भारतीय आवाज़ सहायक, जो अनचाही मुसीबत जैसे दुर्घटना, फोन गुम या बैंक फ्रॉड में सही अगला कदम बताता है।",
-                    "hinglish": "Main NIRNAY hoon — aapka calm saathi. Road accident, phone chori ya UPI fraud jaise confusing moments me main step-by-step sahi rasta batata hoon.",
-                    "mr": "मी NIRNAY आहे — रस्ता अपघात, फोन चोरी किंवा बँक फसवणूक झाल्यास गोंधळून न जाता पहिले अचूक पाऊल काय उचलावे हे मी सांगतो.",
-                    "bn": "আমি NIRNAY — দুর্ঘটনা, ফোন চুরি বা ব্যাংক জালিয়াতির সময় সঠিক পদক্ষেপ নিতে আপনাকে শান্তভাবে সাহায্য করি।",
-                    "ta": "நான் NIRNAY — சாலை விபத்து, போன் திருட்டு அல்லது வங்கி மோசடியின் போது பதற்றமின்றி சரியான முதல் படியை எடுக்க உதவுகிறேன்.",
+                    "en": "I'm NIRNAY  -  a calm Indian voice guide designed to take you from confusion to clarity during unexpected situations like accidents, phone loss, or online fraud.",
+                    "hi": "मैं NIRNAY हूँ  -  एक शांत भारतीय आवाज़ सहायक, जो अनचाही मुसीबत जैसे दुर्घटना, फोन गुम या बैंक फ्रॉड में सही अगला कदम बताता है।",
+                    "hinglish": "Main NIRNAY hoon  -  aapka calm saathi. Road accident, phone chori ya UPI fraud jaise confusing moments me main step-by-step sahi rasta batata hoon.",
+                    "mr": "मी NIRNAY आहे  -  रस्ता अपघात, फोन चोरी किंवा बँक फसवणूक झाल्यास गोंधळून न जाता पहिले अचूक पाऊल काय उचलावे हे मी सांगतो.",
+                    "bn": "আমি NIRNAY  -  দুর্ঘটনা, ফোন চুরি বা ব্যাংক জালিয়াতির সময় সঠিক পদক্ষেপ নিতে আপনাকে শান্তভাবে সাহায্য করি।",
+                    "ta": "நான் NIRNAY  -  சாலை விபத்து, போன் திருட்டு அல்லது வங்கி மோசடியின் போது பதற்றமின்றி சரியான முதல் படியை எடுக்க உதவுகிறேன்.",
                 },
                 "thanks": {
                     "en": "You're always welcome! Stay safe, and tap the mic anytime you need clear guidance.",
@@ -708,9 +708,9 @@ class IncidentEngine:
                     "ta": "வணக்கம்! நான் NIRNAY, கவனமாக கேட்கிறேன். எல்லாம் நலமா?",
                 },
                 "nothing_wrong": {
-                    "en": "Got it, no problem at all! Take it easy — I'm right here whenever you feel like talking or need a hand.",
-                    "hi": "समझ गया, कोई बात नहीं! आराम से रहिए — जब भी किसी बात पर चर्चा करनी हो, मैं यहीं हूँ।",
-                    "hinglish": "Samajh gaya, koi baat nahi yaar! Aaram se raho — jab bhi kuch baat karni ho ya help chahiye, main yahin hoon.",
+                    "en": "Got it, no problem at all! Take it easy  -  I'm right here whenever you feel like talking or need a hand.",
+                    "hi": "समझ गया, कोई बात नहीं! आराम से रहिए  -  जब भी किसी बात पर चर्चा करनी हो, मैं यहीं हूँ।",
+                    "hinglish": "Samajh gaya, koi baat nahi yaar! Aaram se raho  -  jab bhi kuch baat karni ho ya help chahiye, main yahin hoon.",
                 },
             }
             msg = casual_responses[casual_kind]
@@ -741,7 +741,7 @@ class IncidentEngine:
             instruction_ta=msg.get("ta", msg["en"]),
             instruction_gu=msg.get("gu", msg["hi"]),
             safety_warning=None,
-            source_info="Unreviewed guidance — NIRNAY Contextual Guidance",
+            source_info="Unreviewed guidance  -  NIRNAY Contextual Guidance",
             stuck_alternative="Tap mic to keep talking, or pick an option below.",
             stuck_alternative_hi="बात जारी रखने के लिए माइक दबाएं, या नीचे से चुनें।",
             stuck_alternative_hinglish="Baat karne ke liye mic dabayein, ya neeche se option chunein.",
@@ -1238,7 +1238,7 @@ class IncidentEngine:
 
         # ==============================================================
         # 3B. DIRECT SPECIFIC PLAYBOOKS (Device Lockout, Cyber Harassment,
-        #     Lost Documents, Medical Emergency — direct accurate guidance!)
+        #     Lost Documents, Medical Emergency  -  direct accurate guidance!)
         # ==============================================================
         elif incident_type in (
             IncidentType.DEVICE_LOCKOUT,
@@ -1299,10 +1299,10 @@ class IncidentEngine:
         else:
             if analysis.intent == IntentCategory.PHYSICAL_CHECK_IN:
                 msg = {
-                    "en": "Take care — sit down safely first. Are you hurt or bleeding, or are you okay?",
+                    "en": "Take care  -  sit down safely first. Are you hurt or bleeding, or are you okay?",
                     "hi": "अरे, ध्यान रखिए! पहले थोड़ा संभलकर बैठ जाइए। क्या आपको ज़्यादा चोट या खून आ रहा है, या आप ठीक हैं?",
                     "hinglish": "Are, dhyaan rakhiye! Pehle aaram se baith jaiye. Kya aapko zyada chot ya khoon aa raha hai, ya aap theek hain?",
-                    "mr": "काळजी घ्या — आधी सुरक्षित बसा. तुम्हाला जास्त जखम झाली आहे की तुम्ही ठीक आहात?",
+                    "mr": "काळजी घ्या  -  आधी सुरक्षित बसा. तुम्हाला जास्त जखम झाली आहे की तुम्ही ठीक आहात?",
                     "bn": "সাবধানে আগে একটু বসুন। আপনার কি বেশি চোট লেগেছে, নাকি আপনি ঠিক আছেন?",
                     "ta": "கவனமாக முதலில் பாதுகாப்பாக உட்காருங்கள். உங்களுக்கு காயம் உள்ளதா அல்லது நலமாக இருக்கிறீர்களா?",
                     "gu": "સંભાળીને પહેલા સુરક્ષિત બેસી જાઓ. શું તમને કોઈ ઈજા થઈ છે કે તમે બરાબર છો?",
@@ -1411,7 +1411,7 @@ class IncidentEngine:
                 msg = {
                     "en": "I couldn't catch clear words from the audio. Could you say that again calmly?",
                     "hi": "आवाज़ स्पष्ट सुनाई नहीं दी। कृपया आराम से फिर बताएं कि आपको किस बारे में बात करनी है?",
-                    "hinglish": "Awaaz clear samajh nahi aayi — ek baar phir se aaram se batayein kya baat hai?",
+                    "hinglish": "Awaaz clear samajh nahi aayi  -  ek baar phir se aaram se batayein kya baat hai?",
                     "mr": "आवाज स्पष्ट ऐकू आला नाही. कृपया शांतपणे पुन्हा सांगा काय झाले?",
                     "bn": "কথাটি স্পষ্ট বোঝা যায়নি। দয়া করে আবার বলুন কী হয়েছে?",
                     "ta": "குரல் தெளிவாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் அமைதியாகச் சொல்லுங்கள்.",
@@ -1419,9 +1419,9 @@ class IncidentEngine:
                 }
             else:
                 msg = {
-                    "en": "Tell me briefly in plain words what you need help with — everyday issue, account/payment, lost phone, or safety.",
-                    "hi": "संक्षेप में बताएं कि आपको किस विषय में मदद चाहिए — रोज़मर्रा की उलझन, अकाउंट/पेमेंट, खोया फोन या कोई सुरक्षा चिंता?",
-                    "hinglish": "Short me batayein kis cheez me madad chahiye — koi daily problem, payment/account issue, phone gum hona, ya safety help?",
+                    "en": "Tell me briefly in plain words what you need help with  -  everyday issue, account/payment, lost phone, or safety.",
+                    "hi": "संक्षेप में बताएं कि आपको किस विषय में मदद चाहिए  -  रोज़मर्रा की उलझन, अकाउंट/पेमेंट, खोया फोन या कोई सुरक्षा चिंता?",
+                    "hinglish": "Short me batayein kis cheez me madad chahiye  -  koi daily problem, payment/account issue, phone gum hona, ya safety help?",
                     "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "नक्की काय घडले ते स्पष्ट सांगा.",
                     "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "সঠিক সাহায্যের জন্য স্পষ্ট করে বলুন কী হয়েছে।",
                     "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்.",

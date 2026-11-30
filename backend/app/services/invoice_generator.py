@@ -1,11 +1,12 @@
 from datetime import datetime
 from io import BytesIO
 
-from app.domain.models import CommerceIntentPayload, RuleEvaluationResult
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.domain.models import CommerceIntentPayload, RuleEvaluationResult
 
 
 class InvoicePDFGenerator:

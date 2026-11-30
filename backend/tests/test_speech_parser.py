@@ -1,6 +1,7 @@
 import pytest
-from app.services.speech_parser import IndicSpeechParser
+
 from app.domain.models import IntentType, PaymentMode
+from app.services.speech_parser import IndicSpeechParser
 
 
 @pytest.mark.asyncio

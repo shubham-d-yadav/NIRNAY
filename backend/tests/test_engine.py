@@ -1,11 +1,4 @@
-import pytest
-from app.domain.models import (
-    CommerceIntentPayload,
-    CivicGrievancePayload,
-    InvoiceItem,
-    PaymentMode,
-    IntentType
-)
+from app.domain.models import CivicGrievancePayload, CommerceIntentPayload, InvoiceItem, PaymentMode
 from app.engine.rules import NirnayDecisionEngine
 
 

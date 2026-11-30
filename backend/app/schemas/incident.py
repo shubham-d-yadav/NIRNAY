@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
@@ -167,7 +167,7 @@ class PlaybookStep(BaseModel):
     safety_warning_ta: Optional[str] = None
     safety_warning_gu: Optional[str] = None
 
-    source_info: str = "Unreviewed guidance — official portal reference"
+    source_info: str = "Unreviewed guidance  -  official portal reference"
     stuck_alternative: str = "Contact relevant official department in person."
     stuck_alternative_hi: str = "संबंधित विभाग से व्यक्तिगत रूप से संपर्क करें।"
     stuck_alternative_hinglish: Optional[str] = None
@@ -320,7 +320,7 @@ class DocumentDraft(BaseModel):
     document_type: str
     title: str
     title_hi: str
-    watermark: str = "Draft — Review before submission"
+    watermark: str = "Draft  -  Review before submission"
     recipient: str
     subject: str
     body: str

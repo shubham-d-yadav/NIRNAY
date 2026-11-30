@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 from typing import Any, Dict
 
 from app.schemas.incident import DocumentDraft
@@ -10,7 +10,7 @@ class DocumentDraftGenerator:
     Rules:
     - Never invents data.
     - Missing details are marked with prominent [PLACEHOLDERS].
-    - Displays mandatory 'Draft — Review before submission' watermark.
+    - Displays mandatory 'Draft  -  Review before submission' watermark.
     """
 
     @staticmethod
@@ -45,7 +45,7 @@ The Branch Manager,
 {bank_name},
 {branch_name}.
 
-Subject: Formal Bank Dispute Letter — Request for Investigation & Reversal of Unauthorized Electronic Transaction
+Subject: Formal Bank Dispute Letter  -  Request for Investigation & Reversal of Unauthorized Electronic Transaction
 
 Respected Sir/Madam,
 
@@ -76,7 +76,7 @@ Enclosures:
             document_type="bank_fraud_dispute",
             title="Formal Bank Dispute Letter",
             title_hi="औपचारिक बैंक विवाद पत्र",
-            watermark="Draft — Review before submission",
+            watermark="Draft  -  Review before submission",
             recipient=f"The Branch Manager, {bank_name}",
             subject=f"Dispute of Unauthorized Transaction Rs. {transaction_amount}",
             body=body,
@@ -144,7 +144,7 @@ Alternate Mobile Number: [ALTERNATE CONTACT NUMBER]
             document_type="lost_phone_police_report",
             title="Lost Mobile Phone Police Intimation / GD Draft",
             title_hi="खोया हुआ मोबाइल फोन पुलिस सूचना / GD ड्राफ्ट",
-            watermark="Draft — Review before submission",
+            watermark="Draft  -  Review before submission",
             recipient="The Station House Officer",
             subject=f"Intimation of Lost Mobile Phone ({phone_model} - {phone_number})",
             body=body,

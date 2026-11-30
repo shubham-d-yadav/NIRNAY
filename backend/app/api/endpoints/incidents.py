@@ -1,9 +1,12 @@
-import hashlib
+﻿import hashlib
 import hmac
 import os
 import secrets
 import uuid
 from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.core.rate_limit import check_rate_limit
@@ -20,8 +23,6 @@ from app.services.incident_engine import IncidentEngine
 from app.services.llm_understanding import LLMUnderstandingService
 from app.services.redaction import PIIRedactor
 from app.services.safety_engine import SafetyEngine
-from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Response, UploadFile
-from pydantic import BaseModel, Field
 
 router = APIRouter()
 
@@ -52,9 +53,9 @@ def _apply_redaction_warning(guidance: GuidanceResponse, redacted_types: List[st
     guidance.pii_redacted = bool(redacted_types)
     guidance.redacted_types = redacted_types
     if otp_risk or cred_risk:
-        warn_en = "Never share your OTP, UPI PIN, password, or card details with anyone — not even callers claiming to be from your bank or police. "
-        warn_hi = "कभी भी किसी को अपना OTP, UPI PIN, पासवर्ड या कार्ड नंबर न बताएं — चाहे कोई बैंक या पुलिस के नाम से कॉल करे। "
-        warn_hinglish = "Kabhi kisi ko OTP, UPI PIN, password ya card number mat batayein — chahe koi bank ya police ban kar call kare. "
+        warn_en = "Never share your OTP, UPI PIN, password, or card details with anyone  -  not even callers claiming to be from your bank or police. "
+        warn_hi = "कभी भी किसी को अपना OTP, UPI PIN, पासवर्ड या कार्ड नंबर न बताएं  -  चाहे कोई बैंक या पुलिस के नाम से कॉल करे। "
+        warn_hinglish = "Kabhi kisi ko OTP, UPI PIN, password ya card number mat batayein  -  chahe koi bank ya police ban kar call kare. "
         guidance.message = warn_en + guidance.message
         guidance.message_hi = warn_hi + guidance.message_hi
         if guidance.message_hinglish:

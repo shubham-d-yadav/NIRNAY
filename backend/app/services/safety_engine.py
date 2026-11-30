@@ -1,8 +1,9 @@
 import re
 from typing import Any, Dict, List, Optional
 
-from app.schemas.incident import EmergencyCallBriefing, UrgencyLevel
 from pydantic import BaseModel, Field
+
+from app.schemas.incident import EmergencyCallBriefing, UrgencyLevel
 
 
 class PreLLMSafetyResult(BaseModel):

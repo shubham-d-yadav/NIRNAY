@@ -1,4 +1,4 @@
-import re
+﻿import re
 import unicodedata
 from typing import Any, Dict, Optional, Tuple
 
@@ -113,7 +113,7 @@ class ContextUnderstandingService:
         if ambiguous_amt_match:
             a1, a2 = ambiguous_amt_match.group(1), ambiguous_amt_match.group(2)
             if a1 != a2:
-                uncertain["amount"] = f"Ambiguous amount mentioned ({a1} vs {a2}) — needs confirmation"
+                uncertain["amount"] = f"Ambiguous amount mentioned ({a1} vs {a2})  -  needs confirmation"
 
         # Explicit user uncertainty phrases around numbers/dates/places
         if any(p in norm for p in ["shayad", "maybe", "approx", "lagbhag", "confirm nahi", "yaad nahi", "pata nahi kitne", "5 ya", "10 ya", "kuch hazaar"]):
@@ -300,7 +300,7 @@ class ContextUnderstandingService:
             if len(found_amounts) == 1:
                 entities["amount_mentioned"] = found_amounts[0]
             elif len(found_amounts) > 1:
-                uncertain_segments["amount"] = f"Multiple amounts detected ({', '.join(found_amounts)}) — please confirm exact amount"
+                uncertain_segments["amount"] = f"Multiple amounts detected ({', '.join(found_amounts)})  -  please confirm exact amount"
 
         # Payment channels
         channels = [ch for ch in ["upi", "gpay", "phonepe", "paytm", "debit card", "credit card", "net banking", "atm"] if ch in norm]

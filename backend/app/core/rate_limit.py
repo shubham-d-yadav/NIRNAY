@@ -3,8 +3,9 @@ from collections import defaultdict, deque
 from threading import Lock
 from typing import Deque, Dict
 
-from app.core.config import settings
 from fastapi import HTTPException, Request
+
+from app.core.config import settings
 
 
 class SimpleRateLimiter:

@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+﻿from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI
@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="NIRNAY — From Confusion to Clarity",
+    title="NIRNAY  -  From Confusion to Clarity",
     description="Voice-first incident guidance and response assistant for India.",
     version="1.0.0",
     lifespan=lifespan

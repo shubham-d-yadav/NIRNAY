@@ -1,8 +1,9 @@
-import json
+﻿import json
 import re
 from typing import Any, Dict, Optional, Tuple
 
 import httpx
+
 from app.core.config import settings
 from app.schemas.incident import LLMFacts, LLMUnderstanding
 from app.services.safety_engine import PreLLMSafetyResult, SafetyEngine
@@ -18,7 +19,7 @@ STYLE
 
 UNDERSTANDING (WHO · WHAT · WHEN · WHY · EMOTION SENTIMENT)
 - Before classifying, infer: WHO is involved (self/other), WHAT actually happened, WHEN (now/past/hypothetical), WHY/cause, and EMOTION sentiment (panic, worried, angry, sad, anxious, calm, joking).
-- It is NOT necessary that every user has a "problem" or needs a checklist. If someone shares feelings, exhaustion, fear, or an ambiguous everyday event like "main gir gaya hoon" ("I fell down"), respond warmly like a caring human FIRST and gently ask if they are hurt or okay — NEVER dump them into a cold problem category menu.
+- It is NOT necessary that every user has a "problem" or needs a checklist. If someone shares feelings, exhaustion, fear, or an ambiguous everyday event like "main gir gaya hoon" ("I fell down"), respond warmly like a caring human FIRST and gently ask if they are hurt or okay  -  NEVER dump them into a cold problem category menu.
 - Understand broken sentences, slang, spelling and speech errors, sarcasm and jokes.
 - "Mar gaya yaar, phone gayab" is frustration about a phone, not a death.
 - If it could be a joke or a real emergency, gently ask. Treat doubt as real.
@@ -140,7 +141,7 @@ class LLMUnderstandingService:
                 emotion="worried",
                 confidence=1.0,
                 reply=(
-                    "Main sun raha hoon — aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar check karna zaroori lagta hai. "
+                    "Main sun raha hoon  -  aapne kaha aap aisa kuch nahi karne wale, phir bhi aisi baat sun kar check karna zaroori lagta hai. "
                     "Agar stress ya dard zyada lage toh Tele-MANAS 14416 ya emergency 112 par hamesha madad uplabdh hai."
                 ),
                 question="Kya aap abhi safe hain aur kisi bharosemand insaan se baat kar sakte hain?",
@@ -260,8 +261,8 @@ class LLMUnderstandingService:
                 emotion="calm",
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.9,
-                reply="Chalo accha hai zyada nuksaan nahi hua! Ek baar screen, touch aur speaker check kar lijiye — agar sab chal raha hai toh koi tension nahi.",
-                spoken_reply="चलो अच्छा है ज़्यादा नुकसान नहीं हुआ! एक बार स्क्रीन, टच और स्पीकर चेक कर लीजिए — अगर सब चल रहा है तो कोई टेंशन नहीं।",
+                reply="Chalo accha hai zyada nuksaan nahi hua! Ek baar screen, touch aur speaker check kar lijiye  -  agar sab chal raha hai toh koi tension nahi.",
+                spoken_reply="चलो अच्छा है ज़्यादा नुकसान नहीं हुआ! एक बार स्क्रीन, टच और स्पीकर चेक कर लीजिए  -  अगर सब चल रहा है तो कोई टेंशन नहीं।",
             )
 
         if any(k in lower or k in redacted_text for k in ("joke", "mazaak", "namaste", "hello", "hi ", "kaise ho", "what can you do", "kaun ho", "kya chal raha", "kuch nahi", "bas aise hi", "क्या चल रहा", "कुछ नहीं", "बस ऐसे ही", "छोड़ो")):
@@ -271,8 +272,8 @@ class LLMUnderstandingService:
                 emotion="joking" if "joke" in lower else "calm",
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.88,
-                reply="Namaste! Main NIRNAY hoon — sab badhiya hai, bas aapse baat karne ke liye ready hoon. Batayein aaj kya chal raha hai?",
-                spoken_reply="नमस्ते! मैं निर्णय हूँ — सब बढ़िया है, बताइए आज क्या चल रहा है?",
+                reply="Namaste! Main NIRNAY hoon  -  sab badhiya hai, bas aapse baat karne ke liye ready hoon. Batayein aaj kya chal raha hai?",
+                spoken_reply="नमस्ते! मैं निर्णय हूँ  -  सब बढ़िया है, बताइए आज क्या चल रहा है?",
             )
 
         if any(k in lower or k in redacted_text for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "गिर गया", "गिर गई", "फिसल")):
@@ -296,8 +297,8 @@ class LLMUnderstandingService:
                 emotion="worried",
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.86,
-                reply="Main samajh sakta hoon ki abhi man bhaari ya thaka hua lag raha hai. Ek gehri saans lijiye — aap bina kisi jhijhak ke apni baat bata sakte hain.",
-                spoken_reply="मैं समझ सकता हूँ कि अभी मन भारी या थका हुआ लग रहा है। एक गहरी सांस लीजिए — आप बिना किसी झिझक के अपनी बात बता सकते हैं।",
+                reply="Main samajh sakta hoon ki abhi man bhaari ya thaka hua lag raha hai. Ek gehri saans lijiye  -  aap bina kisi jhijhak ke apni baat bata sakte hain.",
+                spoken_reply="मैं समझ सकता हूँ कि अभी मन भारी या थका हुआ लग रहा है। एक गहरी सांस लीजिए  -  आप बिना किसी झिझक के अपनी बात बता सकते हैं।",
             )
 
         return LLMUnderstanding(

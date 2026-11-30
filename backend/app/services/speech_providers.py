@@ -1,4 +1,4 @@
-import re
+﻿import re
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -398,7 +398,7 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
 
         cleaned = re.sub(r"[*_`#>\[\]]+", "", cleaned)
         # Replace em-dashes and separators with natural breath pauses
-        cleaned = cleaned.replace("—", ", ").replace("·", ", ").replace(" - ", ", ")
+        cleaned = cleaned.replace(" - ", ", ").replace("·", ", ").replace(" - ", ", ")
 
         if is_devanagari_voice:
             cleaned = re.sub(r"\bNIRNAY\b", "निर्णय", cleaned, flags=re.IGNORECASE)

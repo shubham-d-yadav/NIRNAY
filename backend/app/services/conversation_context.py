@@ -1,4 +1,4 @@
-import re
+﻿import re
 from datetime import datetime
 from typing import Optional, Tuple
 
@@ -118,10 +118,10 @@ class ConversationContextService:
         if (is_no or is_yes) and last_question:
             if "authorized" in q_lower or "permission" in q_lower or "अनुमति" in last_question or "परवानगी" in last_question:
                 if is_no:
-                    state.confirmed_facts["transaction_authorized"] = "No — Unauthorized transaction confirmed by user"
+                    state.confirmed_facts["transaction_authorized"] = "No  -  Unauthorized transaction confirmed by user"
                     return "confirmed_unauthorized", False
                 else:
-                    state.confirmed_facts["transaction_authorized"] = "Yes — User interacted or entered credentials under deception"
+                    state.confirmed_facts["transaction_authorized"] = "Yes  -  User interacted or entered credentials under deception"
                     return "confirmed_deception_scam", False
             if "safe" in q_lower or "traffic" in q_lower or "सुरक्षित" in last_question:
                 state.confirmed_facts["user_safety_status"] = "Safe location confirmed" if is_yes else "Needs immediate move away from traffic"

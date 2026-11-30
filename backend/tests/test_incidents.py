@@ -1,9 +1,7 @@
-import pytest
-from app.schemas.incident import IncidentType, UrgencyLevel, IncidentState
+﻿from app.schemas.incident import IncidentState, IncidentType, UrgencyLevel
+from app.services.document_generator import DocumentDraftGenerator
 from app.services.incident_engine import IncidentEngine
 from app.services.safety_engine import SafetyEngine
-from app.services.document_generator import DocumentDraftGenerator
-from app.playbooks.registry import get_playbook
 
 
 def test_demo1_financial_fraud_flow():
@@ -101,7 +99,7 @@ def test_document_draft_generation():
         "cybercrime_ack_number": "ACK-1930-4491"
     }
     draft = DocumentDraftGenerator.generate_bank_dispute_letter(confirmed_facts)
-    assert "Draft — Review before submission" in draft.watermark
+    assert "Draft  -  Review before submission" in draft.watermark
     assert "RBI/2017-18/15" in draft.body
     assert "Rohan Sharma" in draft.body
     assert "State Bank of India" in draft.body

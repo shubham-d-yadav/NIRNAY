@@ -3,6 +3,9 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy.future import select
+
 from app.db.database import AsyncSessionLocal, Base
 from app.schemas.incident import (
     EmotionalTone,
@@ -13,8 +16,6 @@ from app.schemas.incident import (
     TimelineEvent,
     UrgencyLevel,
 )
-from sqlalchemy import Column, DateTime, Integer, String, Text
-from sqlalchemy.future import select
 
 
 class IncidentRecord(Base):

@@ -7,7 +7,6 @@ from app.schemas.incident import IncidentState, IncidentType
 from app.services.document_generator import DocumentDraftGenerator
 from app.services.incident_engine import IncidentEngine
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_APP_DIR = REPO_ROOT / "backend" / "app"
 FRONTEND_SRC_DIR = REPO_ROOT / "frontend" / "src"

@@ -1,11 +1,12 @@
 import json
 from datetime import datetime, timezone
 
-from app.db.database import Base
-from app.domain.models import DecisionState, DecisionStatus
 from sqlalchemy import Column, DateTime, Float, String, Text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+
+from app.db.database import Base
+from app.domain.models import DecisionState, DecisionStatus
 
 
 class DecisionRecord(Base):

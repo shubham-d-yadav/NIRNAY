@@ -1,13 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.endpoints import voice as voice_endpoint
 from app.main import app
 from app.schemas.incident import IncidentType, UrgencyLevel
 from app.services.incident_engine import IncidentEngine
 from app.services.intent_classifier import IntentClassificationService
 from app.services.response_validator import ResponseValidationService
 from app.services.speech_providers import TTSUnavailableError
-from app.api.endpoints import voice as voice_endpoint
 
 
 @pytest.mark.parametrize(
