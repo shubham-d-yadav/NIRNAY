@@ -3,6 +3,7 @@
 > **Team: NIRNAY Labs**
 
 [![CI/CD Pipeline](https://github.com/shubham-d-yadav/NIRNAY/actions/workflows/ci.yml/badge.svg)](https://github.com/shubham-d-yadav/NIRNAY)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-nirnay--guide.vercel.app-brightgreen?style=flat-square&logo=vercel)](https://nirnay-guide.vercel.app/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Zero-Key Ready](https://img.shields.io/badge/API_Keys-Not_Required_for_Startup-success)](file:///.env.example)
 
@@ -82,6 +83,9 @@ All current guidance cards are clearly marked **Unreviewed guidance** until sign
 ---
 
 ## 🛠️ Quickstart Guide
+
+### 🌐 Live Production Deployment
+- **Live Platform**: [https://nirnay-guide.vercel.app/](https://nirnay-guide.vercel.app/)
 
 ### Option 1: Docker Compose (Recommended)
 ```bash
