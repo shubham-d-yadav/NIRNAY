@@ -81,6 +81,7 @@ class ResponseValidationService:
             "mr": "अधिकृत पोर्टल",
             "bn": "অফিশিয়াল পোর্টাল",
             "ta": "அதிகாரப்பூர்வ இணையதளம்",
+            "gu": "અધિકૃત વેબસાઇટ",
             "en": "the official portal",
         }.get(lang_key, "official portal")
         spoken = re.sub(r"https?://\S+", portal_word, spoken)

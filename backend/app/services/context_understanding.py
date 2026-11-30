@@ -38,6 +38,8 @@ class ContextUnderstandingService:
             return "bn-IN"
         if any("\u0B80" <= c <= "\u0BFF" for c in text):
             return "ta-IN"
+        if any("\u0A80" <= c <= "\u0AFF" for c in text):
+            return "gu-IN"
 
         has_devanagari = any("\u0900" <= c <= "\u097F" for c in text)
         if has_devanagari:
@@ -82,7 +84,7 @@ class ContextUnderstandingService:
             return False, "empty_or_too_short", {"transcript": "Speech was too short to understand"}
 
         # Pure punctuation, symbols, filler noises, or keyboard mashing
-        alpha_tokens = re.findall(r"[a-zA-Z\u0900-\u097F\u0980-\u09FF\u0B80-\u0BFF]+", raw)
+        alpha_tokens = re.findall(r"[a-zA-Z\u0900-\u097F\u0980-\u09FF\u0A80-\u0AFF\u0B80-\u0BFF]+", raw)
         filler_noise = {"um", "umm", "uh", "uhh", "hmm", "hmmm", "ah", "aaa", "shh", "xyz", "asdf", "test", "testing"}
         if not alpha_tokens or (len(alpha_tokens) <= 2 and all(t.lower() in filler_noise for t in alpha_tokens)):
             return False, "empty_or_noise", {"transcript": "Only background noise or filler words detected"}

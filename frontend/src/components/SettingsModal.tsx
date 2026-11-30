@@ -19,6 +19,16 @@ interface SettingsModalProps {
   onClearHistory: () => void;
 }
 
+const LANG_BADGES: Record<string, string> = {
+  hinglish: "Hinglish",
+  en: "English",
+  hi: "हिन्दी",
+  mr: "मराठी",
+  bn: "বাংলা",
+  ta: "தமிழ்",
+  gu: "ગુજરાતી",
+};
+
 /**
  * SettingsModal — Manages Neural Voice Persona, Spoken Audio toggle,
  * and local privacy controls (language uses the single top selector).
@@ -61,7 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* 1. Single Language Selector note */}
           <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E4DED3] text-xs text-[#737B78] flex items-center gap-2">
             <Globe className="w-4 h-4 text-[#145B57] shrink-0" aria-hidden="true" />
-            <span>Language ({interfaceLang === "en" ? "English" : interfaceLang === "hi" ? "हिन्दी" : "Hinglish"}) is selected from the header bar.</span>
+            <span>Language ({LANG_BADGES[interfaceLang] || "Hinglish"}) is selected from the top header bar (7 Indian languages supported).</span>
           </div>
 
           {/* 2. Neural Voice Profile */}
@@ -82,10 +92,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="w-full min-h-[44px] p-2.5 rounded-xl border border-[#E4DED3] bg-white text-[#202522] text-sm cursor-pointer"
             >
               <option value="female">
-                Warm &amp; Natural (Swara / Neerja Expressive / Aarohi — Recommended)
+                Warm &amp; Natural (Swara / Neerja / Aarohi / Dhwani — Recommended)
               </option>
               <option value="male">
-                Calm &amp; Composed (Madhur / Prabhat / Manohar)
+                Calm &amp; Composed (Madhur / Prabhat / Manohar / Niranjan)
               </option>
             </select>
           </div>

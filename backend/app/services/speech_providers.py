@@ -142,6 +142,22 @@ class VoiceSelectionRegistry:
                 "notes": "Grounded male Tamil voice.",
             },
         ],
+        "gu": [
+            {
+                "id": "gu-IN-DhwaniNeural",
+                "label": "Dhwani (Natural Gujarati)",
+                "gender": "Female",
+                "locale": "gu-IN",
+                "notes": "Warm, clear conversational Gujarati pronunciation.",
+            },
+            {
+                "id": "gu-IN-NiranjanNeural",
+                "label": "Niranjan (Calm Gujarati)",
+                "gender": "Male",
+                "locale": "gu-IN",
+                "notes": "Steady male Gujarati voice.",
+            },
+        ],
     }
 
     STYLE_PROSODY: Dict[str, Dict[str, str]] = {
@@ -180,6 +196,8 @@ class VoiceSelectionRegistry:
             return "bn"
         if low in ("ta", "ta-in"):
             return "ta"
+        if low in ("gu", "gu-in"):
+            return "gu"
         if low in ("hi", "hi-in"):
             return "hi"
         if low in ("en", "en-in", "en-us"):
@@ -350,9 +368,10 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
     @classmethod
     def _clean_text_for_tts(cls, text: str, language_key: str = "hinglish") -> str:
         cleaned = (text or "").strip()
-        is_hindi_voice = language_key in ("hi", "hinglish", "mr")
+        is_hindi_voice = language_key in ("hi", "hinglish")
+        is_devanagari_voice = language_key in ("hi", "hinglish", "mr")
 
-        if is_hindi_voice:
+        if is_devanagari_voice:
             # Convert common official URLs/domains to crisp spoken phrases before stripping URLs
             domain_spoken = {
                 r"https?://(?:www\.)?cybercrime\.gov\.in\S*|cybercrime\.gov\.in": "साइबर क्राइम डॉट जी ओ वी डॉट इन",
@@ -368,6 +387,12 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
             for pat, repl in domain_spoken.items():
                 cleaned = re.sub(pat, repl, cleaned, flags=re.IGNORECASE)
             cleaned = re.sub(r"https?://\S+", "आधिकारिक वेबसाइट", cleaned)
+        elif language_key == "gu":
+            cleaned = re.sub(r"https?://\S+", "અધિકૃત વેબસાઇટ", cleaned)
+        elif language_key == "bn":
+            cleaned = re.sub(r"https?://\S+", "অফিশিয়াল ওয়েবসাইট", cleaned)
+        elif language_key == "ta":
+            cleaned = re.sub(r"https?://\S+", "அதிகாரப்பூர்வ இணையதளம்", cleaned)
         else:
             cleaned = re.sub(r"https?://\S+", "the official website", cleaned)
 
@@ -375,9 +400,9 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
         # Replace em-dashes and separators with natural breath pauses
         cleaned = cleaned.replace("—", ", ").replace("·", ", ").replace(" - ", ", ")
 
-        if is_hindi_voice:
+        if is_devanagari_voice:
             cleaned = re.sub(r"\bNIRNAY\b", "निर्णय", cleaned, flags=re.IGNORECASE)
-            # Crisp pronunciation for common tech/banking acronyms in Hindi neural voices
+            # Crisp pronunciation for common tech/banking acronyms in Hindi/Marathi neural voices
             acronym_hi = {
                 r"\bTele-MANAS\b": "टेली मानस",
                 r"\bOTP\b": "ओ टी पी",
@@ -394,13 +419,16 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
             for pat, repl in acronym_hi.items():
                 cleaned = re.sub(pat, repl, cleaned, flags=re.IGNORECASE)
 
-            # Transliterate common Roman Hinglish words so hi-IN-SwaraNeural/MadhurNeural
-            # never pronounces Hindi words with English phonetics
-            def _map_hinglish_word(m: re.Match) -> str:
-                word = m.group(0)
-                return cls._HINGLISH_SPEECH_MAP.get(word.lower(), word)
+            if is_hindi_voice:
+                # Transliterate common Roman Hinglish words so hi-IN-SwaraNeural/MadhurNeural
+                # never pronounces Hindi words with English phonetics
+                def _map_hinglish_word(m: re.Match) -> str:
+                    word = m.group(0)
+                    return cls._HINGLISH_SPEECH_MAP.get(word.lower(), word)
 
-            cleaned = re.sub(r"\b[A-Za-z]+\b", _map_hinglish_word, cleaned)
+                cleaned = re.sub(r"\b[A-Za-z]+\b", _map_hinglish_word, cleaned)
+        elif language_key == "gu":
+            cleaned = re.sub(r"\bNIRNAY\b", "નિર્ણય", cleaned, flags=re.IGNORECASE)
         else:
             cleaned = re.sub(r"\bNIRNAY\b", "Nirnay", cleaned)
 

@@ -128,3 +128,30 @@ def test_everyday_conversation_object_drop_and_mild_ailment_do_not_spam_112():
     assert minor_res.incident_type == IncidentType.GENERAL_GUIDANCE
     assert minor_res.requires_emergency_escalation is False
     assert "112" not in minor_res.spoken_message
+
+
+def test_everyday_practical_issues_and_gujarati_never_trigger_false_112():
+    everyday_inputs = [
+        "मेरी बाइक खराब हो गई है",
+        "बिजली चली गई है सुबह से",
+        "मेरी ट्रेन छूट गई",
+        "ऑनलाइन ऑर्डर का रिफंड नहीं आया",
+    ]
+    for phrase in everyday_inputs:
+        res = IncidentEngine.process_initial_statement(phrase, preferred_language="hi-IN")
+        assert res.incident_type == IncidentType.GENERAL_GUIDANCE
+        assert res.requires_emergency_escalation is False
+        assert "112" not in res.message
+        assert "112" not in res.spoken_message
+
+    # Unclear statement stays calm without forcing 112 escalation
+    unclear = IncidentEngine.process_initial_statement("कुछ समझ नहीं आ रहा क्या करूँ", preferred_language="hi-IN")
+    assert unclear.requires_emergency_escalation is False
+    assert "112" not in unclear.spoken_message
+
+    # Gujarati fraud input is recognized natively in Gujarati
+    gu_res = IncidentEngine.process_initial_statement("મારા બેંક ખાતામાંથી પૈસા કપાયા છે", preferred_language="gu-IN")
+    assert gu_res.detected_language == "gu-IN"
+    assert gu_res.incident_type == IncidentType.FINANCIAL_FRAUD
+    assert gu_res.message_gu
+    assert gu_res.recommended_voice == "gu-IN-DhwaniNeural"

@@ -39,14 +39,14 @@ import { SettingsModal } from "@/components/SettingsModal";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import { EmergencyBriefingModal } from "@/components/EmergencyBriefingModal";
 
-export type LangKey = "hinglish" | "en" | "hi" | "mr" | "bn" | "ta";
+export type LangKey = "hinglish" | "en" | "hi" | "mr" | "bn" | "ta" | "gu";
 
 interface TranslationBundle {
   key: LangKey;
   name: string;
   badge: string;
   speechCode: string;
-  scriptAttr: "latin" | "devanagari" | "bengali" | "tamil";
+  scriptAttr: "latin" | "devanagari" | "bengali" | "tamil" | "gujarati";
   htmlLang: string;
   homeHeadline: string;
   homeSupporting: string;
@@ -674,15 +674,106 @@ const TRANSLATIONS: Record<LangKey, TranslationBundle> = {
     sourcesHeading: "சரிபார்க்கப்பட்ட அரசு ஆதாரங்கள்",
     voiceDetailHint: "கூடுதல் விவரம் பேச NIRNAY சின்னத்தைத் தட்டவும்",
   },
+  gu: {
+    key: "gu",
+    name: "ગુજરાતી (Gujarati)",
+    badge: "ગુજરાતી",
+    speechCode: "gu-IN",
+    scriptAttr: "gujarati",
+    htmlLang: "gu",
+    homeHeadline: "જણાવો શું થયું છે.",
+    homeSupporting: "શાંતિથી બોલો. અમે તમને આગળનું યોગ્ય પગલું સમજવામાં મદદ કરીશું.",
+    tapToSpeak: "બોલવા માટે ગોળ પર ટચ કરો",
+    tapToStop: "સાંભળવાનું બંધ કરો",
+    tapToInterrupt: "બોલવાનું બંધ કરો",
+    typeInstead: "ટાઈપ કરીને જણાવો",
+    listeningLabel: "સાંભળી રહ્યા છીએ...",
+    processingLabel: "સમજી રહ્યા છીએ...",
+    speakingStatusLabel: "બોલી રહ્યા છીએ...",
+    clarifyStatusLabel: "કૃપા કરીને આ વિગત તપાસો",
+    completedStatusLabel: "પગલું પૂર્ણ થયું",
+    errorStatusLabel: "માઇક્રોફોન ઉપલબ્ધ નથી",
+    editTranscript: "અમે જે સાંભળ્યું (સુધારો કે ચકાસો)",
+    sendTranscript: "મોકલો",
+    retryMic: "ફરી બોલો",
+    autoProceedHint: "રોકાશો એટલે આપમેળે આગળ વધશે",
+    transcriptPlaceholder: "શું થયું તે અહીં લખો...",
+    privacyShort: "ઓડિયો સાચવવામાં આવતો નથી; ઇતિહાસ તમારા બ્રાઉઝરમાં ખાનગી ટોકન સાથે રહે છે.",
+    privacyDetailsLabel: "વિગત",
+    privacySummary:
+      "NIRNAY ક્યારેય ઓડિયો રેકોર્ડ કરતું નથી; બ્રાઉઝરની વૉઇસ સેવા લખાણમાં ફેરવી શકે છે. OTP, PIN, પાસવર્ડ અને કાર્ડ નંબર પહેલાં હટાવી દેવામાં આવે છે. ઇતિહાસ તમારા બ્રાઉઝરમાં જ રહે છે અને ગમે ત્યારે કાઢી શકાય છે.",
+    micPermissionError: "માઇકની પરવાનગી નથી — નીચે ટાઈપ કરો.",
+    micUnsupportedError: "અહીં માઇક ઉપલબ્ધ નથી — નીચે ટાઈપ કરો.",
+    emergencyQuickLabel: "ઈમરજન્સી? 112 પર કોલ કરો",
+    emergencyQuickNote: "કોલ તમે જ કરશો",
+    cardsTitle: "અથવા વિકલ્પ પસંદ કરો",
+    accidentTitle: "માર્ગ અકસ્માત",
+    accidentDesc: "તાત્કાલિક સુરક્ષા અને આગળના પગલાં.",
+    phoneTitle: "ફોન ચોરી કે ખોવાયો",
+    phoneDesc: "SIM બ્લોક, UPI સુરક્ષા અને ફોન લોક કરો.",
+    upiTitle: "બેંક / UPI ફ્રોડ",
+    upiDesc: "ખાતું સુરક્ષિત કરો અને તરત રિપોર્ટ કરો.",
+    otherTitle: "અન્ય કોઈ વાત",
+    otherDesc: "તમારા શબ્દોમાં જણાવો કે શું થયું છે.",
+    clarifyTitle: "માહિતીની પુષ્ટિ કરો",
+    clarifySubtitle: "અમે જે સાંભળ્યું તેની પુષ્ટિ કરો:",
+    tapToConfirm: "પુષ્ટિ કરો:",
+    doneNext: "પૂર્ણ, આગળ વધો",
+    repeat: "ફરી સાંભળો",
+    speakingLabel: "બોલી રહ્યા છીએ",
+    cantDoThis: "અત્યારે આ શક્ય નથી",
+    askDetails: "લખીને વધુ વિગત ઉમેરો",
+    viewRecord: "ઘટના રેકોર્ડ જુઓ",
+    recordTitle: "તમારો ઘટના રેકોર્ડ",
+    addPhoto: "ફોટો ઉમેરો",
+    edit: "વિગતો સુધારો",
+    createDraft: "ફરિયાદ ડ્રાફ્ટ બનાવો",
+    deleteRecord: "રેકોર્ડ કાઢી નાખો",
+    emptyTimeline: "હજુ સુધી કોઈ સમયરેખા નોંધાયેલી નથી.",
+    photosLabel: "જોડાયેલા પુરાવાના ફોટા",
+    stuckTitle: "વૈકલ્પિક રસ્તો",
+    stuckPrompt: "જો અત્યારે આ પગલું શક્ય ન હોય:",
+    understood: "સમજાયું",
+    stepWord: "પગલું",
+    ofWord: "માંથી",
+    incidentAccident: "માર્ગ અકસ્માત",
+    incidentPhone: "ફોન ચોરી / ખોવાયો",
+    incidentUpi: "બેંક / UPI ફ્રોડ",
+    incidentOther: "સુરક્ષા માર્ગદર્શન",
+    casualHeader: "NIRNAY સહાયક",
+    casualPrompt: "આગળ વાત કરવા માટે NIRNAY ચિહ્ન દબાવો અથવા નીચેથી વિકલ્પ પસંદ કરો.",
+    voiceFallbackNote: "આ ડિવાઇસનો ઉપલબ્ધ વૉઇસ વપરાઈ રહ્યો છે.",
+    homeBtn: "હોમ",
+    stepsBtn: "પગલાં",
+    historyLabel: "ઇતિહાસ",
+    settingsLabel: "સેટિંગ્સ",
+    emergencyHeading: "તાત્કાલિક સુરક્ષા પ્રાથમિકતા",
+    emergencyPrompt: "જો કોઈને તરત જોખમ હોય, તો હમણાં જ 112 ડાયલ કરો.",
+    emergencyDisclaimer: "NIRNAY આપમેળે કોલ કરતું નથી. કોલ તમે જ શરૂ કરો છો.",
+    dial112: "112 ડાયલ કરો",
+    callBriefing: "કોલ સારાંશ",
+    followUpLabel: "આ વિગત તપાસો:",
+    understoodLabel: "NIRNAY શું સમજ્યું:",
+    confirmedLabel: "પુષ્ટિ થયેલ વિગતો:",
+    uncertainLabel: "પુષ્ટિ માટે બાકી વિગતો:",
+    urgencyEmergency: "તાત્કાલિક",
+    urgencyUrgent: "મહત્વપૂર્ણ",
+    urgencyNormal: "શાંત માર્ગદર્શન",
+    sourcesHeading: "અધિકૃત સરકારી સ્ત્રોતો",
+    voiceDetailHint: "વધુ વિગત કહેવા NIRNAY ચિહ્ન દબાવો",
+  },
 };
 
-const ACTIVE_LANG_KEYS: LangKey[] = ["hinglish", "en", "hi"];
+const ACTIVE_LANG_KEYS: LangKey[] = ["hinglish", "en", "hi", "mr", "bn", "ta", "gu"];
 
-// Marathi, Bengali, and Tamil are hidden for now until reviewed and synced; old TRANSLATIONS remain preserved.
 const LANG_OPTIONS: LangOption[] = [
   { key: "hinglish", name: "Hinglish", badge: "Hinglish" },
   { key: "en", name: "English", badge: "English" },
   { key: "hi", name: "हिन्दी (Hindi)", badge: "हिन्दी" },
+  { key: "mr", name: "मराठी (Marathi)", badge: "मराठी" },
+  { key: "bn", name: "বাংলা (Bengali)", badge: "বাংলা" },
+  { key: "ta", name: "தமிழ் (Tamil)", badge: "தமிழ்" },
+  { key: "gu", name: "ગુજરાતી (Gujarati)", badge: "ગુજરાતી" },
 ];
 
 const SPEECH_HUMAN_NAME: Record<string, string> = {
@@ -691,6 +782,7 @@ const SPEECH_HUMAN_NAME: Record<string, string> = {
   "mr-IN": "Marathi",
   "bn-IN": "Bengali",
   "ta-IN": "Tamil",
+  "gu-IN": "Gujarati",
 };
 
 const ZERO_BANDS: [number, number, number, number, number] = [0, 0, 0, 0, 0];
@@ -1138,7 +1230,7 @@ export default function Home() {
           chosenLang = chosenVoice?.lang || "en-IN";
           fallback = true;
         }
-      } else if (activeKey === "bn" || activeKey === "ta") {
+      } else if (activeKey === "bn" || activeKey === "ta" || activeKey === "gu") {
         const nativeVoices = byPrefix(activeKey);
         if (nativeVoices.length > 0) {
           chosenVoice = pickNaturalVoice(nativeVoices);
@@ -1213,6 +1305,7 @@ export default function Home() {
           mr: { female: "mr-IN-AarohiNeural", male: "mr-IN-ManoharNeural" },
           bn: { female: "bn-IN-TanishaaNeural", male: "bn-IN-BashkarNeural" },
           ta: { female: "ta-IN-PallaviNeural", male: "ta-IN-ValluvarNeural" },
+          gu: { female: "gu-IN-DhwaniNeural", male: "gu-IN-NiranjanNeural" },
         };
         const selectedVoiceId =
           voiceByLangGender[activeKey]?.[gender] || "hi-IN-SwaraNeural";
@@ -1309,6 +1402,7 @@ export default function Home() {
     if (responseLang === "hinglish") return inc.question_hinglish || inc.question_hi || inc.question || t.clarifySubtitle;
     if (responseLang === "bn") return inc.question_bn || inc.question_hi || inc.question || t.clarifySubtitle;
     if (responseLang === "ta") return inc.question_ta || inc.question || t.clarifySubtitle;
+    if (responseLang === "gu") return inc.question_gu || inc.question_hi || inc.question || t.clarifySubtitle;
     return inc.question || t.clarifySubtitle;
   };
 
@@ -1319,6 +1413,7 @@ export default function Home() {
     if (responseLang === "hinglish") return inc.question_hinglish || inc.question_hi || inc.question;
     if (responseLang === "bn") return inc.question_bn || inc.question_hi || inc.question;
     if (responseLang === "ta") return inc.question_ta || inc.question;
+    if (responseLang === "gu") return inc.question_gu || inc.question_hi || inc.question;
     return inc.question;
   };
 
@@ -1339,6 +1434,9 @@ export default function Home() {
     if (rLang === "ta") {
       return step?.instruction_ta || inc?.message_ta || step?.instruction || inc?.message || "";
     }
+    if (rLang === "gu") {
+      return step?.instruction_gu || inc?.message_gu || step?.instruction_hi || step?.instruction || inc?.message || "";
+    }
     return step?.instruction || inc?.message || "";
   };
 
@@ -1355,6 +1453,7 @@ export default function Home() {
     if (responseLang === "hinglish") return step.title_hinglish || step.title_hi || step.title;
     if (responseLang === "bn") return step.title_bn || step.title_hi || step.title;
     if (responseLang === "ta") return step.title_ta || step.title;
+    if (responseLang === "gu") return step.title_gu || step.title_hi || step.title;
     return step.title;
   };
 
@@ -1365,6 +1464,7 @@ export default function Home() {
     if (responseLang === "hinglish") return step.safety_warning_hinglish || step.safety_warning_hi || step.safety_warning;
     if (responseLang === "bn") return step.safety_warning_bn || step.safety_warning_hi || step.safety_warning;
     if (responseLang === "ta") return step.safety_warning_ta || step.safety_warning;
+    if (responseLang === "gu") return step.safety_warning_gu || step.safety_warning_hi || step.safety_warning;
     return step.safety_warning;
   };
 
@@ -1375,6 +1475,7 @@ export default function Home() {
     if (responseLang === "hinglish") return step.stuck_alternative_hinglish || step.stuck_alternative_hi || step.stuck_alternative;
     if (responseLang === "bn") return step.stuck_alternative_bn || step.stuck_alternative_hi || step.stuck_alternative;
     if (responseLang === "ta") return step.stuck_alternative_ta || step.stuck_alternative;
+    if (responseLang === "gu") return step.stuck_alternative_gu || step.stuck_alternative_hi || step.stuck_alternative;
     return step.stuck_alternative || step.stuck_alternative_hi;
   };
 
@@ -1382,6 +1483,9 @@ export default function Home() {
     if (responseLang === "mr") return evt.description_mr || evt.description_hi || evt.description;
     if (responseLang === "hi") return evt.description_hi || evt.description;
     if (responseLang === "hinglish") return evt.description_hinglish || evt.description_hi || evt.description;
+    if (responseLang === "bn") return evt.description_bn || evt.description_hi || evt.description;
+    if (responseLang === "ta") return evt.description_ta || evt.description;
+    if (responseLang === "gu") return evt.description_gu || evt.description_hi || evt.description;
     return evt.description;
   };
 
@@ -2056,6 +2160,7 @@ export default function Home() {
         hinglish: "Road par accident ho gaya hai, madad chahiye",
         bn: "রাস্তায় দুর্ঘটনা ঘটেছে, জরুরি সাহায্য চাই",
         ta: "சாலையில் விபத்து ஏற்பட்டுள்ளது, உடனடி உதவி தேவை",
+        gu: "રસ્તા પર અકસ્માત થયો છે, તાત્કાલિક મદદ જોઈએ છે",
       },
       phone: {
         en: "My phone was stolen, block SIM and UPI",
@@ -2064,6 +2169,7 @@ export default function Home() {
         hinglish: "Mera phone chori ya gum ho gaya hai",
         bn: "আমার ফোন চুরি হয়েছে বা হারিয়ে গেছে",
         ta: "என் போன் திருடப்பட்டது அல்லது தொலைந்துவிட்டது",
+        gu: "મારો ફોન ચોરાઈ કે ખોવાઈ ગયો છે",
       },
       fraud: {
         en: "Unauthorized money debited from bank account",
@@ -2072,6 +2178,7 @@ export default function Home() {
         hinglish: "Mere account se paise cut gaye hain, fraud hua hai",
         bn: "আমার ব্যাংক অ্যাকাউন্ট থেকে অবৈধভাবে টাকা কেটে গেছে",
         ta: "என் வங்கிக் கணக்கிலிருந்து அனுமதியின்றி பணம் எடுக்கப்பட்டது",
+        gu: "મારા બેંક ખાતામાંથી અનધિકૃત રીતે પૈસા કપાઈ ગયા છે",
       },
     };
     handleStartIncident(prompts[type][responseLang] || prompts[type].en);
@@ -2123,6 +2230,10 @@ export default function Home() {
           onOpenHistory={loadHistory}
           historyLabel={t.historyLabel}
           settingsLabel={t.settingsLabel}
+          isEmergencyActive={Boolean(
+            incident &&
+              (incident.requires_emergency_escalation || incident.urgency === "emergency")
+          )}
           showBack={screen !== "home"}
           onBack={() => {
             stopSpeaking();

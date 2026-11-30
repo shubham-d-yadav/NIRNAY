@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.playbooks.registry import get_playbook
 from app.schemas.incident import (
@@ -54,6 +54,10 @@ class IncidentEngine:
         # Check Tamil script
         if re.search(r"[\u0B80-\u0BFF]", clean):
             return "ta-IN"
+
+        # Check Gujarati script
+        if re.search(r"[\u0A80-\u0AFF]", clean):
+            return "gu-IN"
 
         # Check Devanagari script (Marathi vs Hindi)
         if re.search(r"[\u0900-\u097F]", clean):
@@ -210,6 +214,7 @@ class IncidentEngine:
                     "mr": response.question_mr or "",
                     "bn": response.question_bn or "",
                     "ta": response.question_ta or "",
+                    "gu": response.question_gu or "",
                 },
             )
             ConversationContextService.record_question(state, active_question)
@@ -228,6 +233,7 @@ class IncidentEngine:
                     "mr": response.question_mr or "",
                     "bn": response.question_bn or "",
                     "ta": response.question_ta or "",
+                    "gu": response.question_gu or "",
                 },
             )
             response.previous_questions = [q] if q else []
@@ -251,23 +257,30 @@ class IncidentEngine:
 
     @classmethod
     def _pick_spoken_text(cls, lang_code: str, texts: Dict[str, str]) -> str:
-        code = lang_code.lower()
-        # Marathi, Bengali, and Tamil are hidden until reviewed & synced; route cleanly to Hindi/Hinglish/English
+        code = (lang_code or "").lower()
         if "hinglish" in code:
             return texts.get("hinglish") or texts.get("hi") or texts.get("en", "")
-        if any(k in code for k in ("hi", "mr", "bn", "ta")):
-            return texts.get("hi") or texts.get("en", "")
+        for key in ("gu", "mr", "bn", "ta", "hi"):
+            if key in code:
+                return texts.get(key) or texts.get("hi") or texts.get("en", "")
         return texts.get("en") or texts.get("hi", "")
 
     @classmethod
     def _pick_step_spoken(cls, lang_code: str, step: Optional[PlaybookStep], fallback_texts: Dict[str, str]) -> str:
-        if step and (step.spoken or step.spoken_hi or step.spoken_hinglish):
+        if step and any(
+            getattr(step, f, None)
+            for f in ("spoken", "spoken_hi", "spoken_hinglish", "spoken_mr", "spoken_bn", "spoken_ta", "spoken_gu")
+        ):
             return cls._pick_spoken_text(
                 lang_code,
                 {
                     "en": step.spoken or step.instruction,
                     "hi": step.spoken_hi or step.instruction_hi,
                     "hinglish": step.spoken_hinglish or step.instruction_hinglish or step.instruction_hi,
+                    "mr": step.spoken_mr or step.instruction_mr or step.instruction_hi,
+                    "bn": step.spoken_bn or step.instruction_bn or step.instruction_hi,
+                    "ta": step.spoken_ta or step.instruction_ta or step.instruction,
+                    "gu": step.spoken_gu or step.instruction_gu or step.instruction_hi,
                 },
             )
         return cls._pick_spoken_text(lang_code, fallback_texts)
@@ -287,36 +300,189 @@ class IncidentEngine:
 
         casual_kind = cls._classify_casual_intent(clean_text) or "banter"
 
-        # Informational query answers (unreviewed reference; no unapproved claims)
-        if intent == IntentCategory.GENERAL_INFORMATION_QUERY:
+        # Everyday practical guidance & informational answers (unreviewed reference; zero false 112)
+        everyday_guides: Dict[str, Tuple[Dict[str, str], Dict[str, str]]] = {
+            "everyday_vehicle_breakdown": (
+                {
+                    "en": "Vehicle Check & Roadside Help",
+                    "hi": "वाहन खराबी — शांत सहायता",
+                    "hinglish": "Gaadi / Bike Breakdown Help",
+                    "mr": "वाहन बिघाड — शांत मदत",
+                    "bn": "গাড়ি বিকল — সহজ পরামর্শ",
+                    "ta": "வாகனப் பழுது உதவி",
+                    "gu": "વાહન બગડ્યું — શાંત મદદ",
+                },
+                {
+                    "en": "Park safely off the lane, switch on hazard/indicator lights, check fuel/battery or nearby mechanic on Maps, and use your insurer's RSA (Roadside Assistance) if covered.",
+                    "hi": "गाड़ी/बाइक को सड़क के किनारे सुरक्षित खड़ा करें, इंडिकेटर/हज़ार्ड लाइट ऑन करें, नज़दीकी मैकेनिक या अपनी बीमा कंपनी की रोडसाइड असिस्टेंस (RSA) से संपर्क करें।",
+                    "hinglish": "Gaadi ya bike ko road ke kinare safe jagah lagayein, hazard light on karein, Maps par nearby mechanic dekhein ya apni insurance RSA helpline par call karein.",
+                    "mr": "वाहन रस्त्याच्या कडेला सुरक्षित उभे करा, इंडिकेटर चालू करा आणि जवळचा मेकॅनिक किंवा विम्याची RSA मदत तपासा.",
+                    "bn": "গাড়ি রাস্তার পাশে নিরাপদ জায়গায় রাখুন, ইন্ডিকেটর জ্বালান এবং কাছের মেকানিক বা বিমা কোম্পানির RSA নম্বরে যোগাযোগ করুন।",
+                    "ta": "வாகனத்தைச் சாலையோரம் பாதுகாப்பாக நிறுத்தி, அருகிலுள்ள மெக்கானிக் அல்லது காப்பீட்டு RSA உதவியை அணுகவும்.",
+                    "gu": "વાહનને રસ્તાની બાજુમાં સુરક્ષિત પાર્ક કરો, ઇન્ડિકેટર ચાલુ કરો અને નજીકના મિકેનિક અથવા વીમાની RSA મદદ લો.",
+                },
+            ),
+            "everyday_travel_delay": (
+                {
+                    "en": "Travel / Ticket Alternates",
+                    "hi": "यात्रा / टिकट विकल्प",
+                    "hinglish": "Travel / Ticket Next Steps",
+                    "mr": "प्रवास / तिकीट पर्याय",
+                    "bn": "ভ্রমণ / টিকিট পরামর্শ",
+                    "ta": "பயணம் / டிக்கெட் மாற்று வழிகள்",
+                    "gu": "મુસાફરી / ટિકિટ વિકલ્પો",
+                },
+                {
+                    "en": "Stay calm at a safe waiting area, check the next train/bus on IRCTC/official transport apps, review TDR/refund rules inside your booking app, and inform family of updated timing.",
+                    "hi": "शांत रहें और सुरक्षित प्रतीक्षा क्षेत्र में रुकें। IRCTC या आधिकारिक ऐप पर अगली ट्रेन/बस देखें, बुकिंग ऐप में रिफंड/TDR विकल्प जांचें और घर पर नया समय बता दें।",
+                    "hinglish": "Shant rahein aur station par safe waiting jagah rukein. IRCTC ya official app par agli train/bus dekhein, refund/TDR check karein aur ghar par update de dein.",
+                    "mr": "सुरक्षित प्रतीक्षालयात थांबा, अधिकृत ॲपवर पुढची ट्रेन/बस तपासा आणि परतावा नियम पहा.",
+                    "bn": "নিরাপদ স্থানে অপেক্ষা করে পরবর্তী ট্রেন/বাস ও রিফান্ড অপশন অফিশিয়াল অ্যাপে দেখুন।",
+                    "ta": "பாதுகாப்பான இடத்தில் இருந்து அடுத்த ரயில்/பேருந்து மற்றும் ரீஃபண்ட் விவரங்களை அதிகாரப்பூர்வ செயலியில் பார்க்கவும்.",
+                    "gu": "સુરક્ષિત જગ્યાએ રહીને ઓફિશિયલ એપ પર આગામી ટ્રેન/બસ અને રિફંડ વિકલ્પ તપાસો.",
+                },
+            ),
+            "everyday_order_refund": (
+                {
+                    "en": "Order & Refund Support",
+                    "hi": "ऑर्डर और रिफंड सहायता",
+                    "hinglish": "Order / Refund Steps",
+                    "mr": "ऑर्डर व परतावा मदत",
+                    "bn": "অর্ডার ও রিফান্ড সহায়তা",
+                    "ta": "ஆர்டர் மற்றும் ரீஃபண்ட் உதவி",
+                    "gu": "ઓર્ડર અને રિફંડ મદદ",
+                },
+                {
+                    "en": "Raise a ticket inside the shopping/delivery app's Help section with screenshots of your invoice. For unresolved consumer grievances, you can contact National Consumer Helpline 1915.",
+                    "hi": "डिलीवरी/शॉपिंग ऐप के Help सेक्शन में ऑर्डर आईडी और स्क्रीनशॉट के साथ टिकट दर्ज करें। समाधान न होने पर राष्ट्रीय उपभोक्ता हेल्पलाइन 1915 पर शिकायत कर सकते हैं।",
+                    "hinglish": "Shopping/delivery app ke Help section me screenshot ke saath complaint raise karein. Hal na ho toh National Consumer Helpline 1915 par shikayat kar sakte hain.",
+                    "mr": "अ‍ॅपमधील Help विभागात स्क्रीनशॉटसह तक्रार नोंदवा. प्रतिसाद न मिळाल्यास ग्राहक हेल्पलाइन 1915 वर संपर्क साधा.",
+                    "bn": "অ্যাপের Help সেকশনে স্ক্রিনশটসহ অভিযোগ জানান। সমাধান না হলে উপভোক্তা হেল্পলাইন 1915-এ যোগাযোগ করতে পারেন।",
+                    "ta": "செயலியின் Help பகுதியில் புகார் பதிவு செய்யவும்; தீர்வு கிடைக்காவிட்டால் நுகர்வோர் உதவி எண் 1915-ஐ அணுகவும்.",
+                    "gu": "એપના Help વિભાગમાં સ્ક્રીનશોટ સાથે ફરિયાદ કરો. ઉકેલ ન આવે તો ગ્રાહક હેલ્પલાઇન 1915 નો સંપર્ક કરી શકો છો.",
+                },
+            ),
+            "everyday_utility_outage": (
+                {
+                    "en": "Power / Water / Utility Check",
+                    "hi": "बिजली / पानी / सेवा सहायता",
+                    "hinglish": "Bijli / Paani / WiFi Support",
+                    "mr": "वीज / पाणी मदत",
+                    "bn": "বিদ্যুৎ / জল পরিষেবা",
+                    "ta": "மின்சாரம் / தண்ணீர் உதவி",
+                    "gu": "વીજળી / પાણી સહાય",
+                },
+                {
+                    "en": "Check if the outage is area-wide on your local DISCOM/municipal app or complaint number, log a fault ticket using your consumer number, and keep phones charged on low-power mode.",
+                    "hi": "अपनी बिजली कंपनी (DISCOM) या नगर निगम के ऐप/हेल्पलाइन पर कस्टमर नंबर से शिकायत दर्ज करें, और फोन को बैटरी-सेवर मोड पर रखें।",
+                    "hinglish": "Apne DISCOM ya municipal app/helpline par consumer number se complaint log karein, aur phone ko power-saving mode par rakhein.",
+                    "mr": "तुमच्या वीज/पाणीपुरवठा ग्राहक क्रमांकावरून अधिकृत ॲपवर तक्रार नोंदवा.",
+                    "bn": "আপনার বিদ্যুৎ বা পুরসভা পরিষেবার গ্রাহক নম্বর দিয়ে অফিশিয়াল হেল্পলাইনে অভিযোগ জানান।",
+                    "ta": "உங்கள் மின்சார/குடிநீர் நுகர்வோர் எண்ணுடன் அதிகாரப்பூர்வ செயலியில் புகார் பதிவு செய்யவும்.",
+                    "gu": "તમારી વીજ/પાણી કંપનીની એપ કે હેલ્પલાઇન પર કસ્ટમર નંબરથી ફરિયાદ નોંધાવો.",
+                },
+            ),
+            "everyday_housing_rent": (
+                {
+                    "en": "Tenant & Housing Clarity",
+                    "hi": "किराया / आवास मार्गदर्शन",
+                    "hinglish": "Rent / Housing Guidance",
+                    "mr": "भाडे व घरगुती मार्गदर्शन",
+                    "bn": "ভাড়া ও বাসস্থান পরামর্শ",
+                    "ta": "வாடகை வழிகாட்டுதல்",
+                    "gu": "ભાડા અને મકાન માર્ગદર્શન",
+                },
+                {
+                    "en": "Review your signed rent agreement terms, keep payment receipts and written messages (WhatsApp/email) saved, and reach out to Tele-Law (14454) or Legal Aid (15100) if a dispute escalates.",
+                    "hi": "अपना रेंट एग्रीमेंट और पेमेंट रसीदें/मैसेज संभाल कर रखें। विवाद बढ़ने पर आप टेली-लॉ 14454 या विधिक सहायता 15100 से सलाह ले सकते हैं।",
+                    "hinglish": "Apna rent agreement aur payment receipts/messages save rakhein. Agar matter bade toh Tele-Law 14454 ya Legal Aid 15100 par salah le sakte hain.",
+                    "mr": "भाडे करार आणि पेमेंट पावत्या जपून ठेवा; गरज पडल्यास Tele-Law 14454 वर कायदेशीर सल्ला घ्या.",
+                    "bn": "ভাড়ার চুক্তিপত্র ও পেমেন্ট রসিদ সংরক্ষণ করুন; প্রয়োজনে 14454 বা 15100-এ পরামর্শ নিন।",
+                    "ta": "வாடகை ஒப்பந்தம் மற்றும் ரசீதுகளைப் பாதுகாக்கவும்; தேவைப்பட்டால் 14454 அல்லது 15100-ஐ அணுகவும்.",
+                    "gu": "ભાડા કરાર અને પેમેન્ટની રસીદો સાચવો; જરૂર પડ્યે Tele-Law 14454 અથવા 15100 ની સલાહ લો.",
+                },
+            ),
+            "everyday_work_exam_stress": (
+                {
+                    "en": "Steady Perspective & Calm Focus",
+                    "hi": "तनाव प्रबंधन — एक कदम एक बार",
+                    "hinglish": "Calm Focus & Stress Relief",
+                    "mr": "शांत मन आणि पुढचे पाऊल",
+                    "bn": "মানসিক প্রশান্তি ও মনোযোগ",
+                    "ta": "மன அமைதி மற்றும் கவனம்",
+                    "gu": "શાંત મન અને યોગ્ય ધ્યાન",
+                },
+                {
+                    "en": "Take three slow breaths and step away from the pressure for two minutes. Write down just ONE small task you can finish next — you do not have to solve the entire week tonight.",
+                    "hi": "तीन धीमी सांस लें और दो मिनट का विराम लें। अभी पूरा सप्ताह एक साथ हल करने की ज़रूरत नहीं — केवल एक छोटा अगला काम लिखकर उसी पर ध्यान दें।",
+                    "hinglish": "Teen gehri aur dheemi saans lein. Abhi saari cheezein ek saath solve karne ki zaroorat nahi — bas aaj ka ek chhota step likhein aur us par dhyan dein.",
+                    "mr": "तीन शांत श्वास घ्या. सर्व गोष्टी एकदम सोडवण्याची घाई न करता फक्त पुढचे एक छोटे काम निवडा.",
+                    "bn": "তিনটি ধীর শ্বাস নিন। সব একসাথে ভাবার চাপ না নিয়ে শুধু পরের একটি ছোট কাজ ঠিক করুন।",
+                    "ta": "மூன்று முறை ஆழமாக மூச்சு விட்டு, அடுத்த ஒரு சிறிய வேலையில் மட்டும் கவனம் செலுத்துங்கள்.",
+                    "gu": "ત્રણ ધીમા શ્વાસ લો અને આખા અઠવાડિયાનો ભાર એકસાથે લેવાને બદલે માત્ર એક નાનું આગલું કામ પસંદ કરો.",
+                },
+            ),
+            "everyday_device_care": (
+                {
+                    "en": "Phone Quick Check",
+                    "hi": "फोन की सामान्य जांच",
+                    "hinglish": "Phone Hang / Battery Tips",
+                    "mr": "फोन देखभाल टिप्स",
+                    "bn": "ফোন সহজ সমাধান",
+                    "ta": "போன் பராமரிப்பு குறிப்புகள்",
+                    "gu": "ફોન માટે સરળ ઉપાય",
+                },
+                {
+                    "en": "Close unused background apps, enable battery saver, restart the phone once cleanly, and clear unneeded media/cache if storage is near full.",
+                    "hi": "बैकग्राउंड में चल रहे भारी ऐप्स बंद करें, बैटरी सेवर ऑन करें, फोन को एक बार रीस्टार्ट करें और अनावश्यक बड़ी फ़ाइलें हटाएं।",
+                    "hinglish": "Background apps band karein, battery saver on karein, phone ko ek baar restart karein aur extra cache/videos clear karein.",
+                    "mr": "बॅकग्राउंड ॲप्स बंद करा, बॅटरी सेव्हर सुरू करा आणि फोन एकदा रीस्टार्ट करा.",
+                    "bn": "ব্যাকগ্রাউন্ড অ্যাপ বন্ধ করুন, ব্যাটারি সেভার চালু করুন এবং ফোন একবার রিস্টার্ট করুন।",
+                    "ta": "பயன்படுத்தாத செயலிகளை மூடி, பேட்டரி சேவரை இயக்கி, போனை ஒருமுறை ரீஸ்டார்ட் செய்யவும்.",
+                    "gu": "બેકગ્રાઉન્ડ એપ્સ બંધ કરો, બેટરી સેવર ચાલુ કરો અને ફોનને એકવાર રિસ્ટાર્ટ કરો.",
+                },
+            ),
+        }
+
+        if analysis.clarification_reason in everyday_guides:
+            title_map, msg = everyday_guides[analysis.clarification_reason]
+        elif intent == IntentCategory.GENERAL_INFORMATION_QUERY:
             if any(k in norm for k in ["rbi", "fraud", "bank"]):
                 msg = {
                     "en": "Report any unauthorized bank or UPI transaction to helpline 1930 and your bank's 24x7 fraud number as soon as possible, and file a complaint on cybercrime.gov.in.",
                     "hi": "किसी भी अनधिकृत बैंक या UPI लेनदेन की सूचना जल्द से जल्द 1930 और अपने बैंक की 24x7 हेल्पलाइन पर दें, और cybercrime.gov.in पर शिकायत दर्ज करें।",
                     "hinglish": "Kisi bhi unauthorized bank ya UPI transaction ki report jald se jald 1930 aur apne bank ki helpline par karein, aur cybercrime.gov.in par complaint darj karein.",
+                    "gu": "કોઈપણ અનધિકૃત બેંક કે UPI વ્યવહારની જાણ તાત્કાલિક 1930 અને તમારી બેંકની 24x7 હેલ્પલાઇન પર કરો, અને cybercrime.gov.in પર ફરિયાદ નોંધાવો.",
                 }
             elif "ceir" in norm or "sanchar" in norm:
                 msg = {
                     "en": "Sanchar Saathi (sancharsaathi.gov.in / ceir.gov.in) is the Government of India portal to block a lost or stolen mobile phone using your IMEI and police complaint number.",
                     "hi": "संचार साथी (sancharsaathi.gov.in / ceir.gov.in) भारत सरकार का पोर्टल है, जहाँ पुलिस शिकायत के बाद खोए फोन का IMEI ब्लॉक किया जा सकता है।",
                     "hinglish": "Sanchar Saathi (sancharsaathi.gov.in / ceir.gov.in) Government of India ka portal hai jahan police report ke baad lost phone ka IMEI block kiya jata hai.",
+                    "gu": "સંચાર સાથી (sancharsaathi.gov.in / ceir.gov.in) ભારત સરકારનું પોર્ટલ છે, જ્યાં પોલીસ ફરિયાદ પછી ખોવાયેલા ફોનનો IMEI બ્લોક કરી શકાય છે.",
                 }
             elif "1930" in norm:
                 msg = {
                     "en": "1930 is India's National Cyber Crime Helpline. Calling 1930 quickly after online fraud helps freeze suspicious transfers.",
                     "hi": "1930 भारत की राष्ट्रीय साइबर क्राइम हेल्पलाइन है। ऑनलाइन धोखाधड़ी के तुरंत बाद 1930 पर कॉल करने से संदिग्ध लेनदेन रोकने में मदद मिलती है।",
                     "hinglish": "1930 India ki National Cyber Crime Helpline hai. Online fraud ke baad turant 1930 call karne se paise hold karne me madad milti hai.",
+                    "gu": "1930 ભારતની રાષ્ટ્રીય સાયબર ક્રાઇમ હેલ્પલાઇન છે. ઓનલાઇન ફ્રોડ પછી તરત 1930 પર કોલ કરવાથી શંકાસ્પદ ટ્રાન્સફર રોકવામાં મદદ મળે છે.",
                 }
             else:
                 msg = {
-                    "en": "I can share unreviewed guidance on emergency 112 calls, reporting fraud on 1930, blocking your SIM with customer care, or blocking a lost phone on Sanchar Saathi. What would you like to know?",
-                    "hi": "मैं 112 आपातकालीन कॉल, 1930 पर फ्रॉड रिपोर्ट, कस्टमर केयर से सिम ब्लॉक या संचार साथी से फोन ब्लॉक करने की जानकारी दे सकता हूँ। आप क्या जानना चाहते हैं?",
-                    "hinglish": "Main 112 emergency help, 1930 fraud report, customer care se SIM block ya Sanchar Saathi par phone block karne ki jaankari de sakta hoon. Kya jaanna chahte hain?",
+                    "en": "I can share unreviewed guidance on fraud reporting (1930), blocking your SIM with customer care, locking a lost phone on Sanchar Saathi, or everyday travel/consumer steps. What would you like to know?",
+                    "hi": "मैं 1930 पर फ्रॉड रिपोर्ट, कस्टमर केयर से सिम ब्लॉक, संचार साथी पर फोन लॉक, या सामान्य दैनिक सहायता की जानकारी दे सकता हूँ। आप क्या जानना चाहते हैं?",
+                    "hinglish": "Main 1930 fraud report, SIM block, Sanchar Saathi phone block, ya daily travel/consumer help ke baare me jaankari de sakta hoon. Kya jaanna chahte hain?",
+                    "gu": "હું 1930 ફ્રોડ રિપોર્ટ, સિમ બ્લોક, સંચાર સાથી ફોન બ્લોક અથવા રોજિંદા પ્રશ્નો અંગે માહિતી આપી શકું છું. તમારે શું જાણવું છે?",
                 }
             title_map = {
                 "en": "General Guidance (Unreviewed)",
                 "hi": "सामान्य जानकारी",
                 "hinglish": "Samaanya Jankari",
+                "mr": "सामान्य माहिती",
+                "bn": "সাধারণ তথ্য",
+                "ta": "பொது வழிகாட்டுதல்",
+                "gu": "સામાન્ય માહિતી",
             }
         elif intent == IntentCategory.CELEBRATION_GOOD_NEWS:
             msg = {
@@ -566,12 +732,14 @@ class IncidentEngine:
             title_mr=title_map.get("mr", title_map["hi"]),
             title_bn=title_map.get("bn", title_map["hi"]),
             title_ta=title_map.get("ta", title_map["en"]),
+            title_gu=title_map.get("gu", title_map["hi"]),
             instruction=msg["en"],
             instruction_hi=msg["hi"],
             instruction_hinglish=msg["hinglish"],
             instruction_mr=msg.get("mr", msg["hi"]),
             instruction_bn=msg.get("bn", msg["hi"]),
             instruction_ta=msg.get("ta", msg["en"]),
+            instruction_gu=msg.get("gu", msg["hi"]),
             safety_warning=None,
             source_info="Unreviewed guidance — NIRNAY Contextual Guidance",
             stuck_alternative="Tap mic to keep talking, or pick an option below.",
@@ -580,6 +748,7 @@ class IncidentEngine:
             stuck_alternative_mr="बोलण्यासाठी माइक दाबा किंवा खालीलपैकी एक पर्याय निवडा.",
             stuck_alternative_bn="কথা বলতে মাইক চাপুন বা নিচের একটি বিকল্প বেছে নিন।",
             stuck_alternative_ta="பேச மைக்கை அழுத்தவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்.",
+            stuck_alternative_gu="વાત કરવા માટે માઇક દબાવો અથવા નીચેથી વિકલ્પ પસંદ કરો.",
         )
 
         return GuidanceResponse(
@@ -589,6 +758,7 @@ class IncidentEngine:
             message_mr=msg.get("mr", msg["hi"]),
             message_bn=msg.get("bn", msg["hi"]),
             message_ta=msg.get("ta", msg["en"]),
+            message_gu=msg.get("gu", msg["hi"]),
             spoken_message=spoken,
             incident_id="",
             incident_type=IncidentType.GENERAL_GUIDANCE,
@@ -800,7 +970,8 @@ class IncidentEngine:
                 "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Turant 112 par call karein. Safe jagah hatein aur apni exact location batayein.",
                 "mr": "तात्काळ 112 वर कॉल करा. आपले अचूक स्थान सांगा.",
                 "bn": "অবিলম্বে 112 নম্বরে কল করুন। আপনার অবস্থান জানান।",
-                "ta": "உடனடியாக 112-ஐ அழைக்கவும். உங்கள் இருப்பிடத்தைக் கூறவும்."
+                "ta": "உடனடியாக 112-ஐ அழைக்கவும். உங்கள் இருப்பிடத்தைக் கூறவும்.",
+                "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "તાત્કાલિક 112 પર કોલ કરો. તમારું ચોક્કસ સ્થળ જણાવો.",
             }
             qst = {
                 "en": "Are you in a safe location away from oncoming traffic?",
@@ -808,7 +979,8 @@ class IncidentEngine:
                 "hinglish": "Kya aap chalte traffic se door safe jagah par hain?",
                 "mr": "तुम्ही चालू वाहतुकीपासून दूर सुरक्षित ठिकाणी आहात का?",
                 "bn": "আপনি কি যানবাহন চলাচল থেকে দূরে নিরাপদ স্থানে আছেন?",
-                "ta": "நீங்கள் போக்குவரத்திலிருந்து விலகி பாதுகாப்பான இடத்தில் இருக்கிறீர்களா?"
+                "ta": "நீங்கள் போக்குவரத்திலிருந்து விலகி பாதுகாப்பான இடத்தில் இருக்கிறீர்களா?",
+                "gu": "શું તમે ચાલુ ટ્રાફિકથી દૂર સુરક્ષित જગ્યાએ છો?",
             }
             nxt = {
                 "en": "Move to safety away from traffic and call 112 immediately.",
@@ -816,7 +988,8 @@ class IncidentEngine:
                 "hinglish": "Traffic se door safe hatein aur turant 112 par call karein.",
                 "mr": "वाहतुकीपासून दूर सुरक्षित व्हा आणि तात्काळ 112 वर कॉल करा.",
                 "bn": "যানবাহন থেকে দূরে সরুন এবং 112 নম্বরে কল করুন।",
-                "ta": "பாதுகாப்பாக சென்று உடனே 112-ஐ அழைக்கவும்."
+                "ta": "பாதுகாப்பாக சென்று உடனே 112-ஐ அழைக்கவும்.",
+                "gu": "ટ્રાફિકથી દૂર સુરક્ષિત જગ્યાએ જાઓ અને તરત 112 પર કોલ કરો.",
             }
 
             options_en = ["Yes, in safe spot", "No, on the road / need help", "Someone is seriously injured"]
@@ -825,7 +998,8 @@ class IncidentEngine:
                 "hi": ["हाँ, सुरक्षित स्थान पर हूँ", "नहीं, सड़क पर मदद चाहिए", "कोई गंभीर रूप से घायल है"],
                 "hinglish": ["Haan, safe jagah par hoon", "Nahi, road par madad chahiye", "Koi serious ghayal hai"],
                 "bn": ["হ্যাঁ, নিরাপদ স্থানে আছি", "না, রাস্তায় সাহায্য চাই", "কেউ গুরুতর আহত"],
-                "ta": ["ஆம், பாதுகாப்பாக உள்ளேன்", "இல்லை, உதவி தேவை", "கடுமையான காயம்"]
+                "ta": ["ஆம், பாதுகாப்பாக உள்ளேன்", "இல்லை, உதவி தேவை", "கடுமையான காயம்"],
+                "gu": ["હા, સુરક્ષિત જગ્યાએ છું", "ના, રસ્તા પર મદદ જોઈએ છે", "કોઈ ગંભીર રીતે ઘાયલ છે"],
             }
 
             spoken = cls._pick_step_spoken(active_lang, first_step, msg)
@@ -837,6 +1011,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id="",
                 incident_type=incident_type,
@@ -850,12 +1025,14 @@ class IncidentEngine:
                 question_mr=qst["mr"],
                 question_bn=qst["bn"],
                 question_ta=qst["ta"],
+                question_gu=qst["gu"],
                 next_action=nxt["en"],
                 next_action_hi=nxt["hi"],
                 next_action_hinglish=nxt["hinglish"],
                 next_action_mr=nxt["mr"],
                 next_action_bn=nxt["bn"],
                 next_action_ta=nxt["ta"],
+                next_action_gu=nxt["gu"],
                 clarification_needed=False,
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
@@ -881,7 +1058,8 @@ class IncidentEngine:
                 "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Turant 1930 par call karein aur saath hi apne bank ki 24x7 helpline par call karke aage ke payments aur card freeze karwayein.",
                 "mr": "त्वरित 1930 वर कॉल करा आणि आपल्या बँकेच्या 24x7 हेल्पलाइनवर कॉल करून खाते व कार्ड ब्लॉक करा.",
                 "bn": "অবিলম্বে 1930 নম্বরে কল করুন এবং আপনার ব্যাংকের হেল্পলাইনে কল করে অ্যাকাউন্ট ও কার্ড ব্লক করুন।",
-                "ta": "உடனடியாக 1930-ஐ அழைத்து, உங்கள் வங்கியின் உதவி எண்ணையும் அழைத்து கணக்கை முடக்கவும்."
+                "ta": "உடனடியாக 1930-ஐ அழைத்து, உங்கள் வங்கியின் உதவி எண்ணையும் அழைத்து கணக்கை முடக்கவும்.",
+                "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "તાત્કાલિક 1930 પર કોલ કરો અને તમારી બેંકની 24x7 હેલ્પલાઇન પર કોલ કરીને ખાતું અને કાર્ડ બ્લોક કરાવો.",
             }
             qst = {
                 "en": "Was this transaction authorized by you?",
@@ -889,7 +1067,8 @@ class IncidentEngine:
                 "hinglish": "Kya yeh transaction aapki permission se hua tha?",
                 "mr": "हा व्यवहार तुमच्या परवानगीने किंवा संमतीने झाला होता का?",
                 "bn": "এই লেনদেনটি কি আপনার অনুমতিতে হয়েছিল?",
-                "ta": "இந்த பரிவர்த்தனை உங்கள் அனுமதியுடன் நடந்ததா?"
+                "ta": "இந்த பரிவர்த்தனை உங்கள் அனுமதியுடன் நடந்ததா?",
+                "gu": "શું આ વ્યવહાર તમારી મંજૂરીથી થયો હતો?",
             }
             nxt = {
                 "en": "Call 1930 and your bank helpline immediately to stop further payments.",
@@ -897,7 +1076,8 @@ class IncidentEngine:
                 "hinglish": "Turant 1930 aur apne bank helpline par call karke payment rukwayein.",
                 "mr": "खाते सुरक्षित करण्यासाठी त्वरित 1930 आणि बँकेला कळवा.",
                 "bn": "অ্যাকাউন্ট সুরক্ষিত করতে 1930 এবং ব্যাংকে কল করুন।",
-                "ta": "கணக்கை முடக்க 1930 மற்றும் வங்கியை அழைக்கவும்."
+                "ta": "கணக்கை முடக்க 1930 மற்றும் வங்கியை அழைக்கவும்.",
+                "gu": "આગળના પેમેન્ટ રોકવા તરત 1930 અને તમારી બેંક હેલ્પલાઇન પર કોલ કરો.",
             }
 
             options_en = ["No, completely unauthorized", "Yes, but suspect a fraud/scam", "Deducted twice"]
@@ -906,7 +1086,8 @@ class IncidentEngine:
                 "hi": ["नहीं, अनधिकृत फ्रॉड है", "हाँ, लेकिन धोखाधड़ी हुई", "दो बार पैसे कट गए"],
                 "hinglish": ["Nahi, unauthorized fraud hai", "Haan, par scam hua hai", "Do baar paise cut gaye"],
                 "bn": ["না, সম্পূর্ণ অননুমোদিত", "হ্যাঁ, তবে প্রতারিত হয়েছি", "দুবার টাকা কেটেছে"],
-                "ta": ["இல்லை, அனுமதியற்ற மோசடி", "ஆம், ஆனால் ஏமாற்றப்பட்டேன்", "இரண்டு முறை பிடித்தம்"]
+                "ta": ["இல்லை, அனுமதியற்ற மோசடி", "ஆம், ஆனால் ஏமாற்றப்பட்டேன்", "இரண்டு முறை பிடித்தம்"],
+                "gu": ["ના, બિલકુલ અનધિકૃત છે", "હા, પણ ફ્રોડની શંકા છે", "બે વાર પૈસા કપાયા"],
             }
 
             # If amount/entity was ambiguous, ask confirmation instead of guessing
@@ -917,7 +1098,8 @@ class IncidentEngine:
                     "hinglish": "Exact kitne paise kate hain yeh confirm karein, taaki bank ya 1930 report me galat amount na likha jaye.",
                     "mr": "कृपया नेमकी किती रक्कम कापली गेली ते स्पष्ट करा, जेणेकरून बँक नोंदीत चूक होणार नाही.",
                     "bn": "সঠিক কত টাকা কাটা হয়েছে অনুগ্রহ করে নিশ্চিত করুন।",
-                    "ta": "தவறான பதிவு தவிர்க்க சரியான தொகையை உறுதிப்படுத்தவும்."
+                    "ta": "தவறான பதிவு தவிர்க்க சரியான தொகையை உறுதிப்படுத்தவும்.",
+                    "gu": "બેંક રિપોર્ટમાં ભૂલ ન થાય તે માટે કૃપા કરીને ચોક્કસ રકમ જણાવો.",
                 }
 
             spoken = cls._pick_step_spoken(active_lang, first_step, msg)
@@ -929,6 +1111,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id="",
                 incident_type=incident_type,
@@ -942,12 +1125,14 @@ class IncidentEngine:
                 question_mr=qst["mr"],
                 question_bn=qst["bn"],
                 question_ta=qst["ta"],
+                question_gu=qst["gu"],
                 next_action=nxt["en"],
                 next_action_hi=nxt["hi"],
                 next_action_hinglish=nxt["hinglish"],
                 next_action_mr=nxt["mr"],
                 next_action_bn=nxt["bn"],
                 next_action_ta=nxt["ta"],
+                next_action_gu=nxt["gu"],
                 clarification_needed=True,
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
@@ -973,7 +1158,8 @@ class IncidentEngine:
                 "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Check karein ki phone Android hai ya iPhone, aur apni telecom company ke customer care ko call karke SIM block karwayein.",
                 "mr": "आपल्या टेलिकॉम कंपनीच्या कस्टमर केअरला कॉल करून सिम कार्ड त्वरित ब्लॉक करा.",
                 "bn": "আপনার টেলিকম কোম্পানির কাস্টমার কেয়ারে কল করে অবিলম্বে সিম কার্ড ব্লক করুন।",
-                "ta": "உங்கள் தொலைத்தொடர்பு நிறுவனத்தின் வாடிக்கையாளர் சேவையை அழைத்து சிம் கார்டை முடக்கவும்."
+                "ta": "உங்கள் தொலைத்தொடர்பு நிறுவனத்தின் வாடிக்கையாளர் சேவையை அழைத்து சிம் கார்டை முடக்கவும்.",
+                "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "તમારો ફોન Android છે કે iPhone તે તપાસો, અને ટેલિકોમ કસ્ટમર કેર પર કોલ કરીને SIM બ્લોક કરાવો.",
             }
             qst = {
                 "en": "Is your phone Android or iPhone, and was it stolen or misplaced?",
@@ -981,7 +1167,8 @@ class IncidentEngine:
                 "hinglish": "Kya aapka phone Android hai ya iPhone, aur kya phone chori hua hai ya kahin chhoot gaya hai?",
                 "mr": "तुमचा फोन Android आहे की iPhone, आणि तो चोरीला गेला आहे की कुठे विसरला आहे?",
                 "bn": "আপনার ফোন কি Android নাকি iPhone, এবং এটি চুরি হয়েছে নাকি কোথাও ফেলে এসেছেন?",
-                "ta": "உங்கள் போன் Android அல்லது iPhone-ஆ, அது திருடப்பட்டதா அல்லது மறந்து வைத்துவிட்டீர்களா?"
+                "ta": "உங்கள் போன் Android அல்லது iPhone-ஆ, அது திருடப்பட்டதா அல்லது மறந்து வைத்துவிட்டீர்களா?",
+                "gu": "તમારો ફોન Android છે કે iPhone, અને તે ચોરાઈ ગયો છે કે ક્યાંક મૂકાઈ ગયો છે?",
             }
             nxt = {
                 "en": "Call your telecom company's customer care to block the SIM.",
@@ -989,7 +1176,8 @@ class IncidentEngine:
                 "hinglish": "Apni telecom company ke customer care ko call karke SIM block karwayein.",
                 "mr": "सिम कार्ड ब्लॉक करण्यासाठी टेलिकॉम कस्टमर केअरशी संपर्क साधा.",
                 "bn": "সিম কার্ড ব্লক করার জন্য টেলিকম কাস্টমার কেয়ারে যোগাযোগ করুন।",
-                "ta": "சிம் கார்டை முடக்க வாடிக்கையாளர் சேவையைத் தொடர்பு கொள்ளவும்."
+                "ta": "சிம் கார்டை முடக்க வாடிக்கையாளர் சேவையைத் தொடர்பு கொள்ளவும்.",
+                "gu": "SIM બ્લોક કરવા માટે તમારી ટેલિકોમ કંપનીના કસ્ટમર કેર પર કોલ કરો.",
             }
 
             options_en = ["Android (stolen / lost)", "iPhone (stolen / lost)", "Don't know / Misplaced"]
@@ -998,7 +1186,8 @@ class IncidentEngine:
                 "hi": ["Android (चोरी / गुम)", "iPhone (चोरी / गुम)", "पता नहीं / कहीं छूट गया"],
                 "hinglish": ["Android (chori / gum)", "iPhone (chori / gum)", "Pata nahi / kahin chhoot gaya"],
                 "bn": ["Android (চুরি / হারিয়েছে)", "iPhone (চুরি / হারিয়েছে)", "জানি না / ভুলে রেখেছি"],
-                "ta": ["Android (திருட்டு / தொலைந்தது)", "iPhone (திருட்டு / தொலைந்தது)", "தெரியாது / மறந்துவிட்டது"]
+                "ta": ["Android (திருட்டு / தொலைந்தது)", "iPhone (திருட்டு / தொலைந்தது)", "தெரியாது / மறந்துவிட்டது"],
+                "gu": ["Android (ચોરી / ખોવાયો)", "iPhone (ચોરી / ખોવાયો)", "ખબર નથી / ક્યાંક ભૂલાઈ ગયો"],
             }
 
             spoken = cls._pick_step_spoken(active_lang, first_step, msg)
@@ -1010,6 +1199,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id="",
                 incident_type=incident_type,
@@ -1023,12 +1213,14 @@ class IncidentEngine:
                 question_mr=qst["mr"],
                 question_bn=qst["bn"],
                 question_ta=qst["ta"],
+                question_gu=qst["gu"],
                 next_action=nxt["en"],
                 next_action_hi=nxt["hi"],
                 next_action_hinglish=nxt["hinglish"],
                 next_action_mr=nxt["mr"],
                 next_action_bn=nxt["bn"],
                 next_action_ta=nxt["ta"],
+                next_action_gu=nxt["gu"],
                 clarification_needed=True,
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
@@ -1061,6 +1253,7 @@ class IncidentEngine:
                 "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "दिलेल्या पावलांचे पालन करा.",
                 "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "নির্দেশিত পদক্ষেপ অনুসরণ করুন।",
                 "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட படியைப் பின்பற்றவும்.",
+                "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "આપેલા પગલાંનું પાલન કરો.",
             }
             spoken = cls._pick_step_spoken(active_lang, first_step, msg)
 
@@ -1071,6 +1264,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id="",
                 incident_type=incident_type,
@@ -1085,6 +1279,7 @@ class IncidentEngine:
                 next_action_mr=first_step.title_mr if first_step else None,
                 next_action_bn=first_step.title_bn if first_step else None,
                 next_action_ta=first_step.title_ta if first_step else None,
+                next_action_gu=first_step.title_gu if first_step else None,
                 clarification_needed=False,
                 source_references=sources,
                 requires_confirmation=bool(analysis.uncertain_segments),
@@ -1110,6 +1305,7 @@ class IncidentEngine:
                     "mr": "काळजी घ्या — आधी सुरक्षित बसा. तुम्हाला जास्त जखम झाली आहे की तुम्ही ठीक आहात?",
                     "bn": "সাবধানে আগে একটু বসুন। আপনার কি বেশি চোট লেগেছে, নাকি আপনি ঠিক আছেন?",
                     "ta": "கவனமாக முதலில் பாதுகாப்பாக உட்காருங்கள். உங்களுக்கு காயம் உள்ளதா அல்லது நலமாக இருக்கிறீர்களா?",
+                    "gu": "સંભાળીને પહેલા સુરક્ષિત બેસી જાઓ. શું તમને કોઈ ઈજા થઈ છે કે તમે બરાબર છો?",
                 }
                 qst = {
                     "en": "Are you hurt, in pain, or just slipped?",
@@ -1118,14 +1314,16 @@ class IncidentEngine:
                     "mr": "तुम्हाला जखम झाली आहे की तुम्ही ठीक आहात?",
                     "bn": "আপনার কি চোট লেগেছে, নাকি ঠিক আছেন?",
                     "ta": "காயம் ஏற்பட்டுள்ளதா அல்லது நலமாக உள்ளீர்களா?",
+                    "gu": "શું તમને ઈજા થઈ છે, દુખાવો છે કે બરાબર છો?",
                 }
                 nxt = {
-                    "en": "Tell me how you feel or choose an option below. Call 112 if seriously hurt.",
-                    "hi": "बताइए अभी कैसा लग रहा है। ज़्यादा चोट हो तो तुरंत 112 मिलाएँ।",
-                    "hinglish": "Batayein abhi kaisa lag raha hai. Zyada chot ho toh 112 par call karein.",
-                    "mr": "आता कसे वाटते ते सांगा. जास्त त्रास असल्यास 112 वर कॉल करा.",
-                    "bn": "এখন কেমন লাগছে জানান। বেশি চোট হলে 112 কল করুন।",
+                    "en": "Tell me how you feel or choose an option below.",
+                    "hi": "बताइए अभी कैसा लग रहा है, या नीचे से विकल्प चुनें।",
+                    "hinglish": "Batayein abhi kaisa lag raha hai, ya neeche se option chunein.",
+                    "mr": "आता कसे वाटते ते सांगा, किंवा खालील पर्याय निवडा.",
+                    "bn": "এখন কেমন লাগছে জানান, বা নিচের অপশন বেছে নিন।",
                     "ta": "இப்போது எப்படி உணர்கிறீர்கள் என்று சொல்லுங்கள்.",
+                    "gu": "અત્યારે કેવું લાગે છે તે જણાવો અથવા નીચેથી વિકલ્પ પસંદ કરો.",
                 }
                 options_en = [
                     "Serious injury or bleeding (Call 112)",
@@ -1158,6 +1356,11 @@ class IncidentEngine:
                         "லேசான வலி உள்ளது",
                         "நான் நலமாக இருக்கிறேன்",
                     ],
+                    "gu": [
+                        "વધુ ઈજા કે લોહી નીકળે છે (112)",
+                        "હળવો દુખાવો છે",
+                        "હું બરાબર છું, બસ લપસી ગયો હતો",
+                    ],
                 }
                 spoken = cls._pick_spoken_text(active_lang, msg)
                 resp = GuidanceResponse(
@@ -1167,6 +1370,7 @@ class IncidentEngine:
                     message_mr=msg["mr"],
                     message_bn=msg["bn"],
                     message_ta=msg["ta"],
+                    message_gu=msg["gu"],
                     spoken_message=spoken,
                     incident_id="",
                     incident_type=IncidentType.UNKNOWN,
@@ -1180,12 +1384,14 @@ class IncidentEngine:
                     question_mr=qst["mr"],
                     question_bn=qst["bn"],
                     question_ta=qst["ta"],
+                    question_gu=qst["gu"],
                     next_action=nxt["en"],
                     next_action_hi=nxt["hi"],
                     next_action_hinglish=nxt["hinglish"],
                     next_action_mr=nxt["mr"],
                     next_action_bn=nxt["bn"],
                     next_action_ta=nxt["ta"],
+                    next_action_gu=nxt["gu"],
                     clarification_needed=True,
                     clarification_options=options_en,
                     clarification_options_localized=options_loc,
@@ -1203,21 +1409,23 @@ class IncidentEngine:
 
             if analysis.intent == IntentCategory.NOISE_OR_GARBAGE:
                 msg = {
-                    "en": "I couldn't catch clear words from the audio. Could you say that again calmly in Hindi, Hinglish, or English?",
-                    "hi": "आवाज़ स्पष्ट सुनाई नहीं दी। कृपया आराम से फिर बताएं कि क्या हुआ है?",
-                    "hinglish": "Awaaz clear samajh nahi aayi — ek baar phir se aaram se batayein kya hua hai?",
+                    "en": "I couldn't catch clear words from the audio. Could you say that again calmly?",
+                    "hi": "आवाज़ स्पष्ट सुनाई नहीं दी। कृपया आराम से फिर बताएं कि आपको किस बारे में बात करनी है?",
+                    "hinglish": "Awaaz clear samajh nahi aayi — ek baar phir se aaram se batayein kya baat hai?",
                     "mr": "आवाज स्पष्ट ऐकू आला नाही. कृपया शांतपणे पुन्हा सांगा काय झाले?",
                     "bn": "কথাটি স্পষ্ট বোঝা যায়নি। দয়া করে আবার বলুন কী হয়েছে?",
-                    "ta": "குரல் தெளிவாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் அமைதியாகச் சொல்லுங்கள்."
+                    "ta": "குரல் தெளிவாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் அமைதியாகச் சொல்லுங்கள்.",
+                    "gu": "અવાજ સ્પષ્ટ સંભળાયો નહીં. કૃપા કરીને શાંતિથી ફરીથી જણાવો કે શું વાત છે?",
                 }
             else:
                 msg = {
-                    "en": "I want to understand you clearly — is there an urgent situation, or are you just sharing what happened?",
-                    "hi": "मैं आपकी बात ध्यान से समझना चाहता हूँ — क्या कोई आपात स्थिति है, या आप बस अपनी बात साझा कर रहे हैं?",
-                    "hinglish": "Main aapki baat dhyan se samajhna chahta hoon — kya koi emergency ya madad chahiye, ya aap bas kuch share kar rahe hain?",
+                    "en": "Tell me briefly in plain words what you need help with — everyday issue, account/payment, lost phone, or safety.",
+                    "hi": "संक्षेप में बताएं कि आपको किस विषय में मदद चाहिए — रोज़मर्रा की उलझन, अकाउंट/पेमेंट, खोया फोन या कोई सुरक्षा चिंता?",
+                    "hinglish": "Short me batayein kis cheez me madad chahiye — koi daily problem, payment/account issue, phone gum hona, ya safety help?",
                     "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "नक्की काय घडले ते स्पष्ट सांगा.",
                     "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "সঠিক সাহায্যের জন্য স্পষ্ট করে বলুন কী হয়েছে।",
-                    "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்."
+                    "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "சரியான உதவிக்கு என்ன நடந்தது என்பதைத் தெளிவாகக் கூறுங்கள்.",
+                    "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "તમને કઈ બાબતમાં મદદ જોઈએ છે તે ટૂંકમાં જણાવો.",
                 }
             qst = {
                 "en": "What fits best right now?",
@@ -1225,7 +1433,8 @@ class IncidentEngine:
                 "hinglish": "Abhi inme se kya sahi lagta hai?",
                 "mr": "तुम्हाला यापैकी नेमक्या कोणत्या समस्येसाठी मदत हवी आहे?",
                 "bn": "নিচের কোন বিষয়টি আপনার সমস্যার সাথে মিলে যায়?",
-                "ta": "இவற்றில் எந்தச் சூழ்நிலைக்கு உங்களுக்கு உதவி தேவை?"
+                "ta": "இவற்றில் எந்தச் சூழ்நிலைக்கு உங்களுக்கு உதவி தேவை?",
+                "gu": "અત્યારે નીચેમાંથી કયો વિકલ્પ સૌથી યોગ્ય છે?",
             }
             nxt = {
                 "en": "Speak clearly or choose an option below.",
@@ -1233,7 +1442,8 @@ class IncidentEngine:
                 "hinglish": "Bolkar batayein ya neeche diye options me se chunein.",
                 "mr": "बोलून सांगा किंवा खालील पर्यायांपैकी निवडा.",
                 "bn": "কথা বলে জানান বা নিচের বিকল্প বেছে নিন।",
-                "ta": "பேசித் தெரிவிக்கவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்."
+                "ta": "பேசித் தெரிவிக்கவும் அல்லது கீழே உள்ளதைத் தேர்ந்தெடுக்கவும்.",
+                "gu": "સ્પષ્ટ બોલીને જણાવો અથવા નીચેથી વિકલ્પ પસંદ કરો.",
             }
 
             options_en = [
@@ -1278,7 +1488,14 @@ class IncidentEngine:
                     "வங்கி / UPI மோசடி",
                     "சாலை விபத்து / மருத்துவ அவசரம்",
                     "கணக்கு ஹேக் / ஆவணம் தொலைவு"
-                ]
+                ],
+                "gu": [
+                    "પાસવર્ડ ભૂલી ગયો / ફોન લોક છે",
+                    "ફોન ચોરાઈ કે ખોવાઈ ગયો",
+                    "બેંક કે UPI ફ્રોડ",
+                    "માર્ગ અકસ્માત / મેડિકલ ઈમરજન્સી",
+                    "એકાઉન્ટ હેક / દસ્તાવેજ ખોવાયો"
+                ],
             }
 
             spoken = cls._pick_spoken_text(active_lang, msg)
@@ -1290,6 +1507,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id="",
                 incident_type=IncidentType.UNKNOWN,
@@ -1303,12 +1521,14 @@ class IncidentEngine:
                 question_mr=qst["mr"],
                 question_bn=qst["bn"],
                 question_ta=qst["ta"],
+                question_gu=qst["gu"],
                 next_action=nxt["en"],
                 next_action_hi=nxt["hi"],
                 next_action_hinglish=nxt["hinglish"],
                 next_action_mr=nxt["mr"],
                 next_action_bn=nxt["bn"],
                 next_action_ta=nxt["ta"],
+                next_action_gu=nxt["gu"],
                 clarification_needed=True,
                 clarification_options=options_en,
                 clarification_options_localized=options_loc,
@@ -1456,26 +1676,26 @@ class IncidentEngine:
                 state.incident_type = detected_combined
             else:
                 # 2) Explicit localized option chips
-                if any(k in norm_ans for k in ["पासवर्ड", "लॉक", "password", "locked", "pin"]):
+                if any(k in norm_ans for k in ["पासवर्ड", "लॉक", "પાસવર્ડ", "લોક", "password", "locked", "pin"]):
                     state.incident_type = IncidentType.DEVICE_LOCKOUT
                     state.urgency = UrgencyLevel.NORMAL
-                elif any(k in norm_ans for k in ["मेडिकल", "वैद्यकीय", "medical", "மருத்துவ"]):
+                elif any(k in norm_ans for k in ["मेडिकल", "वैद्यकीय", "મેડિકલ", "medical", "மருத்துவ"]):
                     state.incident_type = IncidentType.MEDICAL_EMERGENCY
                     state.urgency = UrgencyLevel.EMERGENCY
-                elif any(k in norm_ans for k in ["अपघात", "दुर्घटना", "দুর্ঘটনা", "விபத்து", "accident"]):
+                elif any(k in norm_ans for k in ["अपघात", "दुर्घटना", "দুর্ঘটনা", "விபத்து", "અકસ્માત", "accident"]):
                     state.incident_type = IncidentType.ROAD_ACCIDENT
                     state.urgency = UrgencyLevel.EMERGENCY
-                elif any(k in norm_ans for k in ["हैक", "hack", "दस्तावेज", "कागदपत्रे", "document", "নথি", "ஆவணம்"]):
+                elif any(k in norm_ans for k in ["हैक", "hack", "હેક", "दस्तावेज", "कागदपत्रे", "દસ્તાવેજ", "document", "নথি", "ஆவணம்"]):
                     state.incident_type = (
                         IncidentType.LOST_DOCUMENTS
-                        if any(d in norm_ans for d in ["दस्तावेज", "कागदपत्रे", "document", "নথি", "ஆவணம்"]) and "hack" not in norm_ans and "हैक" not in norm_ans
+                        if any(d in norm_ans for d in ["दस्तावेज", "कागदपत्रे", "દસ્તાવેજ", "document", "নথি", "ஆவணம்"]) and "hack" not in norm_ans and "हैक" not in norm_ans and "હેક" not in norm_ans
                         else IncidentType.CYBER_HARASSMENT
                     )
                     state.urgency = UrgencyLevel.URGENT
-                elif any(k in norm_ans for k in ["चोरी", "गुम", "गहाळ", "हरवला", "lost", "stolen", "चুরি", "হারানো", "திருடு", "தொலைந்தது"]):
+                elif any(k in norm_ans for k in ["चोरी", "गुम", "गहाळ", "हरवला", "ચોરા", "ખોવા", "lost", "stolen", "चুরি", "হারানো", "திருடு", "தொலைந்தது"]):
                     state.incident_type = IncidentType.LOST_PHONE
                     state.urgency = UrgencyLevel.URGENT
-                elif any(k in norm_ans for k in ["बँक", "बैंक", "ব্যাংক", "வங்கி", "फ्रॉड", "फसवणूक", "upi", "bank", "fraud", "धोखाधड़ी"]):
+                elif any(k in norm_ans for k in ["बँक", "बैंक", "બેંક", "ব্যাংক", "வங்கி", "फ्रॉड", "फसवणूक", "ફ્રોડ", "upi", "bank", "fraud", "धोखाधड़ी"]):
                     state.incident_type = IncidentType.FINANCIAL_FRAUD
                     state.urgency = UrgencyLevel.URGENT
 
@@ -1514,7 +1734,8 @@ class IncidentEngine:
             "hinglish": (first_step.instruction_hinglish or first_step.instruction_hi) if first_step else "Next step follow karein.",
             "mr": (first_step.instruction_mr or first_step.instruction_hi) if first_step else "सूचित केलेल्या पुढील पावलांचे पालन करा.",
             "bn": (first_step.instruction_bn or first_step.instruction_hi) if first_step else "নির্দেশিত পরবর্তী পদক্ষেপ অনুসরণ করুন।",
-            "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட அடுத்த படியை பின்பற்றவும்."
+            "ta": (first_step.instruction_ta or first_step.instruction) if first_step else "பரிந்துரைக்கப்பட்ட அடுத்த படியை பின்பற்றவும்.",
+            "gu": (first_step.instruction_gu or first_step.instruction_hi) if first_step else "સૂચવેલા આગળના પગલાંનું પાલન કરો.",
         }
 
         spoken = cls._pick_step_spoken(active_lang, first_step, msg)
@@ -1526,6 +1747,7 @@ class IncidentEngine:
             message_mr=msg["mr"],
             message_bn=msg["bn"],
             message_ta=msg["ta"],
+            message_gu=msg["gu"],
             spoken_message=spoken,
             incident_id=state.incident_id,
             incident_type=state.incident_type,
@@ -1540,6 +1762,7 @@ class IncidentEngine:
             next_action_mr=first_step.title_mr if first_step else None,
             next_action_bn=first_step.title_bn if first_step else None,
             next_action_ta=first_step.title_ta if first_step else None,
+            next_action_gu=first_step.title_gu if first_step else None,
             clarification_needed=False,
             source_references=sources,
             requires_confirmation=False,
@@ -1615,12 +1838,13 @@ class IncidentEngine:
                 "hinglish": step_obj.instruction_hinglish or step_obj.instruction_hi,
                 "mr": step_obj.instruction_mr or step_obj.instruction_hi,
                 "bn": step_obj.instruction_bn or step_obj.instruction_hi,
-                "ta": step_obj.instruction_ta or step_obj.instruction
+                "ta": step_obj.instruction_ta or step_obj.instruction,
+                "gu": step_obj.instruction_gu or step_obj.instruction_hi,
             }
             spoken = cls._pick_step_spoken(active_lang, step_obj, msg)
 
             q_map: Dict[str, Optional[str]] = {
-                "en": None, "hi": None, "hinglish": None, "mr": None, "bn": None, "ta": None
+                "en": None, "hi": None, "hinglish": None, "mr": None, "bn": None, "ta": None, "gu": None
             }
             if state.incident_type == IncidentType.FINANCIAL_FRAUD:
                 if next_step_idx == 2:
@@ -1630,7 +1854,8 @@ class IncidentEngine:
                         "hinglish": "Kya yeh UPI transaction, card payment ya net banking tha?",
                         "mr": "हा व्यवहार UPI, कार्ड पेमेंट की नेट बँकिंगद्वारे झाला?",
                         "bn": "এটি কি UPI লেনদেন, কার্ড পেমেন্ট নাকি নেট ব্যাংকিং ছিল?",
-                        "ta": "இது UPI பரிவர்த்தனையா, கார்டு அல்லது நெட் பேங்கிங்கா?"
+                        "ta": "இது UPI பரிவர்த்தனையா, கார்டு அல்லது நெட் பேங்கிங்கா?",
+                        "gu": "શું આ UPI વ્યવહાર, કાર્ડ પેમેન્ટ કે નેટ બેંકિંગ હતું?",
                     }
                 elif next_step_idx == 3:
                     q_map = {
@@ -1639,7 +1864,8 @@ class IncidentEngine:
                         "hinglish": "Kya aapne apna transaction UTR / reference number note kar liya?",
                         "mr": "तुम्ही तुमचा व्यवहाराचा UTR / संदर्भ क्रमांक नोंदवला आहे का?",
                         "bn": "আপনি কি আপনার লেনদেনের UTR / রেফারেন্স নম্বর লিখে রেখেছেন?",
-                        "ta": "உங்கள் பரிவர்த்தனை UTR / குறிப்பு எண்ணை குறித்து வைத்துள்ளீர்களா?"
+                        "ta": "உங்கள் பரிவர்த்தனை UTR / குறிப்பு எண்ணை குறித்து வைத்துள்ளீர்களா?",
+                        "gu": "શું તમે તમારા વ્યવહારનો UTR / રેફરન્સ નંબર નોંધી લીધો છે?",
                     }
             elif state.incident_type == IncidentType.ROAD_ACCIDENT:
                 if next_step_idx == 2:
@@ -1649,7 +1875,8 @@ class IncidentEngine:
                         "hinglish": "Kya aap aur ghayal vyakti chalte traffic se safe doori par hain?",
                         "mr": "तुम्ही आणि जखमी व्यक्ती चालू वाहतुकीपासून सुरक्षित अंतरावर आहात का?",
                         "bn": "আপনি এবং আহত ব্যক্তি কি চলমান যানবাহন থেকে নিরাপদ দূরত্বে আছেন?",
-                        "ta": "நீங்களும் காயமடைந்தவர்களும் போக்குவரத்திலிருந்து பாதுகாப்பான தூரத்தில் உள்ளீர்களா?"
+                        "ta": "நீங்களும் காயமடைந்தவர்களும் போக்குவரத்திலிருந்து பாதுகாப்பான தூரத்தில் உள்ளீர்களா?",
+                        "gu": "શું તમે અને ઘાયલ વ્યક્તિ ચાલુ ટ્રાફિકથી સુરક્ષિત અંતરે છો?",
                     }
             elif state.incident_type == IncidentType.LOST_PHONE:
                 if next_step_idx == 2:
@@ -1659,7 +1886,8 @@ class IncidentEngine:
                         "hinglish": "Kya aapke paas UPI / net banking band karne ke liye doosra phone hai?",
                         "mr": "UPI किंवा नेट बँकिंग बंद करण्यासाठी तुमच्याकडे दुसरा फोन उपलब्ध आहे का?",
                         "bn": "UPI বা নেট ব্যাংকিং বন্ধ করার জন্য আপনার কাছে কি অন্য কোনো ফোন আছে?",
-                        "ta": "UPI / நெட் பேங்கிங்கை நிறுத்த உங்களிடம் வேறு போன் உள்ளதா?"
+                        "ta": "UPI / நெட் பேங்கிங்கை நிறுத்த உங்களிடம் வேறு போன் உள்ளதா?",
+                        "gu": "શું તમારી પાસે UPI કે નેટ બેંકિંગ બંધ કરવા માટે બીજો ફોન છે?",
                     }
 
             resp = GuidanceResponse(
@@ -1669,6 +1897,7 @@ class IncidentEngine:
                 message_mr=msg["mr"],
                 message_bn=msg["bn"],
                 message_ta=msg["ta"],
+                message_gu=msg["gu"],
                 spoken_message=spoken,
                 incident_id=state.incident_id,
                 incident_type=state.incident_type,
@@ -1682,12 +1911,14 @@ class IncidentEngine:
                 question_mr=q_map["mr"],
                 question_bn=q_map["bn"],
                 question_ta=q_map["ta"],
+                question_gu=q_map["gu"],
                 next_action=step_obj.title,
                 next_action_hi=step_obj.title_hi,
                 next_action_hinglish=step_obj.title_hinglish,
                 next_action_mr=step_obj.title_mr,
                 next_action_bn=step_obj.title_bn,
                 next_action_ta=step_obj.title_ta,
+                next_action_gu=step_obj.title_gu,
                 source_references=sources,
                 requires_confirmation=bool(state.uncertain_facts),
                 requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),
@@ -1731,7 +1962,8 @@ class IncidentEngine:
                 "hinglish": "Sabhi zaroori steps poore ho gaye hain. Aap formal complaint draft create kar sakte hain.",
                 "mr": "सर्व प्राथमिक मार्गदर्शक पावले पूर्ण झाली आहेत. आपण अधिकृत तक्रार पत्र तयार करू शकता किंवा नोंद तपासू शकता.",
                 "bn": "সমস্ত প্রাথমিক পদক্ষেপ সম্পন্ন হয়েছে। আপনি একটি আনুষ্ঠানিক অভিযোগের খসড়া তৈরি করতে পারেন।",
-                "ta": "அனைத்து ஆரம்ப வழிகாட்டுதல் படிகளும் முடிவடைந்துவிட்டன. நீங்கள் அதிகாரப்பூர்வ புகார் வரைவை உருவாக்கலாம்."
+                "ta": "அனைத்து ஆரம்ப வழிகாட்டுதல் படிகளும் முடிவடைந்துவிட்டன. நீங்கள் அதிகாரப்பூர்வ புகார் வரைவை உருவாக்கலாம்.",
+                "gu": "બધા પ્રાથમિક માર્ગદર્શક પગલાં પૂર્ણ થયાં છે. તમે ઔપચારિક ફરિયાદ પત્ર તૈયાર કરી શકો છો અથવા રેકોર્ડ જોઈ શકો છો.",
             }
             spoken = cls._pick_spoken_text(active_lang, all_done_msg)
 
@@ -1742,6 +1974,7 @@ class IncidentEngine:
                 message_mr=all_done_msg["mr"],
                 message_bn=all_done_msg["bn"],
                 message_ta=all_done_msg["ta"],
+                message_gu=all_done_msg["gu"],
                 spoken_message=spoken,
                 incident_id=state.incident_id,
                 incident_type=state.incident_type,
@@ -1903,6 +2136,7 @@ class IncidentEngine:
         base_mr = (current_step_obj.instruction_mr or base_hi) if current_step_obj else "तुमची घटना नोंद पहा."
         base_bn = (current_step_obj.instruction_bn or base_hi) if current_step_obj else "আপনার ঘটনার রেকর্ড দেখুন।"
         base_ta = (current_step_obj.instruction_ta or base_en) if current_step_obj else "உங்கள் பதிவைப் பார்க்கவும்."
+        base_gu = (current_step_obj.instruction_gu or base_hi) if current_step_obj else "તમારો ઘટના રેકોર્ડ જુઓ."
 
         if prefix_recorded:
             msg = {
@@ -1912,6 +2146,7 @@ class IncidentEngine:
                 "mr": f"तपशील नोंदवला गेला आहे. {base_mr}",
                 "bn": f"বিবরণ নথিভুক্ত করা হয়েছে। {base_bn}",
                 "ta": f"விவரங்கள் பதிவு செய்யப்பட்டன. {base_ta}",
+                "gu": f"વિગત નોંધાઈ ગઈ છે. {base_gu}",
             }
         else:
             msg = {
@@ -1921,6 +2156,7 @@ class IncidentEngine:
                 "mr": base_mr,
                 "bn": base_bn,
                 "ta": base_ta,
+                "gu": base_gu,
             }
 
         spoken = cls._pick_step_spoken(active_lang, current_step_obj, msg)
@@ -1932,6 +2168,7 @@ class IncidentEngine:
             message_mr=msg["mr"],
             message_bn=msg["bn"],
             message_ta=msg["ta"],
+            message_gu=msg["gu"],
             spoken_message=spoken,
             incident_id=state.incident_id,
             incident_type=state.incident_type,
@@ -1945,6 +2182,7 @@ class IncidentEngine:
             next_action_mr=current_step_obj.title_mr if current_step_obj else None,
             next_action_bn=current_step_obj.title_bn if current_step_obj else None,
             next_action_ta=current_step_obj.title_ta if current_step_obj else None,
+            next_action_gu=current_step_obj.title_gu if current_step_obj else None,
             source_references=playbook.sources if playbook else [],
             requires_confirmation=bool(state.uncertain_facts),
             requires_emergency_escalation=(state.incident_type in (IncidentType.ROAD_ACCIDENT, IncidentType.MEDICAL_EMERGENCY)),

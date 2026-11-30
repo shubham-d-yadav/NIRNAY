@@ -132,6 +132,10 @@ function pickSpoken(step: PlaybookStep | undefined, lang: string): string {
   if (!step) return offlineData.unknown_reply.en;
   if (lang === "hinglish") return step.spoken_hinglish || step.instruction_hinglish || step.instruction_hi;
   if (lang === "hi") return step.spoken_hi || step.instruction_hi;
+  if (lang === "mr") return step.spoken_mr || step.instruction_mr || step.instruction_hi;
+  if (lang === "bn") return step.spoken_bn || step.instruction_bn || step.instruction_hi;
+  if (lang === "ta") return step.spoken_ta || step.instruction_ta || step.instruction;
+  if (lang === "gu") return step.spoken_gu || step.instruction_gu || step.instruction_hi;
   return step.spoken || step.instruction;
 }
 
@@ -159,19 +163,24 @@ function filterStepsForOs(
       title: "Tell Us Clearly What Happened",
       title_hi: "स्पष्ट बताएं कि क्या हुआ है",
       title_hinglish: "Clearly Batayein Kya Hua Hai",
+      title_gu: "શું થયું તે સ્પષ્ટ જણાવો",
       instruction:
-        "Please tell me in a short sentence what happened, or pick one of the categories on Home. If anyone is in physical danger right now, dial 112 directly.",
+        "Please tell me in a short line what you need help with — everyday travel/device issue, bank/UPI concern, lost phone, or safety help.",
       instruction_hi:
-        "कृपया एक छोटे वाक्य में बताएं कि क्या हुआ है, या होम से सही विषय चुनें। अगर कोई शारीरिक खतरे में है, तो तुरंत 112 मिलाएँ।",
+        "कृपया एक छोटे वाक्य में बताएं कि किस बारे में मदद चाहिए — रोज़मर्रा की कोई समस्या, बैंक/UPI गड़बड़ी, खोया फोन या सुरक्षा सहायता।",
       instruction_hinglish:
-        "Ek chhote sentence me batayein kya hua hai, ya Home se sahi topic chunein. Agar koi physical danger me ho toh 112 dial karein.",
-      spoken: "Please tell me clearly what happened so I can help.",
-      spoken_hi: "कृपया स्पष्ट बताएं कि क्या हुआ है ताकि मैं सही मदद कर सकूँ।",
-      spoken_hinglish: "Clearly batayein kya hua hai taaki main sahi madad kar sakoon.",
+        "Ek chhote sentence me batayein kis cheez me madad chahiye — koi daily problem, bank/UPI issue, lost phone ya safety help.",
+      instruction_gu:
+        "કૃપા કરીને એક ટૂંકા વાક્યમાં જણાવો કે કઈ બાબતમાં મદદ જોઈએ છે — રોજિંદો પ્રશ્ન, બેંક/UPI કે ફોનની સમસ્યા.",
+      spoken: "Please tell me briefly what happened so I can guide you clearly.",
+      spoken_hi: "कृपया संक्षेप में बताएं कि क्या हुआ है ताकि मैं सही मार्गदर्शन दे सकूँ।",
+      spoken_hinglish: "Clearly batayein kya hua hai taaki main sahi guidance de sakoon.",
+      spoken_gu: "કૃપા કરીને ટૂંકમાં જણાવો કે શું થયું છે જેથી હું યોગ્ય મદદ કરી શકું.",
       source_info: "Offline Contextual Guidance · Unreviewed guidance",
       stuck_alternative: "You can type or speak one short sentence describing your situation.",
       stuck_alternative_hi: "नीचे अपनी बात छोटे शब्दों में लिखकर बताएं।",
       stuck_alternative_hinglish: "Neeche apni baat chhote shabdon me likhkar batayein.",
+      stuck_alternative_gu: "નીચે તમારી વાત ટૂંકા શબ્દોમાં લખીને જણાવો.",
       action_type: "guidance",
     },
   ];
@@ -399,6 +408,60 @@ export function buildOfflineIncidentStart(
     };
   }
 
+  const isEverydayIssue =
+    !/(accident|apghat|takkar|khoon|bleed|injured|ghayal|upi|otp|fraud|scam|kat gaye)/i.test(text) &&
+    /(bike kharab|gaadi kharab|car kharab|puncture|train miss|train chhoot|bus miss|delivery nahi|order nahi|refund nahi|bijli chali|light nahi|power cut|paani nahi|makaan malik|landlord|exam tension|interview|battery khatam|phone hang|बाइक खराब|गाड़ी खराब|ट्रेन छूट|बिजली नहीं|बिजली चली|पानी नहीं|ऑर्डर नहीं|परीक्षा)/i.test(
+      text
+    );
+  if (isEverydayIssue) {
+    const everydayStep: PlaybookStep = {
+      step_number: 1,
+      title: "Calm Next Steps",
+      title_hi: "सामान्य सहायता — अगला कदम",
+      title_hinglish: "Calm Everyday Next Steps",
+      title_gu: "રોજિંદી સહાય — આગળનું પગલું",
+      instruction:
+        "Pause and handle one small practical step: move safely off the road for vehicle issues, check official IRCTC/utility/delivery apps for status & consumer support (1915), or take a slow breath before tackling one task at a time.",
+      instruction_hi:
+        "शांत रहकर एक छोटा कदम उठाएँ: वाहन समस्या में किनारे सुरक्षित रुकें, यात्रा/बिजली/ऑर्डर की जांच आधिकारिक ऐप या ग्राहक सहायता (1915) से करें, और तनाव में एक समय पर सिर्फ़ एक काम पर ध्यान दें।",
+      instruction_hinglish:
+        "Aaram se ek chhota step lein: gaadi problem me road ke kinare safe rukhein, travel/bijli/order ke liye official app ya helpline (1915) check karein, aur stress me ek baar me ek kaam karein.",
+      instruction_gu:
+        "શાંતિથી એક નાનું પગલું લો: વાહન સમસ્યામાં બાજુએ સુરક્ષિત થોભો, મુસાફરી/વીજળી/ઓર્ડર માટે ઓફિશિયલ એપ અથવા ગ્રાહક હેલ્પલાઇન (1915) તપાસો.",
+      source_info: "Offline Contextual Guidance · Unreviewed guidance",
+      stuck_alternative: "Tell me a bit more if you want tailored next steps.",
+      stuck_alternative_hi: "अधिक स्पष्ट जानकारी के लिए थोड़ा विस्तार से बताएं।",
+      stuck_alternative_hinglish: "Zyada detail me batayein toh main better guide kar sakoon.",
+      action_type: "guidance",
+    };
+    return {
+      message: everydayStep.instruction,
+      message_hi: everydayStep.instruction_hi,
+      message_hinglish: everydayStep.instruction_hinglish,
+      message_gu: everydayStep.instruction_gu,
+      spoken_message: pickSpoken(everydayStep, lang),
+      incident_id: `offline-${Date.now()}`,
+      incident_type: "general_guidance",
+      urgency: "normal",
+      detected_language: lang,
+      confirmed_facts: { initial_statement: text.trim() },
+      uncertain_facts: {},
+      clarification_needed: false,
+      source_references: [],
+      requires_confirmation: false,
+      requires_emergency_escalation: false,
+      reviewed_by: offlineData.reviewed_by,
+      guidance_status_label: "Unreviewed guidance (Offline)",
+      current_step: 1,
+      total_steps: 1,
+      current_step_data: everydayStep,
+      completed_steps: [],
+      playbook_steps: [everydayStep],
+      timeline_events: [],
+      photos: [],
+    };
+  }
+
   const casualKind = isCasualOrMildOffline(text);
   if (casualKind) {
     const map = {
@@ -541,6 +604,10 @@ export function buildOfflineIncidentStart(
     message: firstStep.instruction,
     message_hi: firstStep.instruction_hi,
     message_hinglish: firstStep.instruction_hinglish,
+    message_mr: firstStep.instruction_mr,
+    message_bn: firstStep.instruction_bn,
+    message_ta: firstStep.instruction_ta,
+    message_gu: firstStep.instruction_gu,
     spoken_message: pickSpoken(firstStep, lang),
     incident_id: `offline-${Date.now()}`,
     incident_type: incidentType,
@@ -590,18 +657,18 @@ export function buildOfflineClarification(
       title_hi: "राहत मिली कि आप सुरक्षित हैं",
       title_hinglish: "Chalo Sukoon Mila",
       instruction:
-        "Glad to hear you are okay! Sit quietly for a minute and have a little water. If pain or dizziness starts later, call 112 or see a doctor.",
+        "Glad to hear you are okay! Sit quietly for a minute and have a little water. If pain or dizziness starts later, see a doctor.",
       instruction_hi:
-        "सुनकर राहत मिली कि आप ठीक हैं! थोड़ा आराम से बैठकर पानी पी लें। अगर बाद में दर्द या चक्कर आए तो डॉक्टर को दिखाएँ या 112 मिलाएँ।",
+        "सुनकर राहत मिली कि आप ठीक हैं! थोड़ा आराम से बैठकर पानी पी लें। अगर बाद में दर्द या चक्कर आए तो डॉक्टर को दिखाएँ।",
       instruction_hinglish:
-        "Sun kar sukoon mila ki aap theek hain! Thodi der baith kar paani pee lein. Agar baad me dard ya chakkar lage toh 112 par call karein.",
+        "Sun kar sukoon mila ki aap theek hain! Thodi der baith kar paani pee lein. Agar baad me dard ya chakkar lage toh doctor ko dikhayein.",
       spoken: "Glad you are okay. Rest for a minute and stay safe.",
       spoken_hi: "राहत मिली कि आप ठीक हैं। थोड़ा आराम कर लें।",
       spoken_hinglish: "Sukoon mila ki aap theek hain. Thodi der aaram kar lein.",
       source_info: "Offline Safety Check",
-      stuck_alternative: "Rest safely and call 112 if symptoms appear later.",
-      stuck_alternative_hi: "आराम करें और ज़रूरत पड़े तो 112 मिलाएँ।",
-      stuck_alternative_hinglish: "Aaram karein aur zaroorat ho toh 112 call karein.",
+      stuck_alternative: "Rest safely and consult a doctor if symptoms appear later.",
+      stuck_alternative_hi: "आराम करें और ज़रूरत पड़े तो डॉक्टर से सलाह लें।",
+      stuck_alternative_hinglish: "Aaram karein aur zaroorat ho toh doctor se salah lein.",
       action_type: "guidance",
     };
     return {
@@ -639,9 +706,9 @@ export function buildOfflineClarification(
       spoken_hi: "आराम से बैठ जाएँ और हल्की खरोंच को साफ़ पानी से धो लें।",
       spoken_hinglish: "Aaram se baith jaiye aur halki kharonch saaf paani se dho lein.",
       source_info: "Offline Safety Check",
-      stuck_alternative: "Rest quietly and call 112 only if severe bleeding or fainting occurs.",
-      stuck_alternative_hi: "अगर ज़्यादा खून बहे या चक्कर आए तो 112 पर कॉल करें।",
-      stuck_alternative_hinglish: "Zyada khoon ya chakkar aane par hi 112 par call karein.",
+      stuck_alternative: "Rest quietly and consult a doctor if severe pain or fainting occurs.",
+      stuck_alternative_hi: "आराम करें और तकलीफ़ बढ़ने पर डॉक्टर से संपर्क करें।",
+      stuck_alternative_hinglish: "Aaram karein aur takleef badhne par doctor ko dikhayein.",
       action_type: "guidance",
     };
     return {

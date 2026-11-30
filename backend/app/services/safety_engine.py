@@ -23,10 +23,12 @@ class SafetyEngine:
     """
 
     DANGER_KEYWORDS = [
-        "injured", "injury", "blood", "bleeding", "chot", "ghayal", "khoon", "unconscious",
-        "accident", "bike gir", "fire", "aag", "trapped", "danger", "hazard", "attack",
-        "hit and run", "severe", "ambulance", "police",
-        "अपघात", "दुर्घटना", "जखमी", "घायल", "रक्त", "खून", "आग", "गंभीर",
+        "injured", "injury", "blood", "bleeding", "chot lag", "chot aayi", "ghayal", "khoon",
+        "unconscious", "behosh", "accident", "bike gir", "car crash", "fire emergency",
+        "aag lag", "trapped", "life danger", "physical attack", "hit and run",
+        "severe injury", "chest pain", "heart attack", "ambulance",
+        "अपघात", "दुर्घटना", "जखमी", "घायल", "रक्त", "खून", "आग लग", "गंभीर चोट",
+        "અકસ્માત", "લોહી", "ઈજા", "ઘાયલ",
         "விபத்து", "காயம்", "রক্ত", "দুর্ঘটনা"
     ]
 

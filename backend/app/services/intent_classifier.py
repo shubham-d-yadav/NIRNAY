@@ -159,6 +159,54 @@ class IntentClassificationService:
             analysis.confidence = 0.89
             return analysis
 
+        # 7D. Practical everyday logistics / daily-life issues (never trigger 112 or UNKNOWN alarm)
+        has_crash_or_bleed_or_fraud = any(
+            d in norm or d in text
+            for d in (
+                "accident", "apghat", "takkar", "khoon", "bleed", "injured", "ghayal", "behosh",
+                "दुर्घटना", "अपघात", "खून", "घायल", "जखमी", "अकस्मात", "upi", "otp", "fraud", "scam", "kat gaye",
+            )
+        )
+        if not has_crash_or_bleed_or_fraud:
+            everyday_topics = [
+                ("everyday_vehicle_breakdown", [
+                    "bike kharab", "gaadi kharab", "car kharab", "scooty kharab", "puncture", "tyre flat",
+                    "breakdown", "start nahi ho rahi", "start nahi ho raha", "petrol khatam",
+                    "बाइक खराब", "गाड़ी खराब", "पंचर", "पेट्रोल खत्म", "બાઇક ખરાબ", "ગાડી ખરાબ",
+                ]),
+                ("everyday_travel_delay", [
+                    "train miss", "train chhoot", "bus miss", "bus chhoot", "flight delay", "flight cancel",
+                    "ट्रेन छूट", "बस छूट", "फ्लाइट लेट", "ટ્રેન ચૂકી",
+                ]),
+                ("everyday_order_refund", [
+                    "delivery nahi", "order nahi aaya", "refund nahi", "wrong item", "damaged product",
+                    "ऑर्डर नहीं", "डिलीवरी नहीं", "रिफंड नहीं", "ઓર્ડર નથી",
+                ]),
+                ("everyday_utility_outage", [
+                    "bijli chali", "light nahi", "power cut", "paani nahi", "water supply", "wifi nahi",
+                    "internet band", "बिजली नहीं", "बिजली चली", "लाइट नहीं", "पानी नहीं", "વીજળી નથી",
+                ]),
+                ("everyday_housing_rent", [
+                    "makaan malik", "landlord", "security deposit", "kiraya", "मकान मालिक", "किराया", "મકાનમાલિક",
+                ]),
+                ("everyday_work_exam_stress", [
+                    "exam tension", "exam pressure", "interview", "boss", "office tension", "padhai",
+                    "परीक्षा", "इंटरव्यू", "ऑफिस", "પરીક્ષા",
+                ]),
+                ("everyday_device_care", [
+                    "battery khatam", "phone hang", "hang ho raha", "slow chal raha", "storage full",
+                    "बैटरी खत्म", "फोन हैंग", "ફોન હેંગ",
+                ]),
+            ]
+            for reason, kws in everyday_topics:
+                if any(k in norm or k in text for k in kws):
+                    analysis.intent = IntentCategory.GENERAL_INFORMATION_QUERY
+                    analysis.incident_type = IncidentType.GENERAL_GUIDANCE
+                    analysis.urgency_level = UrgencyLevel.NORMAL
+                    analysis.clarification_reason = reason
+                    analysis.confidence = 0.90
+                    return analysis
+
         # 8. General informational / civic / regulatory questions
         info_markers = [
             "kya hai", "kya hota hai", "kaise kaam karta", "rule kya", "rules",
@@ -244,12 +292,17 @@ class IntentClassificationService:
             "password", "bhool", "bhul", "forgot", "pin", "pattern", "unlock",
             "lock ho", "locked out", "sign in", "login", "gmail password", "screen lock",
             "पासवर्ड", "लॉक", "अनलॉक", "भूल गया", "भूल गई", "पिन", "लॉक झाला",
+            "પાસવર્ડ", "લોક", "ભૂલી ગયો",
         ]
-        phone_kws = ["phone", "mobile", "smartphone", "iphone", "android", "handset", "फोन", "मोबाइल", "मोबाईल", "फ़ोन", "बोर्ड", "ফোন", "போன்"]
+        phone_kws = [
+            "phone", "mobile", "smartphone", "iphone", "android", "handset",
+            "फोन", "मोबाइल", "मोबाईल", "फ़ोन", "बोर्ड", "ফোন", "போன்", "ફોન", "મોબાઇલ",
+        ]
         loss_kws = [
             "chori", "stolen", "snatch", "chheen", "chhina", "lost", "khoya", "kho gaya",
             "missing", "gum", "gayab", "haravla", "चोरी", "छीन", "गायब", "गुम",
-            "हरवला", "गहाळ", "খোয়া", "হারানো", "চুরি", "தொலைந்தது", "திருடு"
+            "हरवला", "गहाळ", "খোয়া", "হারানো", "চুরি", "தொலைந்தது", "திருடு",
+            "ચોરા", "ચોરી", "ખોવા", "ગુમ",
         ]
 
         has_lockout = any(w in norm or w in text for w in lockout_kws)
@@ -269,6 +322,7 @@ class IntentClassificationService:
             "crash", "bike gir", "car crash", "fire", "aag lag",
             "अपघात", "दुर्घटना", "घायल", "चोट", "जखमी", "रक्त", "खून", "आग",
             "रस्ता अपघात", "धडक", "விபத்து", "காயம்", "ரத்தம்", "দুর্ঘটনা", "আহত",
+            "અકસ્માત", "ઘાયલ", "લોહી", "ઈજા",
         ]
         if any(w in norm or w in text for w in accident_kws):
             analysis.intent = IntentCategory.ROAD_ACCIDENT
@@ -284,6 +338,7 @@ class IntentClassificationService:
             "doctor chahiye", "hospital", "tabiyat kharab", "chakkar aa",
             "सांस", "बेहोश", "सीने में दर्द", "एम्बुलेंस", "हॉस्पिटल", "अस्पताल", "रुग्णालय",
             "जल गया", "जहर", "दिल का दौरा", "तबीयत", "অ্যাম্বুলেন্স", "மருத்துவமனை",
+            "હોસ્પિટલ", "એમ્બ્યુલન્સ", "શ્વાસ", "બેભાન",
         ]
         if any(w in norm or w in text for w in medical_kws):
             analysis.intent = IntentCategory.MEDICAL_EMERGENCY
@@ -298,6 +353,7 @@ class IntentClassificationService:
             "account hack", "instagram hack", "whatsapp hack", "facebook hack", "gmail hack",
             "id hack", "fake profile", "fake account", "morphed", "threat", "dhamki",
             "ब्लैकमेल", "हैक", "धमकी", "फेक अकाउंट", "बदनाम", "হ্যাক", "হুমকি", "மிரட்டல்",
+            "બ્લેકમેલ", "હેક", "ધમકી",
         ]
         if any(w in norm or w in text for w in cyber_kws):
             analysis.intent = IntentCategory.CYBER_HARASSMENT
@@ -308,7 +364,7 @@ class IntentClassificationService:
             return analysis
 
         if (has_phone and has_loss) or any(w in norm or w in text for w in [
-            "haravla", "tholaithuvittathu", "हरवला", "फोन हरवला", "போன் தொலைந்து", "मोबाईल हरवला", "चोरीला गेला", "फोन चोरी", "फोन गुम"
+            "haravla", "tholaithuvittathu", "हरवला", "फोन हरवला", "போன் தொலைந்து", "मोबाईल हरवला", "चोरीला गेला", "फोन चोरी", "फोन गुम", "ફોન ચોરા", "ફોન ખોવા"
         ]):
             analysis.intent = IntentCategory.LOST_PHONE
             analysis.incident_type = IncidentType.LOST_PHONE
@@ -324,9 +380,10 @@ class IntentClassificationService:
             "पैसे", "खाते", "रुपये", "फ्रॉड", "टाका", "काटा", "পয়সা", "पैसे कापले",
             "पैसे गेले", "फसवणूक", "अनधिकृत", "धोखाधड़ी", "paisa gaya", "paisa chori",
             "bank fraud", "otp fraud", "rupaye", "টাকা", "জালিয়াতি", "மோசடி", "பணம்",
+            "પૈસા", "ફ્રોડ", "કપાયા", "ખાતા", "છેતરપિંડી",
         ]
         if any((re.search(rf"\b{re.escape(w)}\b", norm) if w.isascii() else (w in norm or w in text)) for w in fraud_kws) or (
-            any((re.search(rf"\b{re.escape(b)}\b", norm) if b.isascii() else (b in norm or b in text)) for b in ["account", "bank", "बँक", "बैंक", "खाते", "खाता"]) and not has_phone
+            any((re.search(rf"\b{re.escape(b)}\b", norm) if b.isascii() else (b in norm or b in text)) for b in ["account", "bank", "बँक", "बैंक", "खाते", "खाता", "બેંક", "ખાતું"]) and not has_phone
         ):
             analysis.intent = IntentCategory.FINANCIAL_FRAUD
             analysis.incident_type = IncidentType.FINANCIAL_FRAUD
@@ -339,8 +396,9 @@ class IntentClassificationService:
             "aadhaar", "aadhar", "pan card", "driving license", "passport", "wallet",
             "purse", "atm card", "debit card", "credit card", "voter id",
             "आधार", "पैन कार्ड", "पासपोर्ट", "लाइसेंस", "पर्स", "बटुआ", "वॉलेट", "एटीएम",
+            "આધાર", "પાન કાર્ડ", "પાસપોર્ટ", "પર્સ", "દસ્તાવેજ",
         ]
-        if any(w in norm or w in text for w in doc_kws) and (has_loss or "lost" in norm or "gum" in norm or "गुम" in text):
+        if any(w in norm or w in text for w in doc_kws) and (has_loss or "lost" in norm or "gum" in norm or "गुम" in text or "ખોવા" in text):
             analysis.intent = IntentCategory.LOST_DOCUMENTS
             analysis.incident_type = IncidentType.LOST_DOCUMENTS
             analysis.urgency_level = UrgencyLevel.NORMAL

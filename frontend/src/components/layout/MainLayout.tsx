@@ -5,7 +5,7 @@ import React from "react";
 export interface MainLayoutProps {
   header: React.ReactNode;
   children: React.ReactNode;
-  scriptAttr?: "latin" | "devanagari" | "bengali" | "tamil";
+  scriptAttr?: "latin" | "devanagari" | "bengali" | "tamil" | "gujarati";
   htmlLang?: string;
 }
 

@@ -22,6 +22,7 @@ export interface HeaderProps {
   title?: string;
   historyLabel?: string;
   settingsLabel?: string;
+  isEmergencyActive?: boolean;
 }
 
 /**
@@ -40,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
   title,
   historyLabel = "History",
   settingsLabel = "Settings",
+  isEmergencyActive = false,
 }) => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const currentBadge = langOptions.find((l) => l.key === uiLang)?.badge || "Hinglish";
@@ -75,16 +77,21 @@ export const Header: React.FC<HeaderProps> = ({
           </a>
         )}
 
-        {/* Right: Always-visible Solid Red 112, Single Language Selector, History, Settings */}
+        {/* Right: Context-aware SOS 112 shortcut, Single Language Selector, History, Settings */}
         <nav aria-label="Primary utility navigation" className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <a
             href="tel:112"
-            aria-label="Emergency Call 112"
-            className="min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 py-1 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors shrink-0"
+            aria-label={isEmergencyActive ? "Emergency Call 112" : "Voluntary emergency shortcut 112 (dials only if you tap)"}
+            title={isEmergencyActive ? "Emergency Call 112" : "Voluntary SOS 112 shortcut — dials only if you tap"}
+            className={
+              isEmergencyActive
+                ? "min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 py-1 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors shrink-0"
+                : "min-h-[38px] sm:min-h-[42px] px-2 sm:px-3 py-1 rounded-lg border border-[#D5D1C8] bg-[#F6F5F1] hover:bg-[#EFECE4] text-[#3F4644] text-xs sm:text-sm font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors shrink-0"
+            }
           >
-            <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <Phone className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isEmergencyActive ? "" : "text-[#991B1B]"}`} aria-hidden="true" />
             <span className="sm:hidden">112</span>
-            <span className="hidden sm:inline">Call 112</span>
+            <span className="hidden sm:inline">{isEmergencyActive ? "Call 112" : "SOS 112"}</span>
           </a>
 
           {/* Single Language Dropdown */}

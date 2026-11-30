@@ -6,15 +6,21 @@ export interface PlaybookStep {
   title_mr?: string;
   title_bn?: string;
   title_ta?: string;
+  title_gu?: string;
   instruction: string;
   instruction_hi: string;
   instruction_hinglish?: string;
   instruction_mr?: string;
   instruction_bn?: string;
   instruction_ta?: string;
+  instruction_gu?: string;
   spoken?: string;
   spoken_hi?: string;
   spoken_hinglish?: string;
+  spoken_mr?: string;
+  spoken_bn?: string;
+  spoken_ta?: string;
+  spoken_gu?: string;
   description?: string;
   safety_warning?: string;
   safety_warning_hi?: string;
@@ -22,6 +28,7 @@ export interface PlaybookStep {
   safety_warning_mr?: string;
   safety_warning_bn?: string;
   safety_warning_ta?: string;
+  safety_warning_gu?: string;
   warning_note?: string;
   source_info: string;
   stuck_alternative: string;
@@ -30,6 +37,7 @@ export interface PlaybookStep {
   stuck_alternative_mr?: string;
   stuck_alternative_bn?: string;
   stuck_alternative_ta?: string;
+  stuck_alternative_gu?: string;
   action_type: string;
   call_label?: string;
   call_number?: string;
@@ -53,6 +61,7 @@ export interface TimelineEvent {
   description_mr?: string;
   description_bn?: string;
   description_ta?: string;
+  description_gu?: string;
   step_number?: number;
 }
 
@@ -63,6 +72,7 @@ export interface GuidanceResponse {
   message_mr?: string;
   message_bn?: string;
   message_ta?: string;
+  message_gu?: string;
   spoken_message: string;
   incident_id: string;
   incident_type:
@@ -85,12 +95,14 @@ export interface GuidanceResponse {
   question_mr?: string;
   question_bn?: string;
   question_ta?: string;
+  question_gu?: string;
   next_action?: string;
   next_action_hi?: string;
   next_action_hinglish?: string;
   next_action_mr?: string;
   next_action_bn?: string;
   next_action_ta?: string;
+  next_action_gu?: string;
   clarification_needed?: boolean;
   clarification_options?: string[];
   clarification_options_localized?: Record<string, string[]>;

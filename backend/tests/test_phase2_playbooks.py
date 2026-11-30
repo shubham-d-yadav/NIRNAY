@@ -196,22 +196,21 @@ def test_unreviewed_other_categories_preserved_not_verified():
         assert pb.reviewed_by is None
 
 
-def test_hidden_languages_in_frontend_but_strings_preserved():
+def test_seven_active_languages_synced_in_frontend_and_playbooks():
     page_ts = (FRONTEND_SRC_DIR / "app" / "page.tsx").read_text(encoding="utf-8")
-    settings_ts = (FRONTEND_SRC_DIR / "components" / "SettingsModal.tsx").read_text(encoding="utf-8")
+    src = json.loads(_JSON_PATH.read_text(encoding="utf-8"))
 
     lang_options_block = page_ts.split("const LANG_OPTIONS: LangOption[] = [", 1)[1].split("];", 1)[0]
-    assert 'key: "hinglish"' in lang_options_block
-    assert 'key: "en"' in lang_options_block
-    assert 'key: "hi"' in lang_options_block
-    for hidden in ('key: "mr"', 'key: "bn"', 'key: "ta"'):
-        assert hidden not in lang_options_block
-        assert hidden not in settings_ts
+    for active in ("hinglish", "en", "hi", "mr", "bn", "ta", "gu"):
+        assert f'key: "{active}"' in lang_options_block
+        assert f"\n  {active}: {{" in page_ts
+        assert active in src["unknown_reply"]
 
-    # Old translation blocks stay preserved in page.tsx without deletion
-    assert "\n  mr: {" in page_ts
-    assert "\n  bn: {" in page_ts
-    assert "\n  ta: {" in page_ts
+    for key in ("road_accident", "upi_fraud", "phone_theft"):
+        for step in src["playbooks"][key]["steps"]:
+            for lang in ("hinglish", "hi", "mr", "bn", "ta", "gu"):
+                assert step.get(f"title_{lang}")
+                assert step.get(f"instruction_{lang}")
 
 
 def test_frontend_offline_playbooks_synced_with_backend_json():

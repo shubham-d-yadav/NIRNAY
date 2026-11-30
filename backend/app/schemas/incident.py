@@ -129,6 +129,7 @@ class SupportedLanguage(str, Enum):
     MARATHI = "mr-IN"
     BENGALI = "bn-IN"
     TAMIL = "ta-IN"
+    GUJARATI = "gu-IN"
     ENGLISH = "en-IN"
 
 
@@ -140,6 +141,7 @@ class PlaybookStep(BaseModel):
     title_mr: Optional[str] = None
     title_bn: Optional[str] = None
     title_ta: Optional[str] = None
+    title_gu: Optional[str] = None
 
     instruction: str
     instruction_hi: str
@@ -147,10 +149,15 @@ class PlaybookStep(BaseModel):
     instruction_mr: Optional[str] = None
     instruction_bn: Optional[str] = None
     instruction_ta: Optional[str] = None
+    instruction_gu: Optional[str] = None
 
     spoken: Optional[str] = None
     spoken_hi: Optional[str] = None
     spoken_hinglish: Optional[str] = None
+    spoken_mr: Optional[str] = None
+    spoken_bn: Optional[str] = None
+    spoken_ta: Optional[str] = None
+    spoken_gu: Optional[str] = None
 
     safety_warning: Optional[str] = None
     safety_warning_hi: Optional[str] = None
@@ -158,6 +165,7 @@ class PlaybookStep(BaseModel):
     safety_warning_mr: Optional[str] = None
     safety_warning_bn: Optional[str] = None
     safety_warning_ta: Optional[str] = None
+    safety_warning_gu: Optional[str] = None
 
     source_info: str = "Unreviewed guidance — official portal reference"
     stuck_alternative: str = "Contact relevant official department in person."
@@ -166,6 +174,7 @@ class PlaybookStep(BaseModel):
     stuck_alternative_mr: Optional[str] = None
     stuck_alternative_bn: Optional[str] = None
     stuck_alternative_ta: Optional[str] = None
+    stuck_alternative_gu: Optional[str] = None
 
     action_type: str = "guidance"
     call_label: Optional[str] = None
@@ -192,6 +201,7 @@ class TimelineEvent(BaseModel):
     description_mr: Optional[str] = None
     description_bn: Optional[str] = None
     description_ta: Optional[str] = None
+    description_gu: Optional[str] = None
     step_number: Optional[int] = None
 
 
@@ -229,6 +239,7 @@ class GuidanceResponse(BaseModel):
     message_mr: Optional[str] = None
     message_bn: Optional[str] = None
     message_ta: Optional[str] = None
+    message_gu: Optional[str] = None
 
     spoken_message: str
     incident_id: str
@@ -264,6 +275,7 @@ class GuidanceResponse(BaseModel):
     question_mr: Optional[str] = None
     question_bn: Optional[str] = None
     question_ta: Optional[str] = None
+    question_gu: Optional[str] = None
 
     next_action: Optional[str] = None
     next_action_hi: Optional[str] = None
@@ -271,6 +283,7 @@ class GuidanceResponse(BaseModel):
     next_action_mr: Optional[str] = None
     next_action_bn: Optional[str] = None
     next_action_ta: Optional[str] = None
+    next_action_gu: Optional[str] = None
 
     clarification_needed: bool = False
     clarification_options: List[str] = Field(default_factory=list)

@@ -5,6 +5,7 @@
   --font-devanagari-base: var(--font-noto-devanagari), "Noto Sans Devanagari", var(--font-sans-base);
   --font-bengali-base: var(--font-noto-bengali), "Noto Sans Bengali", var(--font-sans-base);
   --font-tamil-base: var(--font-noto-tamil), "Noto Sans Tamil", var(--font-sans-base);
+  --font-gujarati-base: var(--font-noto-gujarati), "Noto Sans Gujarati", var(--font-sans-base);
 }
 
 html {
@@ -12,7 +13,7 @@ html {
 }
 
 body {
-  font-family: var(--font-sans-base), var(--font-devanagari-base), var(--font-bengali-base), var(--font-tamil-base);
+  font-family: var(--font-sans-base), var(--font-devanagari-base), var(--font-bengali-base), var(--font-tamil-base), var(--font-gujarati-base);
   font-size: 16px;
   font-weight: 400;
   line-height: 1.6;
@@ -38,6 +39,12 @@ body {
 :lang(ta),
 [data-script="tamil"] {
   font-family: var(--font-tamil-base), var(--font-sans-base);
+  line-height: 1.72;
+}
+
+:lang(gu),
+[data-script="gujarati"] {
+  font-family: var(--font-gujarati-base), var(--font-sans-base);
   line-height: 1.72;
 }
 
