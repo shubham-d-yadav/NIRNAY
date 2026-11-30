@@ -31,7 +31,7 @@ class IntentClassificationService:
             "samajh nahi raha", "samajh nahi rahe", "kuch bhi bol raha", "kuch bhi reply",
             "yeh nahi pucha", "ye nahi pucha", "bakwas", "dimag kharab kar",
             "मैं क्या बोल रहा", "तू क्या बोल रहा", "आप क्या बोल रहे", "क्या बोल रहा है",
-            "गलत बोल", "गलत समझ", "गलत जवाब", "समझ नहीं आ रहा", "कुछ भी बोल",
+            "गलत बोल", "गलत समझ", "गलत जवाब", "आप समझ नहीं रहे", "तुम समझ नहीं रहे", "कुछ भी बोल",
         ]
         if any((m in norm or m in text) for m in meta_complaint_cues):
             analysis.intent = IntentCategory.META_FEEDBACK_CORRECTION
@@ -158,21 +158,42 @@ class IntentClassificationService:
             analysis.confidence = 0.89
             return analysis
 
-        # 9. Pure frustration / bad day / everyday thoughts / sadness WITHOUT medical injury or fraud
+        # 9. Pure frustration / bad day / everyday thoughts / sadness / emotional anxiety WITHOUT injury, fall, or fraud
         everyday_thought_cues = [
             "vichar aata", "vichaar aata", "kabhi kabhi", "mann karta", "man karta",
             "lagta hai", "sochta hoon", "sochti hoon", "sab bech", "bech baach",
             "विचार आता", "कभी कभी", "मन करता", "लगता है", "सोचता हूँ", "सोचती हूँ", "सब बेच",
         ]
+        is_fall_mention = any(
+            k in norm or k in text
+            for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar aa", "गिर गया", "गिर गई", "फिसल", "चक्कर आ")
+        )
         if (
-            analysis.emotional_tone in (EmotionalTone.FRUSTRATED, EmotionalTone.SAD)
+            analysis.emotional_tone in (EmotionalTone.FRUSTRATED, EmotionalTone.SAD, EmotionalTone.ANXIOUS)
             or any((c in norm or c in text) for c in everyday_thought_cues)
-        ) and not has_personal_victim:
+        ) and not has_personal_victim and not is_fall_mention:
             analysis.intent = IntentCategory.FRUSTRATION_OR_SADNESS
             analysis.emotional_tone = EmotionalTone.FRUSTRATED if analysis.emotional_tone == EmotionalTone.NEUTRAL else analysis.emotional_tone
             analysis.incident_type = IncidentType.GENERAL_GUIDANCE
             analysis.urgency_level = UrgencyLevel.NORMAL
             analysis.confidence = 0.88
+            return analysis
+
+        # 9B. Empathetic fall / minor slip check ("main gir gaya hoon" without road crash or bleeding)
+        has_crash_or_bleed = any(
+            w in norm or w in text
+            for w in (
+                "accident", "bike", "car", "road", "highway", "sadak", "takkar", "khoon", "bleed", "behosh",
+                "दुर्घटना", "अपघात", "सड़क", "खून", "बेहोश", "गंभीर",
+            )
+        )
+        if is_fall_mention and not has_crash_or_bleed:
+            analysis.intent = IntentCategory.PHYSICAL_CHECK_IN
+            analysis.incident_type = IncidentType.UNKNOWN
+            analysis.urgency_level = UrgencyLevel.URGENT
+            analysis.emotional_tone = EmotionalTone.DISTRESSED
+            analysis.clarification_reason = "fall_or_injury_check"
+            analysis.confidence = 0.91
             return analysis
 
         # 10. Sarcasm masking or complaining without acute emergency vs sarcasm about a real issue

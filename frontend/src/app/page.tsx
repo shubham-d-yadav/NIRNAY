@@ -793,10 +793,11 @@ export default function Home() {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [completedFlash, setCompletedFlash] = useState<boolean>(false);
-  const [speechRecognition, setSpeechRecognition] = useState<any>(null);
+  const [speechSupported, setSpeechSupported] = useState<boolean>(true);
+  const recognitionRef = useRef<any>(null);
 
-  // Real Microphone Audio Analyser (Web Audio API)
-  const { audioLevel, bandLevels } = useAudioAnalyser(isListening);
+  // Never run getUserMedia simultaneously with Web SpeechRecognition (prevents Android Chrome mic lockout)
+  const { audioLevel, bandLevels } = useAudioAnalyser(false);
 
   // Real TTS Speaking Playback State (Backend Neural TTS + Web Audio Analyser + Fallback)
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
@@ -814,6 +815,21 @@ export default function Home() {
   const neuralUrlRef = useRef<string | null>(null);
   const ttsAudioCtxRef = useRef<AudioContext | null>(null);
   const ttsAnalyserRef = useRef<AnalyserNode | null>(null);
+
+  const unlockMobileAudio = useCallback(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (!neuralAudioRef.current) {
+        neuralAudioRef.current = new Audio();
+      }
+      const el = neuralAudioRef.current;
+      if (el.paused) {
+        el.src =
+          "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+        el.play().catch(() => {});
+      }
+    } catch {}
+  }, []);
 
   // Modals & History
   const [showSettings, setShowSettings] = useState<boolean>(false);
@@ -935,10 +951,10 @@ export default function Home() {
       try {
         neuralAudioRef.current.pause();
         neuralAudioRef.current.currentTime = 0;
+        neuralAudioRef.current.onplay = null;
         neuralAudioRef.current.onended = null;
         neuralAudioRef.current.onerror = null;
       } catch {}
-      neuralAudioRef.current = null;
     }
     if (neuralUrlRef.current) {
       try {
@@ -1218,25 +1234,13 @@ export default function Home() {
 
           const url = URL.createObjectURL(blob);
           neuralUrlRef.current = url;
-          const audio = new Audio(url);
+          const audio = neuralAudioRef.current || new Audio();
+          audio.src = url;
+          audio.preload = "auto";
           neuralAudioRef.current = audio;
           setVoiceFallbackUsed(false);
 
-          try {
-            const AudioCtx =
-              window.AudioContext || (window as any).webkitAudioContext;
-            if (AudioCtx) {
-              const ctx = new AudioCtx();
-              const src = ctx.createMediaElementSource(audio);
-              const analyser = ctx.createAnalyser();
-              analyser.fftSize = 128;
-              src.connect(analyser);
-              analyser.connect(ctx.destination);
-              ttsAudioCtxRef.current = ctx;
-              ttsAnalyserRef.current = analyser;
-            }
-          } catch {}
-
+          // Play directly through HTML5 Audio (avoids mobile Chrome suspended AudioContext hijacking neural voice to robotic fallback)
           audio.onplay = () => {
             if (activeSeq !== speakSeqRef.current) {
               try {
@@ -1367,6 +1371,7 @@ export default function Home() {
     async (phrase: string) => {
       const clean = phrase.trim();
       if (!clean || isLoadingRef.current) return;
+      unlockMobileAudio();
       setIsLoading(true);
       setVoiceError(null);
       setInputText("");
@@ -1598,18 +1603,19 @@ export default function Home() {
     }
   };
 
-  // SpeechRecognition initialization bound to Speech Recognition Language
+  // Detect SpeechRecognition support once on mount & clean up on unmount (fresh instance per tap fixes Android Chrome mic lockups)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      setSpeechRecognition(null);
+      setSpeechSupported(false);
       setShowTypeInput(true);
       setVoiceError(t.micUnsupportedError);
       return;
     }
 
+    setSpeechSupported(true);
     if (navigator.permissions?.query) {
       navigator.permissions
         .query({ name: "microphone" as PermissionName })
@@ -1622,17 +1628,81 @@ export default function Home() {
         .catch(() => {});
     }
 
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {}
+        recognitionRef.current = null;
+      }
+    };
+  }, [t.micPermissionError, t.micUnsupportedError]);
+
+  const toggleListening = () => {
+    setVoiceError(null);
+    unlockMobileAudio();
+    if (isSpeaking) {
+      stopSpeaking();
+      return;
+    }
+
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRec || !speechSupported) {
+      setShowTypeInput(true);
+      setVoiceError(t.micUnsupportedError);
+      return;
+    }
+
+    if (isListening) {
+      const activeRecog = recognitionRef.current;
+      if (activeRecog) {
+        try {
+          activeRecog.stop();
+        } catch {}
+      }
+      setIsListening(false);
+      const spoken = currentTranscriptRef.current.trim() || inputText.trim();
+      if (spoken) {
+        submitPhraseRef.current(spoken);
+      }
+      return;
+    }
+
+    // Abort any stale recognizer instance first (crucial for Android Chrome multi-turn reliability)
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {}
+      recognitionRef.current = null;
+    }
+
+    setInputText("");
+    currentTranscriptRef.current = "";
+    hasSubmittedSessionRef.current = false;
+
     const recog = new SpeechRec();
     recog.continuous = false;
     recog.interimResults = true;
-    recog.lang = speechLang;
+    recog.maxAlternatives = 1;
+    recog.lang = speechLang || "hi-IN";
+    recognitionRef.current = recog;
+
+    let finalBuffer = "";
 
     recog.onresult = (event: any) => {
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
+      let interim = "";
+      for (let i = event.resultIndex || 0; i < event.results.length; i++) {
+        const piece = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) {
+          finalBuffer += `${piece} `;
+        } else {
+          interim += piece;
+        }
       }
-      const spoken = transcript.trim();
+      const spoken = `${finalBuffer}${interim}`.trim();
       if (spoken) {
         setInputText(spoken);
         currentTranscriptRef.current = spoken;
@@ -1644,12 +1714,15 @@ export default function Home() {
           } catch {}
           setIsListening(false);
           submitPhraseRef.current(spoken);
-        }, 1400);
+        }, 1900);
       }
     };
 
     recog.onend = () => {
       setIsListening(false);
+      if (recognitionRef.current === recog) {
+        recognitionRef.current = null;
+      }
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -1662,6 +1735,9 @@ export default function Home() {
 
     recog.onerror = (event: any) => {
       setIsListening(false);
+      if (recognitionRef.current === recog) {
+        recognitionRef.current = null;
+      }
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -1671,15 +1747,16 @@ export default function Home() {
         setVoiceError(t.micPermissionError);
         setShowTypeInput(true);
       } else if (errType === "audio-capture") {
-        setVoiceError("Microphone detect nahi hua — mic device check karein ya neeche type karein.");
+        setVoiceError("Mic kisi aur app me busy hai ya detect nahi hua — dobara tap karein ya type karein.");
         setShowTypeInput(true);
       } else if (errType === "network") {
         setVoiceError(
-          "Is window ya browser ki speech service connect nahi ho pa rahi (Chrome/Edge browser me kholein ya type karein)."
+          "Speech service abhi connect nahi ho pa rahi — neeche type karein ya Chrome me retry karein."
         );
         setShowTypeInput(true);
       } else if (errType === "no-speech") {
         setVoiceError(null);
+        setShowTypeInput(true);
       } else if (errType === "language-not-supported") {
         recog.lang = "hi-IN";
       } else if (errType && errType !== "aborted") {
@@ -1688,54 +1765,21 @@ export default function Home() {
       }
     };
 
-    setSpeechRecognition(recog);
-    return () => {
-      try {
-        recog.abort();
-      } catch {}
-    };
-  }, [speechLang, t.micPermissionError, t.micUnsupportedError]);
-
-  const toggleListening = () => {
-    setVoiceError(null);
-    if (isSpeaking) {
-      stopSpeaking();
-      return;
-    }
-
-    if (!speechRecognition) {
-      setShowTypeInput(true);
-      setVoiceError(t.micUnsupportedError);
-      return;
-    }
-
-    if (isListening) {
-      try {
-        speechRecognition.stop();
-      } catch {}
+    try {
+      recog.start();
+      setIsListening(true);
+    } catch {
+      recognitionRef.current = null;
       setIsListening(false);
-      const spoken = currentTranscriptRef.current.trim() || inputText.trim();
-      if (spoken) {
-        submitPhraseRef.current(spoken);
-      }
-    } else {
-      setInputText("");
-      currentTranscriptRef.current = "";
-      hasSubmittedSessionRef.current = false;
-      try {
-        speechRecognition.start();
-        setIsListening(true);
-      } catch {
-        setIsListening(false);
-        setVoiceError(t.micPermissionError);
-        setShowTypeInput(true);
-      }
+      setVoiceError(t.micPermissionError);
+      setShowTypeInput(true);
     }
   };
 
   // Next Step (with offline fallback support)
   const handleNextStep = async () => {
     if (!incident || isLoadingRef.current) return;
+    unlockMobileAudio();
     setIsLoading(true);
     stopSpeaking();
 

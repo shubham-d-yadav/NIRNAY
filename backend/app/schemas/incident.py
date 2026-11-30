@@ -62,6 +62,7 @@ class IntentCategory(str, Enum):
     FRUSTRATION_OR_SADNESS = "frustration_or_sadness"
     META_FEEDBACK_CORRECTION = "meta_feedback_correction"
     WELLBEING_SUPPORT = "wellbeing_support"
+    PHYSICAL_CHECK_IN = "physical_check_in"
     PAST_INCIDENT_DISCUSSION = "past_incident_discussion"
     RESOLVED_ISSUE = "resolved_issue"
     GENERAL_INFORMATION_QUERY = "general_information_query"
@@ -89,6 +90,7 @@ class SpeechContextAnalysis(BaseModel):
     temporal_state: TemporalState = TemporalState.GENERAL
     confidence: float = 0.85
     extracted_entities: Dict[str, Any] = Field(default_factory=dict)
+    context_facets: Dict[str, str] = Field(default_factory=dict)
     uncertain_segments: Dict[str, str] = Field(default_factory=dict)
     clarification_reason: Optional[str] = None
 

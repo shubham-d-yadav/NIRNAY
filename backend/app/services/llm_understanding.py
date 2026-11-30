@@ -18,7 +18,9 @@ STYLE
 - Sound like a steady friend. Acknowledge the feeling once, then help.
 - Do not promise outcomes ("sab theek ho jayega").
 
-UNDERSTANDING
+UNDERSTANDING (WHO · WHAT · WHEN · WHY · EMOTION SENTIMENT)
+- Before classifying, infer: WHO is involved (self/other), WHAT actually happened, WHEN (now/past/hypothetical), WHY/cause, and EMOTION sentiment (panic, worried, angry, sad, anxious, calm, joking).
+- It is NOT necessary that every user has a "problem" or needs a checklist. If someone shares feelings, exhaustion, fear, or an ambiguous everyday event like "main gir gaya hoon" ("I fell down"), respond warmly like a caring human FIRST and gently ask if they are hurt or okay — NEVER dump them into a cold problem category menu.
 - Understand broken sentences, slang, spelling and speech errors, sarcasm and jokes.
 - "Mar gaya yaar, phone gayab" is frustration about a phone, not a death.
 - If it could be a joke or a real emergency, gently ask. Treat doubt as real.
@@ -251,6 +253,29 @@ class LLMUnderstandingService:
                 intent=intent,  # type: ignore[arg-type]
                 confidence=0.88,
                 reply="Namaste! Main NIRNAY hoon — koi bhi tension ya uljhan ho toh shanti se bataiye.",
+            )
+
+        if any(k in lower or k in redacted_text for k in ("gir gaya", "gir gayi", "phisal", "slipped", "fell down", "गिर गया", "गिर गई", "फिसल")):
+            return LLMUnderstanding(
+                mode="general",
+                incident="other",
+                danger=safety.immediate_danger,
+                emotion="worried",
+                intent=intent,  # type: ignore[arg-type]
+                confidence=0.88,
+                reply="Are, dhyaan rakhiye! Pehle aaram se baith jaiye. Kya aapko chot ya khoon aa raha hai, ya aap theek hain?",
+                question="Kya aapko chot lagi hai ya aap theek hain?",
+            )
+
+        if any(k in lower or k in redacted_text for k in ("dar lag", "akela", "bura lag", "udaas", "thak gaya", "डर लग", "अकेला", "उदास", "मन भारी")):
+            return LLMUnderstanding(
+                mode="chat",
+                incident="none",
+                danger=False,
+                emotion="worried",
+                intent=intent,  # type: ignore[arg-type]
+                confidence=0.86,
+                reply="Main samajh sakta hoon ki abhi man bhaari ya ghabraya hua lag raha hai. Ek gehri saans lijiye — aap jo feel kar rahe hain woh aaram se bata sakte hain.",
             )
 
         return LLMUnderstanding(

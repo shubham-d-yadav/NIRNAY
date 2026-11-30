@@ -210,22 +210,56 @@ class ContextUnderstandingService:
             "bekaar din", "bekar din", "bahut bekaar", "bahut bekar", "worst day", "terrible day",
             "thak gaya", "thak gayi", "pareshan hoon", "frustrated", "fed up", "mood off",
             "dimag kharab", "dimaag kharab", "udaas", "sad feel", "mann nahi", "tired of",
+            "bura lag raha", "akela lag raha", "akeli lag rahi", "mann bhaari", "rona aa",
             "थक गया", "थक गई", "बेकार दिन", "उदास", "परेशान हूँ", "मूड ऑफ",
+            "बुरा लग रहा", "अकेला लग रहा", "अकेली लग रही", "मन भारी", "रोना आ",
         ]):
-            return EmotionalTone.FRUSTRATED if any(f in norm for f in ["bekaar", "bekar", "frustrated", "dimag", "dimaag", "worst", "fed up"]) else EmotionalTone.SAD
+            return EmotionalTone.FRUSTRATED if any(f in norm or f in text for f in ["bekaar", "bekar", "frustrated", "dimag", "dimaag", "worst", "fed up", "बेकार", "परेशान"]) else EmotionalTone.SAD
 
         if any(k in norm or k in text for k in [
             "panic", "ghabra", "dar lag", "please help", "jaldi", "turant", "bachao",
-            "blood", "bleeding", "injured", "behosh", "unconscious", "खून", "घायल", "बचाओ",
+            "blood", "bleeding", "injured", "behosh", "unconscious", "dard ho", "chot lag",
+            "खून", "घायल", "बचाओ", "दर्द हो", "चोट लग", "गिर गया", "गिर गई", "gir gaya", "gir gayi",
         ]):
             return EmotionalTone.DISTRESSED
 
         if any(k in norm or k in text for k in [
-            "tension", "samajh nahi", "confused", "scared", "worried", "dar hai", "chinta", "चिंता", "टेंशन",
+            "tension", "samajh nahi", "confused", "scared", "worried", "dar hai", "chinta",
+            "dar lag raha", "ghabrahat", "nervous", "डर लग रहा", "चिंता", "टेंशन", "समझ नहीं आ रहा",
         ]):
             return EmotionalTone.ANXIOUS
 
         return EmotionalTone.NEUTRAL
+
+    @classmethod
+    def extract_context_facets(cls, text: str, temporal: TemporalState, tone: EmotionalTone) -> Dict[str, str]:
+        """Extracts who, when, why/cause, and emotion sentiment cleanly for context-aware replies."""
+        norm = cls.normalize_text(text)
+        who = "self"
+        if any(w in norm or w in text for w in ["dost", "friend", "bhai", "behen", "sister", "maa", "mother", "papa", "father", "kisi ", "someone", "दोस्त", "भाई", "बहन", "माँ", "पापा"]):
+            who = "other_or_family"
+
+        when = temporal.value
+        why_or_situation = "general_expression"
+        if any(k in norm or k in text for k in ["gir gaya", "gir gayi", "phisal", "slipped", "fell down", "chakkar", "गिर गया", "गिर गई", "फिसल", "चक्कर"]):
+            why_or_situation = "fall_or_dizzy"
+        elif any(k in norm or k in text for k in ["accident", "takkar", "अपघात", "दुर्घटना", "bleeding", "खून"]):
+            why_or_situation = "accident_or_bleeding"
+        elif any(k in norm or k in text for k in ["fraud", "scam", "upi", "paise", "पैसे", "फ्रॉड"]):
+            why_or_situation = "financial_incident"
+        elif any(k in norm or k in text for k in ["phone", "mobile", "chori", "फोन", "मोबाइल", "चोरी"]):
+            why_or_situation = "phone_loss"
+        elif tone in (EmotionalTone.SAD, EmotionalTone.FRUSTRATED, EmotionalTone.ANXIOUS):
+            why_or_situation = "emotional_distress"
+        elif tone in (EmotionalTone.HAPPY, EmotionalTone.PLAYFUL):
+            why_or_situation = "positive_or_playful"
+
+        return {
+            "who": who,
+            "when": when,
+            "situation": why_or_situation,
+            "emotion": tone.value,
+        }
 
     @classmethod
     def extract_entities(cls, text: str, uncertain_segments: Dict[str, str]) -> Dict[str, Any]:
@@ -274,6 +308,7 @@ class ContextUnderstandingService:
         temporal = cls.analyze_temporal_state(clean)
         tone = cls.detect_emotional_tone(clean)
         entities = cls.extract_entities(clean, uncertain)
+        facets = cls.extract_context_facets(clean, temporal, tone)
 
         return SpeechContextAnalysis(
             original_transcript=clean,
@@ -285,5 +320,6 @@ class ContextUnderstandingService:
             urgency_level=UrgencyLevel.NORMAL,
             temporal_state=temporal,
             extracted_entities=entities,
+            context_facets=facets,
             uncertain_segments=uncertain,
         )

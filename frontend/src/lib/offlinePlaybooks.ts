@@ -51,6 +51,24 @@ function isSelfHarmOffline(text: string): { matched: boolean; negated: boolean }
   return { matched: true, negated };
 }
 
+function isFallOffline(text: string): boolean {
+  const norm = text.toLowerCase();
+  const hasFall = /(gir gaya|gir gayi|phisal|slipped|fell down|chakkar aa|गिर गया|गिर गई|फिसल|चक्कर आ)/i.test(
+    norm
+  );
+  const hasCrashOrBleed = /(accident|bike|car|road|highway|sadak|takkar|khoon|bleed|behosh|दुर्घटना|अपघात|सड़क|खून|बेहोश)/i.test(
+    norm
+  );
+  return hasFall && !hasCrashOrBleed;
+}
+
+function isEmotionalDistressOffline(text: string): boolean {
+  const norm = text.toLowerCase();
+  return /(dar lag|ghabra|akela|akeli|bura lag|udaas|thak gaya|thak gayi|bekaar din|mood off|mann bhaari|डर लग|घबरा|अकेला|बुरा लग|उदास|मन भारी|थक गया)/i.test(
+    norm
+  ) && !/(phone|mobile|upi|bank|fraud|chori|accident|khoon|चोरी|फ्रॉड|पैसे)/i.test(norm);
+}
+
 function classifyOfflineIncident(
   text: string
 ): "road_accident" | "financial_fraud" | "lost_phone" | "unknown" {
@@ -228,6 +246,127 @@ export function buildOfflineIncidentStart(
     };
   }
 
+  if (isFallOffline(text)) {
+    const step: PlaybookStep = {
+      step_number: 1,
+      title: "Take Care — Are You Hurt?",
+      title_hi: "ध्यान रखिए — क्या आपको चोट लगी है?",
+      title_hinglish: "Dhyaan Rakhiye — Kya Chot Lagi Hai?",
+      instruction:
+        "Take care — sit down safely first. Are you hurt or bleeding, or are you okay?",
+      instruction_hi:
+        "अरे, ध्यान रखिए! पहले थोड़ा संभलकर बैठ जाइए। क्या आपको ज़्यादा चोट या खून आ रहा है, या आप ठीक हैं?",
+      instruction_hinglish:
+        "Are, dhyaan rakhiye! Pehle aaram se baith jaiye. Kya aapko zyada chot ya khoon aa raha hai, ya aap theek hain?",
+      spoken: "Take care, sit safely first. Are you hurt or are you okay?",
+      spoken_hi: "ध्यान रखिए, पहले संभलकर बैठ जाइए। क्या आपको चोट लगी है या आप ठीक हैं?",
+      spoken_hinglish: "Dhyaan rakhiye, pehle aaram se baith jaiye. Kya chot lagi hai ya aap theek hain?",
+      source_info: "Offline Safety Check · Call 112 if injured",
+      stuck_alternative: "If you feel dizzy or injured, call 112 or ask someone nearby for help.",
+      stuck_alternative_hi: "अगर ज़्यादा चोट या चक्कर आ रहा हो तो तुरंत 112 पर कॉल करें।",
+      stuck_alternative_hinglish: "Agar zyada chot ya chakkar aaye toh turant 112 par call karein.",
+      action_type: "guidance",
+    };
+
+    return {
+      message: step.instruction,
+      message_hi: step.instruction_hi,
+      message_hinglish: step.instruction_hinglish,
+      spoken_message: pickSpoken(step, lang),
+      incident_id: `offline-${Date.now()}`,
+      incident_type: "unknown",
+      urgency: "urgent",
+      detected_language: lang,
+      confirmed_facts: { initial_statement: text.trim() },
+      uncertain_facts: {},
+      question: "Are you hurt, in pain, or okay?",
+      question_hi: "क्या आपको चोट लगी है, या आप ठीक हैं?",
+      question_hinglish: "Kya aapko chot lagi hai, ya aap theek hain?",
+      clarification_needed: true,
+      clarification_options: [
+        "Serious injury or bleeding (Call 112)",
+        "Minor pain / just shaken",
+        "I am fine, just slipped",
+      ],
+      clarification_options_localized: {
+        hinglish: [
+          "Zyada chot ya khoon aa raha hai (112)",
+          "Halki chot / dard hai",
+          "Main theek hoon, bas phisal gaya tha",
+        ],
+        hi: [
+          "ज़्यादा चोट या खून आ रहा है (112)",
+          "हल्की चोट / दर्द है",
+          "मैं ठीक हूँ, बस फिसल गया था",
+        ],
+      },
+      source_references: getSources("unknown"),
+      requires_confirmation: false,
+      requires_emergency_escalation: false,
+      reviewed_by: offlineData.reviewed_by,
+      guidance_status_label: "Unreviewed guidance (Offline fallback)",
+      current_step: 1,
+      total_steps: 1,
+      current_step_data: step,
+      completed_steps: [],
+      playbook_steps: [step],
+      timeline_events: [],
+      photos: [],
+    };
+  }
+
+  if (isEmotionalDistressOffline(text)) {
+    const careMsg =
+      "Take a slow breath — I'm listening calmly. You can share what is weighing on you right now.";
+    const careMsgHi =
+      "एक गहरी सांस लीजिए — मैं यहीं हूँ और ध्यान से सुन रहा हूँ। किस बात से चिंता या मन भारी लग रहा है, आप आराम से बता सकते हैं।";
+    const careMsgHg =
+      "Ek gehri saans lijiye — main yahin hoon aur dhyan se sun raha hoon. Kis baat se dar ya chinta lag rahi hai, aaram se bata sakte hain.";
+    const listenStep: PlaybookStep = {
+      step_number: 1,
+      title: "Here With You",
+      title_hi: "मैं सुन रहा हूँ",
+      title_hinglish: "Main Sun Raha Hoon",
+      instruction: careMsg,
+      instruction_hi: careMsgHi,
+      instruction_hinglish: careMsgHg,
+      spoken: careMsg,
+      spoken_hi: careMsgHi,
+      spoken_hinglish: careMsgHg,
+      source_info: "Calm Support (Offline fallback)",
+      stuck_alternative: "You can type or talk calmly anytime, or call 14416 for mental health support.",
+      stuck_alternative_hi: "आप कभी भी आराम से बात कर सकते हैं, या सहायता के लिए 14416 मिला सकते हैं।",
+      stuck_alternative_hinglish: "Aap aaram se baat kar sakte hain, ya support ke liye 14416 call kar sakte hain.",
+      action_type: "guidance",
+    };
+
+    return {
+      message: careMsg,
+      message_hi: careMsgHi,
+      message_hinglish: careMsgHg,
+      spoken_message: pickSpoken(listenStep, lang),
+      incident_id: `offline-${Date.now()}`,
+      incident_type: "general_guidance",
+      urgency: "normal",
+      detected_language: lang,
+      confirmed_facts: { initial_statement: text.trim() },
+      uncertain_facts: {},
+      clarification_needed: false,
+      source_references: [],
+      requires_confirmation: false,
+      requires_emergency_escalation: false,
+      reviewed_by: offlineData.reviewed_by,
+      guidance_status_label: "Support guidance (Offline fallback)",
+      current_step: 1,
+      total_steps: 1,
+      current_step_data: listenStep,
+      completed_steps: [],
+      playbook_steps: [listenStep],
+      timeline_events: [],
+      photos: [],
+    };
+  }
+
   const incidentType = classifyOfflineIncident(text);
   const phoneOs = incidentType === "lost_phone" ? extractPhoneOs(text) : null;
   const steps = filterStepsForOs(incidentType, phoneOs);
@@ -340,6 +479,46 @@ export function buildOfflineClarification(
   lang: string
 ): GuidanceResponse {
   const norm = answer.toLowerCase();
+  if (/(theek hoon|i am fine|just slipped|मैं ठीक हूँ|बस फिसल)/i.test(norm)) {
+    const okStep: PlaybookStep = {
+      step_number: 1,
+      title: "Glad You Are Safe",
+      title_hi: "राहत मिली कि आप सुरक्षित हैं",
+      title_hinglish: "Chalo Sukoon Mila",
+      instruction:
+        "Glad to hear you are okay! Sit quietly for a minute and have a little water. If pain or dizziness starts later, call 112 or see a doctor.",
+      instruction_hi:
+        "सुनकर राहत मिली कि आप ठीक हैं! थोड़ा आराम से बैठकर पानी पी लें। अगर बाद में दर्द या चक्कर आए तो डॉक्टर को दिखाएँ या 112 मिलाएँ।",
+      instruction_hinglish:
+        "Sun kar sukoon mila ki aap theek hain! Thodi der baith kar paani pee lein. Agar baad me dard ya chakkar lage toh 112 par call karein.",
+      spoken: "Glad you are okay. Rest for a minute and stay safe.",
+      spoken_hi: "राहत मिली कि आप ठीक हैं। थोड़ा आराम कर लें।",
+      spoken_hinglish: "Sukoon mila ki aap theek hain. Thodi der aaram kar lein.",
+      source_info: "Offline Safety Check",
+      stuck_alternative: "Rest safely and call 112 if symptoms appear later.",
+      stuck_alternative_hi: "आराम करें और ज़रूरत पड़े तो 112 मिलाएँ।",
+      stuck_alternative_hinglish: "Aaram karein aur zaroorat ho toh 112 call karein.",
+      action_type: "guidance",
+    };
+    return {
+      ...inc,
+      incident_type: "general_guidance",
+      urgency: "normal",
+      clarification_needed: false,
+      question: undefined,
+      question_hi: undefined,
+      question_hinglish: undefined,
+      current_step: 1,
+      total_steps: 1,
+      current_step_data: okStep,
+      playbook_steps: [okStep],
+      message: okStep.instruction,
+      message_hi: okStep.instruction_hi,
+      message_hinglish: okStep.instruction_hinglish,
+      spoken_message: pickSpoken(okStep, lang),
+    };
+  }
+
   let nextType = inc.incident_type;
   if (nextType === "unknown") {
     const reclassified = classifyOfflineIncident(answer);

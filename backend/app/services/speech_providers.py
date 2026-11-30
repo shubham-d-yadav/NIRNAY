@@ -145,14 +145,15 @@ class VoiceSelectionRegistry:
     }
 
     STYLE_PROSODY: Dict[str, Dict[str, str]] = {
-        "emergency": {"rate": "-2%", "pitch": "-1Hz"},
-        "stressful": {"rate": "-6%", "pitch": "-2Hz"},
-        "sad_frustrated": {"rate": "-7%", "pitch": "-3Hz"},
-        "happy": {"rate": "+2%", "pitch": "+2Hz"},
-        "humorous": {"rate": "+0%", "pitch": "+1Hz"},
-        "informational": {"rate": "-3%", "pitch": "+0Hz"},
-        "casual": {"rate": "-3%", "pitch": "+0Hz"},
-        "calm": {"rate": "-4%", "pitch": "-1Hz"},
+        # Keep pitch at +0Hz and avoid heavy time-stretching so neural voices stay warm and human (no metallic artifacts)
+        "emergency": {"rate": "+0%", "pitch": "+0Hz"},
+        "stressful": {"rate": "-2%", "pitch": "+0Hz"},
+        "sad_frustrated": {"rate": "-3%", "pitch": "+0Hz"},
+        "happy": {"rate": "+2%", "pitch": "+0Hz"},
+        "humorous": {"rate": "+1%", "pitch": "+0Hz"},
+        "informational": {"rate": "+0%", "pitch": "+0Hz"},
+        "casual": {"rate": "+0%", "pitch": "+0Hz"},
+        "calm": {"rate": "-1%", "pitch": "+0Hz"},
     }
 
     @classmethod
@@ -193,11 +194,18 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
     """
 
     @staticmethod
-    def _clean_text_for_tts(text: str) -> str:
+    def _clean_text_for_tts(text: str, language_key: str = "hinglish") -> str:
         cleaned = re.sub(r"https?://\S+", "official portal", text or "")
         cleaned = re.sub(r"[*_`#>\[\]]+", "", cleaned)
-        # Format 112 / 1930 cleanly for crisp Indian pronunciation
-        cleaned = re.sub(r"\bNIRNAY\b", "Nirnay", cleaned)
+        # Replace em-dashes and awkward separators with natural breath pauses
+        cleaned = cleaned.replace("—", ", ").replace("·", ", ")
+        # Natural Hindi pronunciation for NIRNAY inside Hindi/Hinglish speech
+        if language_key in ("hi", "hinglish", "mr"):
+            cleaned = re.sub(r"\bNIRNAY\b", "निर्णय", cleaned, flags=re.IGNORECASE)
+        else:
+            cleaned = re.sub(r"\bNIRNAY\b", "Nirnay", cleaned)
+        # Help Hindi neural TTS pause cleanly before helpline digits
+        cleaned = re.sub(r"\b(112|1930|14416)\b", r" \1 ", cleaned)
         cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
         return cleaned
 
@@ -209,7 +217,7 @@ class EdgeNeuralTTSProvider(TextToSpeechProvider):
         voice_id: Optional[str] = None,
         rate_override: Optional[str] = None,
     ) -> Tuple[bytes, Dict[str, Any]]:
-        spoken = self._clean_text_for_tts(text)
+        spoken = self._clean_text_for_tts(text, language_key=language_key)
         if not spoken:
             raise ValueError("Cannot synthesize empty text.")
 

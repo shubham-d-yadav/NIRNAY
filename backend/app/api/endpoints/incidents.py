@@ -122,7 +122,11 @@ async def start_incident(
 
     llm_result, understanding_source = await LLMUnderstandingService.understand(clean_text)
 
-    guidance = IncidentEngine.process_initial_statement(clean_text, req.preferred_language or "hi-IN")
+    guidance = IncidentEngine.process_initial_statement(
+        clean_text,
+        req.preferred_language or "hi-IN",
+        llm_understanding=llm_result,
+    )
     incident_id = str(uuid.uuid4())
     guidance.incident_id = incident_id
     guidance.understanding_source = understanding_source
